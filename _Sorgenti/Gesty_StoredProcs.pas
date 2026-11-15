@@ -8699,6 +8699,89 @@ TSP_contratti_Disponibilita_Fill = class (TzStoredProc)
     property Disponibilita: TNullableString read fDisponibilita write fDisponibilita;
 end;
 
+[TStoredProcedure('CONTRATTI_NON_FIRMATI_ELENCO', True)]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_contratti_Non_Firmati_Elenco = class (TzStoredProc)
+  private
+    fData_Dal: TNullableDate;
+    fData_Al: TNullableDate;
+    fId_Incarico: TNullableInt64;
+    fData_Inizio_Incarico: TNullableDate;
+    fNominativo: TNullableString;
+    fDenominazione_Progetto: TNullableString;
+    fStato_Pratica: TNullableString;
+    fId_Responsabile_Settore: TNullableInt64;
+  private
+    property Id_Incarico_internal: TNullableInt64 read fId_Incarico write fId_Incarico;
+    property Data_Inizio_Incarico_internal: TNullableDate read fData_Inizio_Incarico write fData_Inizio_Incarico;
+    property Nominativo_internal: TNullableString read fNominativo write fNominativo;
+    property Denominazione_Progetto_internal: TNullableString read fDenominazione_Progetto write fDenominazione_Progetto;
+    property Stato_Pratica_internal: TNullableString read fStato_Pratica write fStato_Pratica;
+    property Id_Responsabile_Settore_internal: TNullableInt64 read fId_Responsabile_Settore write fId_Responsabile_Settore;
+  public
+    //
+    [TParamAttribute('DATA_DAL', ptInput, False)]
+    property Data_Dal: TNullableDate read fData_Dal write fData_Dal;
+    //
+    [TParamAttribute('DATA_AL', ptInput, False)]
+    property Data_Al: TNullableDate read fData_Al write fData_Al;
+    //
+    [TParamAttribute('ID_INCARICO', ptOutput, False)]
+    property Id_Incarico: TNullableInt64 read fId_Incarico;
+    //
+    [TParamAttribute('DATA_INIZIO_INCARICO', ptOutput, False)]
+    property Data_Inizio_Incarico: TNullableDate read fData_Inizio_Incarico;
+    //
+    [TParamAttribute('NOMINATIVO', ptOutput, False)]
+    property Nominativo: TNullableString read fNominativo;
+    //
+    [TParamAttribute('DENOMINAZIONE_PROGETTO', ptOutput, False)]
+    property Denominazione_Progetto: TNullableString read fDenominazione_Progetto;
+    //
+    [TParamAttribute('STATO_PRATICA', ptOutput, False)]
+    property Stato_Pratica: TNullableString read fStato_Pratica;
+    //
+    [TParamAttribute('ID_RESPONSABILE_SETTORE', ptOutput, False)]
+    property Id_Responsabile_Settore: TNullableInt64 read fId_Responsabile_Settore;
+end;
+
+[TStoredProcedure('CONTRATTI_NON_FIRMATI_MESSAGGIO')]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_contratti_Non_Firmati_Messaggio = class (TzStoredProc)
+  private
+    fData_Dal: TNullableDate;
+    fData_Al: TNullableDate;
+    fId_Responsabile_Settore: TNullableInt64;
+    fNumero_Contratti: TNullableInt64;
+    fOggetto: TNullableString;
+    fMessaggio: TStringList;
+  private
+    property Numero_Contratti_internal: TNullableInt64 read fNumero_Contratti write fNumero_Contratti;
+    property Oggetto_internal: TNullableString read fOggetto write fOggetto;
+  public
+    constructor Create; override;
+    destructor Destroy; override;
+  public
+    //
+    [TParamAttribute('DATA_DAL', ptInput, False)]
+    property Data_Dal: TNullableDate read fData_Dal write fData_Dal;
+    //
+    [TParamAttribute('DATA_AL', ptInput, False)]
+    property Data_Al: TNullableDate read fData_Al write fData_Al;
+    //
+    [TParamAttribute('ID_RESPONSABILE_SETTORE', ptInput, False)]
+    property Id_Responsabile_Settore: TNullableInt64 read fId_Responsabile_Settore write fId_Responsabile_Settore;
+    //
+    [TParamAttribute('NUMERO_CONTRATTI', ptOutput, False)]
+    property Numero_Contratti: TNullableInt64 read fNumero_Contratti;
+    //
+    [TParamAttribute('OGGETTO', ptOutput, False)]
+    property Oggetto: TNullableString read fOggetto;
+    //
+    [TParamAttribute('MESSAGGIO', ptOutput, True)]
+    property Messaggio: TStringList read fMessaggio;
+end;
+
 [TStoredProcedure('CONTRATTI_PER_INCARICO', True)]
 {$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
 TSP_contratti_Per_Incarico = class (TzStoredProc)
@@ -40598,6 +40681,89 @@ TSP_meta__Auto_Incs = class (TzStoredProc)
     property Trigger_Type: TNullableString read fTrigger_Type;
 end;
 
+[TStoredProcedure('META.CHARACTER_SETS', True)]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_meta__Character_Sets = class (TzStoredProc)
+  private
+    fCharacter_Set_Id: TNullableInteger;
+    fCharacter_Set_Name: TNullableString;
+    fDefault_Collate_Name: TNullableString;
+    fBytes_Per_Character: TNullableInteger;
+    fSystem_Flag: TNullableInteger;
+  private
+    property Character_Set_Id_internal: TNullableInteger read fCharacter_Set_Id write fCharacter_Set_Id;
+    property Character_Set_Name_internal: TNullableString read fCharacter_Set_Name write fCharacter_Set_Name;
+    property Default_Collate_Name_internal: TNullableString read fDefault_Collate_Name write fDefault_Collate_Name;
+    property Bytes_Per_Character_internal: TNullableInteger read fBytes_Per_Character write fBytes_Per_Character;
+    property System_Flag_internal: TNullableInteger read fSystem_Flag write fSystem_Flag;
+  public
+    //
+    [TParamAttribute('CHARACTER_SET_ID', ptOutput, False)]
+    property Character_Set_Id: TNullableInteger read fCharacter_Set_Id;
+    //
+    [TParamAttribute('CHARACTER_SET_NAME', ptOutput, False)]
+    property Character_Set_Name: TNullableString read fCharacter_Set_Name;
+    //
+    [TParamAttribute('DEFAULT_COLLATE_NAME', ptOutput, False)]
+    property Default_Collate_Name: TNullableString read fDefault_Collate_Name;
+    //
+    [TParamAttribute('BYTES_PER_CHARACTER', ptOutput, False)]
+    property Bytes_Per_Character: TNullableInteger read fBytes_Per_Character;
+    //
+    [TParamAttribute('SYSTEM_FLAG', ptOutput, False)]
+    property System_Flag: TNullableInteger read fSystem_Flag;
+end;
+
+[TStoredProcedure('META.COLLATIONS', True)]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_meta__Collations = class (TzStoredProc)
+  private
+    fCollation_Id: TNullableInteger;
+    fCollation_Name: TNullableString;
+    fCharacter_Set_Id: TNullableInteger;
+    fCharacter_Set_Name: TNullableString;
+    fBase_Collation_Name: TNullableString;
+    fSpecific_Attributes: TStringList;
+    fCollation_Attributes: TNullableInteger;
+    fSystem_Flag: TNullableInteger;
+  private
+    property Collation_Id_internal: TNullableInteger read fCollation_Id write fCollation_Id;
+    property Collation_Name_internal: TNullableString read fCollation_Name write fCollation_Name;
+    property Character_Set_Id_internal: TNullableInteger read fCharacter_Set_Id write fCharacter_Set_Id;
+    property Character_Set_Name_internal: TNullableString read fCharacter_Set_Name write fCharacter_Set_Name;
+    property Base_Collation_Name_internal: TNullableString read fBase_Collation_Name write fBase_Collation_Name;
+    property Collation_Attributes_internal: TNullableInteger read fCollation_Attributes write fCollation_Attributes;
+    property System_Flag_internal: TNullableInteger read fSystem_Flag write fSystem_Flag;
+  public
+    constructor Create; override;
+    destructor Destroy; override;
+  public
+    //
+    [TParamAttribute('COLLATION_ID', ptOutput, False)]
+    property Collation_Id: TNullableInteger read fCollation_Id;
+    //
+    [TParamAttribute('COLLATION_NAME', ptOutput, False)]
+    property Collation_Name: TNullableString read fCollation_Name;
+    //
+    [TParamAttribute('CHARACTER_SET_ID', ptOutput, False)]
+    property Character_Set_Id: TNullableInteger read fCharacter_Set_Id;
+    //
+    [TParamAttribute('CHARACTER_SET_NAME', ptOutput, False)]
+    property Character_Set_Name: TNullableString read fCharacter_Set_Name;
+    //
+    [TParamAttribute('BASE_COLLATION_NAME', ptOutput, False)]
+    property Base_Collation_Name: TNullableString read fBase_Collation_Name;
+    //
+    [TParamAttribute('SPECIFIC_ATTRIBUTES', ptOutput, True)]
+    property Specific_Attributes: TStringList read fSpecific_Attributes;
+    //
+    [TParamAttribute('COLLATION_ATTRIBUTES', ptOutput, False)]
+    property Collation_Attributes: TNullableInteger read fCollation_Attributes;
+    //
+    [TParamAttribute('SYSTEM_FLAG', ptOutput, False)]
+    property System_Flag: TNullableInteger read fSystem_Flag;
+end;
+
 [TStoredProcedure('META.DOMAINS', True)]
 {$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
 TSP_meta__Domains = class (TzStoredProc)
@@ -40669,6 +40835,34 @@ TSP_meta__Domains = class (TzStoredProc)
     //
     [TParamAttribute('COLLATION_NAME', ptOutput, False)]
     property Collation_Name: TNullableString read fCollation_Name;
+end;
+
+[TStoredProcedure('META.EXCEPTIONS', True)]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_meta__Exceptions = class (TzStoredProc)
+  private
+    fException_Name: TNullableString;
+    fException_Number: TNullableInt64;
+    fException_Message: TNullableString;
+    fDescription: TNullableString;
+  private
+    property Exception_Name_internal: TNullableString read fException_Name write fException_Name;
+    property Exception_Number_internal: TNullableInt64 read fException_Number write fException_Number;
+    property Exception_Message_internal: TNullableString read fException_Message write fException_Message;
+    property Description_internal: TNullableString read fDescription write fDescription;
+  public
+    //
+    [TParamAttribute('EXCEPTION_NAME', ptOutput, False)]
+    property Exception_Name: TNullableString read fException_Name;
+    //
+    [TParamAttribute('EXCEPTION_NUMBER', ptOutput, False)]
+    property Exception_Number: TNullableInt64 read fException_Number;
+    //
+    [TParamAttribute('EXCEPTION_MESSAGE', ptOutput, False)]
+    property Exception_Message: TNullableString read fException_Message;
+    //
+    [TParamAttribute('DESCRIPTION', ptOutput, False)]
+    property Description: TNullableString read fDescription;
 end;
 
 [TStoredProcedure('META.FUNCTIONS', True)]
@@ -40863,6 +41057,85 @@ TSP_meta__Objects_Hierarchy = class (TzStoredProc)
     property Path: TNullableString read fPath;
 end;
 
+[TStoredProcedure('META.OBJECT_PRIVILEGES', True)]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_meta__Object_Privileges = class (TzStoredProc)
+  private
+    fParam_Object_Name: TNullableString;
+    fObject_Name: TNullableString;
+    fObject_Type: TNullableInteger;
+    fField_Name: TNullableString;
+    fUser_Name: TNullableString;
+    fUser_Type: TNullableInteger;
+    fGrantor: TNullableString;
+    fPrivilege: TNullableString;
+    fGrant_Option: TNullableInteger;
+  private
+    property Object_Name_internal: TNullableString read fObject_Name write fObject_Name;
+    property Object_Type_internal: TNullableInteger read fObject_Type write fObject_Type;
+    property Field_Name_internal: TNullableString read fField_Name write fField_Name;
+    property User_Name_internal: TNullableString read fUser_Name write fUser_Name;
+    property User_Type_internal: TNullableInteger read fUser_Type write fUser_Type;
+    property Grantor_internal: TNullableString read fGrantor write fGrantor;
+    property Privilege_internal: TNullableString read fPrivilege write fPrivilege;
+    property Grant_Option_internal: TNullableInteger read fGrant_Option write fGrant_Option;
+  public
+    //
+    [TParamAttribute('PARAM_OBJECT_NAME', ptInput, False)]
+    property Param_Object_Name: TNullableString read fParam_Object_Name write fParam_Object_Name;
+    //
+    [TParamAttribute('OBJECT_NAME', ptOutput, False)]
+    property Object_Name: TNullableString read fObject_Name;
+    //
+    [TParamAttribute('OBJECT_TYPE', ptOutput, False)]
+    property Object_Type: TNullableInteger read fObject_Type;
+    //
+    [TParamAttribute('FIELD_NAME', ptOutput, False)]
+    property Field_Name: TNullableString read fField_Name;
+    //
+    [TParamAttribute('USER_NAME', ptOutput, False)]
+    property User_Name: TNullableString read fUser_Name;
+    //
+    [TParamAttribute('USER_TYPE', ptOutput, False)]
+    property User_Type: TNullableInteger read fUser_Type;
+    //
+    [TParamAttribute('GRANTOR', ptOutput, False)]
+    property Grantor: TNullableString read fGrantor;
+    //
+    [TParamAttribute('PRIVILEGE', ptOutput, False)]
+    property Privilege: TNullableString read fPrivilege;
+    //
+    [TParamAttribute('GRANT_OPTION', ptOutput, False)]
+    property Grant_Option: TNullableInteger read fGrant_Option;
+end;
+
+[TStoredProcedure('META.OBJECT_SOURCE', True)]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_meta__Object_Source = class (TzStoredProc)
+  private
+    fParam_Object_Type: TNullableString;
+    fParam_Package_Name: TNullableString;
+    fParam_Object_Name: TNullableString;
+    fObject_Source: TStringList;
+  private
+  public
+    constructor Create; override;
+    destructor Destroy; override;
+  public
+    //
+    [TParamAttribute('PARAM_OBJECT_TYPE', ptInput, False)]
+    property Param_Object_Type: TNullableString read fParam_Object_Type write fParam_Object_Type;
+    //
+    [TParamAttribute('PARAM_PACKAGE_NAME', ptInput, False)]
+    property Param_Package_Name: TNullableString read fParam_Package_Name write fParam_Package_Name;
+    //
+    [TParamAttribute('PARAM_OBJECT_NAME', ptInput, False)]
+    property Param_Object_Name: TNullableString read fParam_Object_Name write fParam_Object_Name;
+    //
+    [TParamAttribute('OBJECT_SOURCE', ptOutput, True)]
+    property Object_Source: TStringList read fObject_Source;
+end;
+
 [TStoredProcedure('META.PACKAGES', True)]
 {$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
 TSP_meta__Packages = class (TzStoredProc)
@@ -41046,6 +41319,72 @@ TSP_meta__Procedure_Params = class (TzStoredProc)
     property Param_Description: TNullableString read fParam_Description;
 end;
 
+[TStoredProcedure('META.ROLES', True)]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_meta__Roles = class (TzStoredProc)
+  private
+    fRole_Name: TNullableString;
+    fOwner_Name: TNullableString;
+    fDescription: TNullableString;
+  private
+    property Role_Name_internal: TNullableString read fRole_Name write fRole_Name;
+    property Owner_Name_internal: TNullableString read fOwner_Name write fOwner_Name;
+    property Description_internal: TNullableString read fDescription write fDescription;
+  public
+    //
+    [TParamAttribute('ROLE_NAME', ptOutput, False)]
+    property Role_Name: TNullableString read fRole_Name;
+    //
+    [TParamAttribute('OWNER_NAME', ptOutput, False)]
+    property Owner_Name: TNullableString read fOwner_Name;
+    //
+    [TParamAttribute('DESCRIPTION', ptOutput, False)]
+    property Description: TNullableString read fDescription;
+end;
+
+[TStoredProcedure('META.ROUTINE_DETAILS', True)]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_meta__Routine_Details = class (TzStoredProc)
+  private
+    fRoutine_Type: TNullableString;
+    fPackage_Name: TNullableString;
+    fRoutine_Name: TNullableString;
+    fEngine_Name: TNullableString;
+    fEntry_Point: TNullableString;
+    fSql_Security: TNullableBoolean;
+    fDeterministic_Flag: TNullableBoolean;
+  private
+    property Routine_Type_internal: TNullableString read fRoutine_Type write fRoutine_Type;
+    property Package_Name_internal: TNullableString read fPackage_Name write fPackage_Name;
+    property Routine_Name_internal: TNullableString read fRoutine_Name write fRoutine_Name;
+    property Engine_Name_internal: TNullableString read fEngine_Name write fEngine_Name;
+    property Entry_Point_internal: TNullableString read fEntry_Point write fEntry_Point;
+    property Sql_Security_internal: TNullableBoolean read fSql_Security write fSql_Security;
+    property Deterministic_Flag_internal: TNullableBoolean read fDeterministic_Flag write fDeterministic_Flag;
+  public
+    //
+    [TParamAttribute('ROUTINE_TYPE', ptOutput, False)]
+    property Routine_Type: TNullableString read fRoutine_Type;
+    //
+    [TParamAttribute('PACKAGE_NAME', ptOutput, False)]
+    property Package_Name: TNullableString read fPackage_Name;
+    //
+    [TParamAttribute('ROUTINE_NAME', ptOutput, False)]
+    property Routine_Name: TNullableString read fRoutine_Name;
+    //
+    [TParamAttribute('ENGINE_NAME', ptOutput, False)]
+    property Engine_Name: TNullableString read fEngine_Name;
+    //
+    [TParamAttribute('ENTRY_POINT', ptOutput, False)]
+    property Entry_Point: TNullableString read fEntry_Point;
+    //
+    [TParamAttribute('SQL_SECURITY', ptOutput, False)]
+    property Sql_Security: TNullableBoolean read fSql_Security;
+    //
+    [TParamAttribute('DETERMINISTIC_FLAG', ptOutput, False)]
+    property Deterministic_Flag: TNullableBoolean read fDeterministic_Flag;
+end;
+
 [TStoredProcedure('META.SEQUENCES', True)]
 {$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
 TSP_meta__Sequences = class (TzStoredProc)
@@ -41057,6 +41396,34 @@ TSP_meta__Sequences = class (TzStoredProc)
     //
     [TParamAttribute('GENERATOR_NAME', ptOutput, False)]
     property Generator_Name: TNullableString read fGenerator_Name;
+end;
+
+[TStoredProcedure('META.SEQUENCE_DETAILS', True)]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_meta__Sequence_Details = class (TzStoredProc)
+  private
+    fGenerator_Name: TNullableString;
+    fInitial_Value: TNullableInt64;
+    fIncrement_Value: TNullableInt64;
+    fDescription: TNullableString;
+  private
+    property Generator_Name_internal: TNullableString read fGenerator_Name write fGenerator_Name;
+    property Initial_Value_internal: TNullableInt64 read fInitial_Value write fInitial_Value;
+    property Increment_Value_internal: TNullableInt64 read fIncrement_Value write fIncrement_Value;
+    property Description_internal: TNullableString read fDescription write fDescription;
+  public
+    //
+    [TParamAttribute('GENERATOR_NAME', ptOutput, False)]
+    property Generator_Name: TNullableString read fGenerator_Name;
+    //
+    [TParamAttribute('INITIAL_VALUE', ptOutput, False)]
+    property Initial_Value: TNullableInt64 read fInitial_Value;
+    //
+    [TParamAttribute('INCREMENT_VALUE', ptOutput, False)]
+    property Increment_Value: TNullableInt64 read fIncrement_Value;
+    //
+    [TParamAttribute('DESCRIPTION', ptOutput, False)]
+    property Description: TNullableString read fDescription;
 end;
 
 [TStoredProcedure('META.TABLES', True)]
@@ -45456,6 +45823,19 @@ begin
 end;
 
 
+constructor TSP_contratti_Non_Firmati_Messaggio.Create;
+begin
+  inherited;
+  fMessaggio := CreateStringList;
+end;
+
+destructor TSP_contratti_Non_Firmati_Messaggio.Destroy;
+begin
+  FreeAndNil(fMessaggio);
+  inherited;
+end;
+
+
 constructor TSP_front_Office_Contatti_Ticket_Attivo.Create;
 begin
   inherited;
@@ -47613,6 +47993,19 @@ begin
 end;
 
 
+constructor TSP_meta__Collations.Create;
+begin
+  inherited;
+  fSpecific_Attributes := CreateStringList;
+end;
+
+destructor TSP_meta__Collations.Destroy;
+begin
+  FreeAndNil(fSpecific_Attributes);
+  inherited;
+end;
+
+
 constructor TSP_meta__Functions.Create;
 begin
   inherited;
@@ -47622,6 +48015,19 @@ end;
 destructor TSP_meta__Functions.Destroy;
 begin
   FreeAndNil(fFunction_Source);
+  inherited;
+end;
+
+
+constructor TSP_meta__Object_Source.Create;
+begin
+  inherited;
+  fObject_Source := CreateStringList;
+end;
+
+destructor TSP_meta__Object_Source.Destroy;
+begin
+  FreeAndNil(fObject_Source);
   inherited;
 end;
 
