@@ -43,6 +43,8 @@ type
     procedure DestroyDataModule; override;
     procedure SetPK(const Value: Variant); override;
 
+    procedure AzzeraFiltroStatoRisposta(Vista: TzDbView);
+
     procedure OLD_AfterCreateComponent(const DataSetName: String; Component: TComponent); override;
   public
     constructor Create(aOwner: TComponent); override;
@@ -54,8 +56,11 @@ var
 implementation
 
 uses
+  System.StrUtils,
+  cxBarEditItem,
   dmNotifiche,
   zHyperLinks,
+  zToolFilterHelper,
   cxFilter;
 
 {$R *.dfm}
@@ -122,6 +127,27 @@ begin
   Notifiche.AssegnaTicket;
 end;
 
+// Mantis #351 - 2026-11-15: il clic sul pop-up di un ticket apriva l'elenco con il filtro "Stato Risposta"
+// rimasto da prima (es. "Risposta fornita"): un ticket di un contatto "Non richiesta" non compariva. Il
+// filtro della barra e' un parametro del dataset, non un filtro della griglia: ClearFilter non lo toglie.
+// Si porta la casella su "Tutti" (valore nullo): il suo OnChange svuota il parametro e riapre il dataset.
+procedure TFormNotifiche.AzzeraFiltroStatoRisposta(Vista: TzDbView);
+var
+  Indice: Integer;
+  VoceBarra: TdxBarItem;
+begin
+  if not Assigned(Vista.dxBarManager) then
+    Exit;
+
+  for Indice := 0 to Vista.dxBarManager.ItemCount - 1 do
+  begin
+    VoceBarra := Vista.dxBarManager.Items[Indice];
+
+    if (VoceBarra is TcxBarEditItem) and StartsText(ToolFilterPrefix, VoceBarra.Name) and EndsText('STATO_RISPOSTA', VoceBarra.Name) then
+      TcxBarEditItem(VoceBarra).EditValue := Null;
+  end;
+end;
+
 procedure TFormNotifiche.SetPK(const Value: Variant);
 var
   view: TzDbView;
@@ -144,6 +170,7 @@ begin
       view := getView('Front_Office_Contatti'); // nome dataset/vista da confermare, vedi nota
       if Assigned(view) then
       begin
+        AzzeraFiltroStatoRisposta(view);
         view.ClearFilter(false);
         view.AddFilterCondition('ID_CONTATTO_FRONT_OFFICE_TICKET', foEqual, Value);
       end;
