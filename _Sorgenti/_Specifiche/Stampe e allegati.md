@@ -266,7 +266,7 @@ Nella scheda risorsa, nella richiesta di attivazione e nella guida di nuova rich
 - **Allora** compare "Mancano i seguenti allegati" con la carta e l'indicazione di inserire la data
 
 ## GESTY-STA-024 Avviso notturno dei documenti in scadenza
-La procedura `CRON_VERIFICA_DOCUMENTI_IN_SCADENZA`, richiamata da `CRON`, manda la notifica `DOCUMENTO_IN_SCADENZA` ai sottoscrittori (sottoscrizione notifiche dell'utente, come per gli altri avvisi). Riguarda le sole **persone** (`TIPO_RISORSA = 'P'`) con un incarico non respinto che finisce oggi o dopo (in corso o futuro) e i tipi con `DATA_SCADENZA_OBBLIGATORIA`. Per ogni coppia risorsa/tipo conta la data più lontana fra gli allegati non annullati né eliminati e compone quattro elenchi (fino a 30 righe ciascuno, poi il conteggio): **scaduti** (data passata), **in scadenza** (entro `CONFIG.GG_AVVISO_SCADENZA_DOCUMENTI` giorni, predefinito 30), **senza data** (allegato presente, nessuna data) e **mancanti** (nessun allegato). Lo stesso elenco (conteggi e somma di controllo, in `NOTIFICHE.TAG_STR`) non si ripete se è stato già avvisato negli ultimi 7 giorni: l'avviso si rinnova solo se l'elenco cambia o dopo una settimana. Un errore nel controllo non annulla gli altri controlli della `CRON`.
+La procedura `CRON_VERIFICA_DOCUMENTI_IN_SCADENZA`, richiamata da `CRON`, manda la notifica `DOCUMENTO_IN_SCADENZA` ai sottoscrittori (sottoscrizione notifiche dell'utente, come per gli altri avvisi). Riguarda le sole **persone** (`TIPO_RISORSA = 'P'`) con un incarico non respinto che finisce oggi o dopo (in corso o futuro) e i tipi con `DATA_SCADENZA_OBBLIGATORIA`. Per ogni coppia risorsa/tipo conta la data più lontana fra gli allegati non annullati né eliminati e compone quattro elenchi (fino a 30 righe ciascuno, poi il conteggio): **scaduti** (data passata), **in scadenza** (entro `CONFIG.GG_AVVISO_SCADENZA_DOCUMENTI` giorni, predefinito 30), **senza data** (allegato presente, nessuna data) e **mancanti** (nessun allegato). Lo stesso elenco (conteggi e somma di controllo, in `NOTIFICHE.TAG_STR`) non si ripete se è stato già avvisato negli ultimi 7 giorni: l'avviso si rinnova solo se l'elenco cambia o dopo una settimana. Un errore nel controllo non annulla gli altri controlli della `CRON`. L'avviso si sottoscrive anche a un **gruppo** (`USR_GRUPPI_SOTTOSCRIZIONI_NOTIFICHE`): oggi lo riceve il gruppo Controlli Periodici. Lo stesso elenco è consultabile in Risorse > Controlli > **Documenti In Scadenza** (dataset `Risorse.DocumentiInScadenza`, vista `RISORSE_DOCUMENTI_SCADENZA_ELENCO`, sola lettura), che applica la stessa regola dell'avviso con una riga per risorsa e tipo di documento e gli stati Scaduto, In scadenza, Senza data, Mancante; la voce si assegna a una policy dell'utente (al gruppo Controlli Periodici nello script del rilascio). Se cambia la regola dell'avviso va cambiata anche la vista.
 
 ### Scenario: carta scaduta
 - **Dato** una risorsa con un incarico in corso e la carta d'identità scaduta da 5 giorni
@@ -277,6 +277,11 @@ La procedura `CRON_VERIFICA_DOCUMENTI_IN_SCADENZA`, richiamata da `CRON`, manda 
 - **Dato** la stessa risorsa con la carta valida per oltre 30 giorni
 - **Quando** gira la `CRON`
 - **Allora** la risorsa non compare in nessun elenco
+
+### Scenario: elenco consultabile dal gruppo Controlli Periodici
+- **Dato** un utente del gruppo Controlli Periodici e una risorsa con un incarico in corso e la carta scaduta
+- **Quando** apre Risorse > Controlli > Documenti In Scadenza
+- **Allora** vede la risorsa con la carta, la data di scadenza e lo stato "Scaduto"; con la carta valida per oltre 30 giorni la risorsa non compare
 
 ## Divergenze note
 
