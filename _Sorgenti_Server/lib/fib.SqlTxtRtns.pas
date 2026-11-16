@@ -734,8 +734,9 @@ begin
     p := PosAlias(SQLString)
   else
     p := AliasPosition;
-  if p + 3 <= Length(SQLString) then
-    if CharInSet(SQLString[p], ['A', 'a']) and CharInSet(SQLString[p + 1], ['S', 's']) and CharInSet(SQLString[p], CharsAfterClause - ['"']) then
+  // zGDA 16.11.2026: p > 0 evita SQLString[0] (Range check error) se la tabella non ha alias; SQLString[p + 2] controlla il carattere dopo AS
+  if (p > 0) and (p + 3 <= Length(SQLString)) then
+    if CharInSet(SQLString[p], ['A', 'a']) and CharInSet(SQLString[p + 1], ['S', 's']) and CharInSet(SQLString[p + 2], CharsAfterClause - ['"']) then
       Inc(p, 3);
   if p = 0 then
     Result := Trim(SQLString)
