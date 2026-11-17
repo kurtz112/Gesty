@@ -1,8 +1,8 @@
 ---
 area: Importazione GRS
 progetto: Gesty
-aggiornato: 2026-11-04
-rilascio: Ticket_Gesty/324 - problema ore registrate trasferite senza alcun incarico- err/001
+aggiornato: 2026-11-17
+rilascio: Ticket_Gesty/354 - MANCA TRITTO (/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -212,12 +212,22 @@ Un supplente senza inquadramento alla data ferma l'elaborazione con "Inquadramen
 - **Allora** la stessa supplenza passa a 2 ore
 
 ## GESTY-GRS-014 Presenze collettive e assenze d'ufficio
-Ogni ora della riga crea o aggiorna la presenza dell'allievo sulla lezione, con lo stato e i minuti di GESTY-GRS-009; una presenza nuova nasce da calcolare. Finito il file, su ogni lezione del progetto che si sovrappone a una riga del file, nel corso di almeno un allievo del file, ogni iscritto a quel corso alla data che non ha ancora una presenza riceve un'assenza d'ufficio **esclusa dal calcolo** (non va a SIUF, GESTY-PRE-004, ticket 260). Le lezioni mantenute come in Gesty (GESTY-GRS-010) non ricevono assenze d'ufficio. Su un giorno già trasmesso a SIUF ogni scrittura dell'elaborazione segue GESTY-SIU-017.
+Ogni ora della riga crea o aggiorna la presenza dell'allievo sulla lezione, con lo stato e i minuti di GESTY-GRS-009; una presenza nuova nasce da calcolare. Se la presenza esiste già ed è nata d'ufficio (non ha nessuna riga di elaborazione collegata), il file la riprende e torna da calcolare, qualunque stato porti, anche assente; una presenza già nata da un file mantiene invece il suo "Calcolare", così l'esclusione tolta a mano non si perde (ticket 354). Finito il file, su ogni lezione del progetto che si sovrappone a una riga del file, nel corso di almeno un allievo del file, ogni iscritto a quel corso alla data che non ha ancora una presenza riceve un'assenza d'ufficio **esclusa dal calcolo** (non va a SIUF, GESTY-PRE-004, ticket 260). Le lezioni mantenute come in Gesty (GESTY-GRS-010) non ricevono assenze d'ufficio. Su un giorno già trasmesso a SIUF ogni scrittura dell'elaborazione segue GESTY-SIU-017.
 
 ### Scenario: allievo assente dal file
 - **Dato** una classe di 20 iscritti e un file che riporta 18 allievi alle 09:00
 - **Quando** lo si elabora
 - **Allora** i due allievi mancanti hanno sulla lezione delle 09:00 un'assenza esclusa dal calcolo
+
+### Scenario: assenza d'ufficio sostituita dal file
+- **Dato** un allievo iscritto al corso che alla prima elaborazione non era abbinato al progetto e ha ricevuto un'assenza d'ufficio esclusa dal calcolo
+- **Quando** si completa l'iscrizione e si rielabora il file, che lo riporta presente alle 10:00 e assente alle 08:00
+- **Allora** entrambe le presenze tornano da calcolare, con lo stato del file: alle 10:00 va a SIUF come presente, alle 08:00 come assente (ticket 354)
+
+### Scenario: esclusione tolta a mano
+- **Dato** una presenza nata da un file, con "Calcolare" tolto a mano dalla segreteria
+- **Quando** lo stesso file si rielabora
+- **Allora** la presenza resta esclusa dal calcolo
 
 ### Scenario: altro corso dello stesso progetto
 - **Dato** il file del 3 MAP
@@ -319,7 +329,6 @@ Punti in cui il codice di oggi non mantiene ciò che i requisiti dicono, o in cu
 |---|---|---|
 | DIV-GRS-1 | Per ogni ora di una riga lunga più di un'ora, `GRS_IMPORT_FILES_ELABORA` (e allo stesso modo `GRS_IMPORT_FILES_CONFRONTA`) calcola l'ora corrente ma passa ai rami collettivo, sostegno e interventi integrativi sempre l'ora d'inizio della riga (dedotto) | Una riga 08:00-10:00 produce due volte l'ora delle 08:00: la seconda ora non nasce e lo stato della prima è quello dell'ultima. I file ClasseViva visti finora hanno una riga per ora (ticket 166, 167), quindi oggi il caso non si presenta |
 | DIV-GRS-2 | Lo stato dell'ora (GESTY-GRS-009) non si azzera fra un'ora e l'altra né fra una riga e l'altra: se presenza, assenza e assenza giustificata sono esaurite o zero, resta lo stato dell'ora precedente, anche di un altro allievo (dedotto) | Una riga con tutte le ore a zero, o con meno ore della fascia, prende lo stato della riga prima; sulla prima riga del file lo stato resta vuoto |
-| DIV-GRS-3 | Quando l'allievo ha già una presenza sulla lezione, il ramo collettivo aggiorna stato e minuti ma non rimette "Calcolare" a vero; sostegno e interventi integrativi invece lo rimettono (dedotto) | Un'assenza d'ufficio esclusa dal calcolo (GESTY-GRS-014), che un file successivo trasforma in presenza, resta esclusa: l'allievo presente non va a SIUF e vale zero ore |
 | DIV-GRS-4 | `GRS_IMPORT_ADD_PRESENZA_INTERVENTI_INTEGRATIVI` genera il rilevamento ma non lo scrive nell'ora dell'intervento (inserimento senza `ID_RILEVAMENTO_ORE`, aggiornamento con il commento `-- ID_RILEVAMENTO_ORE ?`): è il difetto corretto per il sostegno nel ticket 167. `GRS_IMPORT_FILES_ELIMINA` non tratta gli interventi integrativi; con il docente non riconosciuto l'inserimento fallisce con "Errore Inserimento Tabella Sostegno." | Cancellando l'ora dell'intervento le ore restano scalate all'incarico; eliminando il file il rilevamento sparisce ma ore e presenze dell'intervento restano; il messaggio parla di sostegno anche per gli interventi |
 | DIV-GRS-5 | Se la lezione esistente ha un docente ma nessun incarico e il file porta un altro docente, la supplenza si cerca con un incarico sostituito vuoto e non trova nulla; la ricerca dell'incarico proprio del docente del file non si fa (dedotto) | La lezione passa al nuovo docente senza incarico e senza rilevamento, anche se lui ha un incarico valido sul progetto |
 | DIV-GRS-6 | L'incarico del codocente si cerca fra gli incarichi di formazione collettiva, non fra quelli di codocenza; e in `ORARIO_GENERA_RILEVAMENTO` un codocente senza incarico annulla anche il rilevamento del docente, in silenzio (dedotto) | Un codocente con un incarico di sola codocenza non viene agganciato, e il docente principale della stessa lezione resta senza ore (DIV-RIL-4) |
