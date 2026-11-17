@@ -94,7 +94,8 @@ type
     procedure GeneraCalendarioStage;
     procedure ApriRendicontazioneTirocinio;
     procedure GeneraPresenze;
-    procedure SegnalaSettimaneOltreTetto(const IdStudente: integer; const DalGiorno, AlGiorno: TDateTime);
+    procedure SegnalaSettimaneOltreTetto(const IdStudente: integer; const DalGiorno, AlGiorno: TDateTime; const NotaFinale: string);
+    procedure PresenzaSalvata(DataSet: TDataSet);
     procedure SelezionaPrimoGiornoNonRendicontato;
   public
     procedure CreaUtenteSistemaStudente;
@@ -266,7 +267,12 @@ begin
         begin
           DataSet.BeforeOpen := CalendarioSettimanaleBeforeOpen;
           DataSet.BeforeEdit := RendicontazionePresenzeBeforeEdit;
-        end;
+        end
+        else
+          // Mantis #344 - 2026-11-17: avviso in corso d'opera, dopo il salvataggio di una presenza
+          // dalla griglia delle presenze o dal dettaglio della rendicontazione settimanale
+          if SameText(DataSetName, 'Presenze') or SameText(DataSetName, 'RendicontazioneSettimanaleDettaglio') then
+            DataSet.AfterPost := PresenzaSalvata;
 end;
 
 procedure TTirocini.AziendeConvenzioinNewRecord(DataSet: TDataSet);
@@ -792,12 +798,13 @@ begin
   ReopenDataSet('RendicontazioneSettimanaleDettaglio');
 
   // Mantis #344 - 2026-11-12: a generazione finita si controlla che l'allievo non superi le ore
-  // settimanali di stage (40, somma di tutti i suoi tirocini). E' una segnalazione: le presenze
+  // settimanali di stage (tetto del tirocinio, somma di tutti i suoi tirocini; Mantis #344 - 2026-11-17: presenze e assenze). E' una segnalazione: le presenze
   // restano scritte, perche' un blocco sull'ora in eccesso annullerebbe anche i giorni regolari.
-  SegnalaSettimaneOltreTetto(Tirocini.FieldByName('ID_STUDENTE').AsInteger, RendicontazioneParams.DataInizio, RendicontazioneParams.GetDataFine);
+  SegnalaSettimaneOltreTetto(Tirocini.FieldByName('ID_STUDENTE').AsInteger, RendicontazioneParams.DataInizio, RendicontazioneParams.GetDataFine,
+                             'Le presenze sono state generate comunque: verificare i giorni indicati.');
 end;
 
-procedure TTirocini.SegnalaSettimaneOltreTetto(const IdStudente: integer; const DalGiorno, AlGiorno: TDateTime);
+procedure TTirocini.SegnalaSettimaneOltreTetto(const IdStudente: integer; const DalGiorno, AlGiorno: TDateTime; const NotaFinale: string);
 const
   MassimoSettimaneElencate = 10;
 var
@@ -806,7 +813,7 @@ var
   Nominativo: string;
   SettimaneSegnalate: integer;
 begin
-  // Mantis #344 - 2026-11-12: la procedura somma le ore di presenza dell'allievo per settimana
+  // Mantis #344 - 2026-11-17: la procedura somma le ore di presenza e di assenza dell'allievo per settimana
   // (lunedi-domenica) su tutti i suoi tirocini e restituisce solo le settimane oltre il tetto.
   OreOltreTetto := GetDataSet('OreOltreTettoStudente');
   OreOltreTetto.RevertSQL(false);
@@ -844,10 +851,27 @@ begin
 
     ConfirmOk(Format('Attenzione: %s supera le ore settimanali di stage consentite (somma di tutti i suoi tirocini, da lunedi a domenica):%s',
                      [Nominativo, ElencoSettimane]) + #13#10#13#10 +
-              'Le presenze sono state generate comunque: verificare i giorni indicati.', mtWarning);
+              NotaFinale, mtWarning);
   finally
     OreOltreTetto.Active := false;
   end;
+end;
+
+// Mantis #344 - 2026-11-17: avviso in corso d'opera. Dopo il salvataggio di una presenza si controlla la
+// settimana toccata (da lunedi a domenica) dell'allievo del tirocinio selezionato: se supera il tetto lo
+// si dice subito, prima dell'invio dei dati. E' una segnalazione: la presenza resta salvata.
+procedure TTirocini.PresenzaSalvata(DataSet: TDataSet);
+var
+  Tirocini: TzFbDataSet;
+  GiornoPresenza: TDateTime;
+begin
+  Tirocini := GetDataSet('Tirocini');
+  if Tirocini.IsEmpty or DataSet.FieldByName('DATA_LEZIONE').IsNull then
+    Exit;
+
+  GiornoPresenza := DataSet.FieldByName('DATA_LEZIONE').AsDateTime;
+  SegnalaSettimaneOltreTetto(Tirocini.FieldByName('ID_STUDENTE').AsInteger, GiornoPresenza, GiornoPresenza,
+                             'La presenza e'' stata salvata comunque: verificare i giorni indicati.');
 end;
 
 function TTirocini.IdTirocinioSelezionato: integer;
