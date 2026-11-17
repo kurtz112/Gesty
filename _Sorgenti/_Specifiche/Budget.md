@@ -1,8 +1,8 @@
 ---
 area: Budget
 progetto: Gesty
-aggiornato: 2026-10-31
-rilascio: OUT/20261031-specifica-budget/002
+aggiornato: 2026-11-17
+rilascio: OUT/20261117-ricavi-parametro-per-metodo/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -107,7 +107,7 @@ In entrambi i casi la somma si divide in **interni** (inquadramento con `DIPENDE
 - **Allora** le ore attribuite del titolare a preventivo sono 80
 
 ## GESTY-BUD-007 Ricavi a parametro orario
-Il ricavo a parametro di un'ora è il suo parametro ricavo (specifico dell'incarico se diverso da zero, altrimenti quello del tipo incarico nel progetto) per le ore: a preventivo per le ore attribuite, a consuntivo per le ore rilevate. Il risultato va in `RICAVI_PARAMETRO_SPECIFICO_PREVENTIVO` e `_CONSUNTIVO` (e, per esercizio, `RICAVI_PARAMETRO_SPECIFICO`). **Si calcola per ogni progetto attivo, qualunque sia il suo metodo di determinazione dei ricavi:** il flag `PARAMETRO_RICAVO_SPECIFICO` del metodo «Ricavo in base a parametro orario» non è letto da nessuna procedura (DIV-BUD-2).
+Il ricavo a parametro di un'ora è il suo parametro ricavo (specifico dell'incarico se diverso da zero, altrimenti quello del tipo incarico nel progetto) per le ore: a preventivo per le ore attribuite, a consuntivo per le ore rilevate. Il risultato va in `RICAVI_PARAMETRO_SPECIFICO_PREVENTIVO` e `_CONSUNTIVO` (e, per esercizio, `RICAVI_PARAMETRO_SPECIFICO`). **Si calcola solo per i progetti senza metodo di determinazione dei ricavi e per quelli col metodo «Ricavo in base a parametro orario»** (flag `PARAMETRO_RICAVO_SPECIFICO` del metodo): per «Corso a pagamento», «Ricavi uguali ai costi», «Progetti a dote» e «Progetti Emergo» vale 0, perché il ricavo di quei metodi lo calcola la loro procedura e sommare anche il parametro contava due volte lo stesso ricavo. Il filtro è nelle procedure per progetto, per esercizio e dei costi mensili (parametro ricavo) e in `PROGETTI_TIPI_INCARICO_DETAIL` (ricavi interni, esterni e a parametro specifico). Decisione del 17.11.2026 (R-198); i totali già calcolati si aggiornano alla prossima elaborazione.
 
 ### Scenario: parametro del tipo incarico
 - **Dato** un incarico di 10 ore rilevate con parametro ricavo del tipo incarico 15 e parametro specifico 0
@@ -118,6 +118,11 @@ Il ricavo a parametro di un'ora è il suo parametro ricavo (specifico dell'incar
 - **Dato** lo stesso incarico con parametro specifico 20
 - **Quando** si elabora
 - **Allora** il ricavo a parametro consuntivo è 200 euro
+
+### Scenario: progetto con un metodo che calcola il ricavo da sé
+- **Dato** un progetto col metodo «Corso a pagamento» (o «Ricavi uguali ai costi», «Progetti a dote», «Progetti Emergo») con un incarico di 10 ore rilevate e parametro ricavo 15
+- **Quando** si elabora
+- **Allora** il ricavo a parametro, a preventivo e a consuntivo, è 0 e il ricavo del progetto è solo quello del suo metodo
 
 ## GESTY-BUD-008 Costi vari
 I costi vari di un progetto sono le righe di `PROGETTI_COSTI_VARI` (tipo costo dalla tabella `ZZ_TIPO_COSTI`, anno di esercizio, importo a preventivo e a consuntivo, indicatore «costo non riconosciuto»). Per progetto il preventivo e il consuntivo sono la somma degli importi; per esercizio il consuntivo è la somma per anno (il preventivo non ha colonna per esercizio). Le righe si inseriscono nella scheda «Costi Vari» del progetto e vanno rielaborate per comparire nelle analisi. La somma per esercizio non guarda `COAN_ATTIVO` (DIV-BUD-1).
@@ -142,7 +147,7 @@ Ogni progetto ha un metodo (campo `PROGETTI.METODO_DETERMINAZIONE_RICAVI`, tabel
 |---|---|---|---|
 | CORSO A PAGAMENTO | `CORSO_A_PAGAMENTO` | `COAN_ELABORA_RICAVI_CORSO_A_PAGAMENTO_*` | GESTY-BUD-011, 012 |
 | RICAVI=COSTI | `RICAVO_UGUALE_COSTI` | `COAN_ELABORA_RICAVI_RICAVO_UGUALE_COSTI_*` | GESTY-BUD-016 |
-| RICAVO IN BASE A PARAMETRO ORARIO | `PARAMETRO_RICAVO_SPECIFICO` | nessuna (DIV-BUD-2) | GESTY-BUD-007 |
+| RICAVO IN BASE A PARAMETRO ORARIO | `PARAMETRO_RICAVO_SPECIFICO` | `COAN_ELABORA_COSTI_E_RICAVI_PERSONALE_*` (filtro per metodo) | GESTY-BUD-007 |
 | PROGETTI A DOTE | `PROGETTI_A_DOTE` | `COAN_ELABORA_PRESENZE_STUDENTI`, `COAN_ELABORA_RICAVI_PROGETTI_A_DOTE_PER_PROGETTO` | GESTY-BUD-014, 015 |
 | PROGETTI EMERGO | `DOTI_PIP` | `COAN_ELABORA_RICAVI_DOTI_PIP_*` | GESTY-BUD-013 |
 
@@ -312,7 +317,6 @@ Punti in cui il codice di oggi non mantiene ciò che i requisiti dicono, o in cu
 | Codice | Divergenza | Conseguenza |
 |---|---|---|
 | 🟡 DIV-BUD-1 | Provato sulla copia di CAPAC (caratterizzazione 07, costi vari): `COAN_ELABORA_COSTI_VARIE_PER_ESERCIZIO` e `COAN_ELABORA_RICAVI_VARI_PER_ESERCIZIO` non filtrano su `COAN_ATTIVO` (le versioni per progetto sì); le righe di un progetto reso non attivo non sono cancellate dall'elaborazione, che le lascia come sono. Progetto 472722 spento con un costo vario nuovo di 123,45 euro: ore rilevate invariate (634), costi vari per progetto 0, costi vari per esercizio 123,45. In CAPAC tutti i progetti sono attivi | Un progetto spento dal Budget conserva le vecchie righe e, per esercizio, riceve i costi e ricavi vari nuovi su numeri vecchi: dati misti. Nessun effetto finché nessun progetto viene spento |
-| 🟡 DIV-BUD-2 | Provato sul codice, sui dati e con la caratterizzazione 07: il flag `PARAMETRO_RICAVO_SPECIFICO` del metodo non è letto da nessuna procedura; i ricavi a parametro si calcolano per ogni progetto attivo che abbia un parametro. In CAPAC hanno ricavi a parametro, a consuntivo, 6 progetti senza metodo e 2 corsi a pagamento; a preventivo anche 1 progetto «ricavi uguali a costi» (7, 2 e 1 in tutto) | Un corso a pagamento o un progetto «ricavi uguali ai costi» con un parametro ricavo nel tipo incarico somma due criteri di ricavo diversi: il totale può contare due volte lo stesso ricavo |
 | 🟡 DIV-BUD-3 | Provato sul codice e sulla copia di CAPAC (caratterizzazione 07): `COAN_ELABORA_RICAVI_PROGETTI_A_DOTE_PER_ESERCIZIO` è vuota (resta un commento «VEDI FILE DOCX»). Con i parametri della dote impostati su due progetti, i progetti con ricavi a dote consuntivi sono 3 e valgono 155.606,16 euro per progetto; per esercizio la somma è 0 (uno solo dei tre ha righe per esercizio) | L'analisi per esercizio non mostra mai i ricavi dei progetti a dote né il sostegno: i totali per progetto e per esercizio non tornano per questi progetti |
 | 🟡 DIV-BUD-4 | Provato sulla copia di CAPAC (caratterizzazione 07, parametri dell'avviso impostati su due progetti: minimo 10%, 6,72 euro l'ora, dote 6.654 oltre il 75%, assenze 25%): nel calcolo della dote il ricavo usa le ore effettuate (17 iscrizioni intermedie su 17 con assenze giustificate hanno ricavo = effettuate × importo, nessuna = riconosciute × importo); le ore riconosciute sono calcolate e salvate ma non usate. In più il tetto del 25% non funziona: la procedura moltiplica le ore per la percentuale scritta come 25 invece di 0,25, quindi il tetto non scatta mai e 6 iscrizioni su 17 hanno ore riconosciute oltre il 125% delle effettuate. Le tre fasce di frequenza (sotto il minimo 8 iscrizioni, intermedie 19, oltre il limite 19) rispettano la regola. In CAPAC i parametri della dote dei progetti reali sono a zero | Se la regola voluta è quella del commento, la dote è sottostimata per gli studenti con assenze giustificate; il valore delle ore riconosciute, se un giorno entrasse nel ricavo, sarebbe sbagliato per il tetto mancante. Con i parametri a zero, un'iscrizione con ore frequentate supera il limite di riconoscimento e prende la dote massima (anch'essa 0) |
 | 🟡 DIV-BUD-5 | Provato sulla copia di CAPAC (caratterizzazione 07): `COAN_ELABORA_RICAVI_PROGETTI_A_DOTE_PER_PROGETTO` aggiunge il totale del sostegno a **ogni** riga di `COAN_COSTI_RICAVI_PER_PROGETTO`, anche di progetti senza metodo a dote e di progetti non attivi che l'elaborazione non ricostruisce. (a) Progetto 472722 senza metodo a dote, ancora attivo: i ricavi a dote consuntivi restano 4.500 euro (solo sostegno). (b) Lo stesso progetto spento: una sola elaborazione senza altre modifiche porta i ricavi a dote da 4.500 a 9.000 euro; ogni giro somma di nuovo il sostegno. Il valore cresce solo se il progetto spento non ha righe di presenze a dote (le righe di presenze resettano il valore prima della somma): è il caso di un progetto spento e senza metodo a dote | Il sostegno conta nei ricavi anche per progetti senza metodo a dote. Un progetto spento e senza presenze a dote vede il ricavo crescere a ogni elaborazione. Per i progetti attivi la riga riparte da zero e il difetto non si vede |
