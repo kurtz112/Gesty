@@ -97,9 +97,6 @@ object Main: TMain
         end
         item
           ToolbarName = 'dxBarManagerBarCorsi'
-        end
-        item
-          ToolbarName = 'dxBarManagerBarRilevamentoAssenze'
         end>
       Index = 3
     end
@@ -816,26 +813,6 @@ object Main: TMain
         item
           Visible = True
           ItemName = 'dxBarLargeButton61'
-        end>
-      OneOnRow = False
-      Row = 0
-      UseOwnFont = False
-      Visible = True
-      WholeRow = False
-    end
-    object dxBarManagerBarRilevamentoAssenze: TdxBar
-      Caption = 'Rilevamento Presenze/Assenze'
-      CaptionButtons = <>
-      DockedLeft = 766
-      DockedTop = 0
-      FloatLeft = 1178
-      FloatTop = 2
-      FloatClientWidth = 0
-      FloatClientHeight = 0
-      ItemLinks = <
-        item
-          Visible = True
-          ItemName = 'dxBarLargeButton43'
         end>
       OneOnRow = False
       Row = 0
@@ -2133,10 +2110,6 @@ object Main: TMain
       Action = AbitareEmergenza
       Category = 0
     end
-    object dxBarLargeButton43: TdxBarLargeButton
-      Action = RilevamentoAssenzeStudenti
-      Category = 0
-    end
     object dxBarLargeButton3: TdxBarLargeButton
       Action = DiarioSociale
       Category = 0
@@ -2688,12 +2661,6 @@ object Main: TMain
       Caption = 'Elenco Risorse'
       ImageIndex = 1025
       OnExecute = RisorseExecute
-    end
-    object RilevamentoAssenzeStudenti: TAction
-      Category = 'Formazione'
-      Caption = 'Rilevamento Presenze/Assenze (Vecchio Metodo)'
-      ImageIndex = 1010
-      OnExecute = RilevamentoAssenzeStudentiExecute
     end
     object RegistrazionePagamenti: TAction
       Category = 'Formazione'

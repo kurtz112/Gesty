@@ -185,7 +185,6 @@ type
     dxBarLargeButton1: TdxBarLargeButton;
     Risorse: TAction;
     dxBarLargeButton2: TdxBarLargeButton;
-    RilevamentoAssenzeStudenti: TAction;
     RegistrazionePagamenti: TAction;
     dxBarLargeButton4: TdxBarLargeButton;
     dxSkinChooserGalleryItem: TdxSkinChooserGalleryItem;
@@ -224,7 +223,6 @@ type
     dxBarManagerBarQuestionari: TdxBar;
     dxBarManagerBarComunicazioniInail: TdxBar;
     dxBarManagerBarAccordoStatoRegioni: TdxBar;
-    dxBarManagerBarRilevamentoAssenze: TdxBar;
     dxBarLargeButtonNotifiche: TdxBarLargeButton;
     dxBarManagerBarAdempimenti: TdxBar;
     dxBarLargeButton19: TdxBarLargeButton;
@@ -296,7 +294,6 @@ type
     dxBarLargeButton41: TdxBarLargeButton;
     dxBarLargeButton42: TdxBarLargeButton;
     dxBarManagerBarInterventi: TdxBar;
-    dxBarLargeButton43: TdxBarLargeButton;
     DiarioSociale: TAction;
     dxBarLargeButton3: TdxBarLargeButton;
     AnalisiRilevamenti: TAction;
@@ -514,7 +511,6 @@ type
     procedure RegistrazionePagamentiExecute(Sender: TObject);
     procedure RegistroStudentiExecute(Sender: TObject);
     procedure RichiesteAttivazioneExecute(Sender: TObject);
-    procedure RilevamentoAssenzeStudentiExecute(Sender: TObject);
     procedure RilevamentoOreExecute(Sender: TObject);
     procedure RisorseExecute(Sender: TObject);
     procedure RiunioniExecute(Sender: TObject);
@@ -1441,12 +1437,6 @@ end;
 procedure TMain.RegistrazionePagamentiExecute(Sender: TObject);
 begin
   CreaForm(TFormPagamenti);
-end;
-
-procedure TMain.RilevamentoAssenzeStudentiExecute(Sender: TObject);
-begin
-  if ConfirmYesNo('Attenzione: questa sezione   in sola consultazione.' + #13#10 + 'Utilizzare per le rilevazioni "Registro studenti".' + #13#10 + 'Continuare?', mtWarning) then
-    CreaForm(TFormStudentiRilevamentoPresenzeAssenze);
 end;
 
 procedure TMain.InitSkin;
