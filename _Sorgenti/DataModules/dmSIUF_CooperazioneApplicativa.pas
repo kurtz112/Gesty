@@ -1,31 +1,11 @@
 ﻿unit dmSIUF_CooperazioneApplicativa;
 
 {
-  Patch proposta al file di produzione:
-  Gesty\_Sorgenti\DataModules\dmSIUF_CooperazioneApplicativa.pas
-
-  Obiettivo: poter usare i parametri di configurazione forniti da SIUF per
-  l'ambiente di test ("Ente Sperimentazione 3", vedi
-  CooperazioneApplicativa\Informazioni Ente Test III GRS sez 2503.txt) SENZA
-  scrivere quei valori nella tabella SIUF_COOPERAZIONE_APPLICATIVA_CONFIG del
-  database del cliente.
-
-  Come funziona: LoadConfig, invece di interrogare SEMPRE
-  SIUF_COOPERAZIONE_APPLICATIVA_CONFIG_GET, controlla PRIMA se esiste un file
-  SIUF_CooperazioneApplicativa.Test.ini accanto all'eseguibile. Se il file
-  c'e', i parametri (URL, credenziali, ambiente, codice fiscale utente) vengono
-  letti da li' e il database non viene toccato: ne' letto ne' scritto. Se il
-  file non c'e', il comportamento e' quello attuale (invariato).
-
-  Per tornare al comportamento normale basta cancellare/rinominare il file ini:
-  nessuna riga da eliminare in nessuna tabella.
-
-  Uso: vedi SIUF_CooperazioneApplicativa.Test.ini (stessa cartella di questo
-  file) per un esempio compilato con i dati ufficiali dell'ambiente di test
-  SIUF. Copiarlo accanto a Gesty.exe per attivare l'override.
-
-  Tutte le righe modificate/aggiunte rispetto all'originale sono segnalate con
-  il commento "// [TEST-CONFIG]".
+  R-184 - 2026-11-17: tolto il ramo di prova che leggeva indirizzo e credenziali
+  da SIUF_CooperazioneApplicativa.Test.ini accanto all'eseguibile e registrava
+  l'invio con l'utente fisso 11. La configurazione si legge sempre dal database
+  (SIUF_COOPERAZIONE_APPLICATIVA_CONFIG_GET) e l'utente dell'invio e' quello
+  che lo lancia.
 
   Mantis #100 - 2026-09-18: aggiunto ResolveCanaleSiuf e l'aggancio del
   resolver in Esporta, per attivare il canale ordinamentale IeFP/IFTS/ITS
@@ -49,7 +29,6 @@ uses
   System.Generics.Collections,
   System.Net.HttpClient,
   System.Net.URLClient,
-  System.IniFiles, // [TEST-CONFIG]
   Vcl.Graphics,
   Vcl.Controls,
   Vcl.Forms,
@@ -87,10 +66,7 @@ type
   private
     ctx: TSiufExportContext;
     FDateFmt: TFormatSettings; // formato date header SIUF (YYYY-MM-DD)
-    FUsingTestConfigFile: Boolean; // [TEST-CONFIG] True se ctx e' stato caricato dal file ini di test, non dal db
     procedure LoadConfig(idEnte: integer);
-    function TestConfigFileName: string; // [TEST-CONFIG] percorso del file ini di override, accanto all'exe
-    procedure LoadConfigFromFile(const AFileName: string; idEnte: integer); // [TEST-CONFIG]
 
     // [CANALE-SIUF] Mantis #100 - 2026-09-18: legge PROGETTI.CANALE_SIUF per
     // un progetto. Passato come TSiufCanaleResolver a BuildChunks (vedi
@@ -239,86 +215,29 @@ begin
     Result := 0;
 end;
 
-// [TEST-CONFIG] Percorso fisso, accanto all'eseguibile: nessuna riga di
-// configurazione da passare, basta copiare/cancellare il file.
-function TSIUF_CooperazioneApplicativa.TestConfigFileName: string;
-begin
-  Result := TPath.Combine(ExtractFilePath(Application.ExeName), 'SIUF_CooperazioneApplicativa.Test.ini');
-end;
-
-// [TEST-CONFIG] Sostituisce la lettura da SIUF_COOPERAZIONE_APPLICATIVA_CONFIG:
-// nessuna query, nessuna scrittura sul database del cliente.
-procedure TSIUF_CooperazioneApplicativa.LoadConfigFromFile(const AFileName: string; idEnte: integer);
-var
-  Ini: TIniFile;
-begin
-  Ini := TIniFile.Create(AFileName);
-  try
-    ctx.ClientConfig.Url := Ini.ReadString('SIUF', 'Url', '');
-    ctx.ClientConfig.IdentificativoEnte := Ini.ReadString('SIUF', 'IdentificativoEnte', '');
-    ctx.ClientConfig.Username := Ini.ReadString('SIUF', 'Username', '');
-    ctx.ClientConfig.Code := Ini.ReadString('SIUF', 'Code', '');
-    ctx.ClientConfig.AmbienteTest := Ini.ReadBool('SIUF', 'AmbienteTest', True);
-
-    ctx.idEnte := idEnte;
-    ctx.Ente := Ini.ReadString('SIUF', 'Ente', '(configurazione di test da file locale)');
-
-    // Il CF inviato come "codiceFiscaleUser" deve essere un utente CENSITO sul
-    // lato SIUF per l'ente di test: non e' il CF dell'utente Gesty che ha
-    // lanciato l'invio (a differenza del percorso normale via db), ma quello
-    // fornito da SIUF nella documentazione dell'ambiente di sperimentazione.
-    ctx.CodiceFiscaleUser := Ini.ReadString('SIUF', 'CodiceFiscaleUser', '');
-    ctx.NominativoUser := Ini.ReadString('SIUF', 'NominativoUser', '');
-  finally
-    Ini.Free;
-  end;
-
-  // ctx.UserId NON va letto dal file di test: SIUF_COOPERAZIONE_APPLICATIVA_INVII
-  // ha una FK verso USR_UTENTI (FK_SIUF_COOPERAZIONE_APPLICATIVA_INVII_USR_UTENTI)
-  // e serve solo per il log locale ("chi ha lanciato l'invio da Gesty"), non e'
-  // un dato che SIUF vede: deve restare SEMPRE l'utente Gesty realmente
-  // loggato, altrimenti l'insert del log fallisce per violazione di FK (come
-  // successo con lo 0 di segnaposto usato nella prima versione di questo file).
-  ctx.UserId := 11; //Config.zSystem.UserID;
-
-  if ctx.ClientConfig.Url.IsEmpty then
-    raise Exception.CreateFmt('File di configurazione di test "%s" incompleto: manca Url.', [AFileName]);
-end;
-
 procedure TSIUF_CooperazioneApplicativa.LoadConfig(idEnte: integer);
 var
   sp: TSP_SIUF_COOPERAZIONE_APPLICATIVA_CONFIG_GET;
-  TestFile: string;
 begin
-  // [TEST-CONFIG] Se il file di override esiste, usa quello e NON tocca il
-  // database (ne' in lettura ne' in scrittura): e' l'unico ramo attivato.
-  TestFile := TestConfigFileName;
-  FUsingTestConfigFile := TFile.Exists(TestFile);
-
-  if FUsingTestConfigFile then
-    LoadConfigFromFile(TestFile, idEnte)
-  else
-  begin
-    sp := GetSP<TSP_SIUF_COOPERAZIONE_APPLICATIVA_CONFIG_GET>;
-    try
-      sp.Id_Ente := idEnte;
-      sp.ExecuteAndCommit;
-      //
-      ctx.ClientConfig.Url := sp.Url;
-      ctx.ClientConfig.IdentificativoEnte := sp.Identificativo_Ente;
-      ctx.ClientConfig.Username := sp.Username;
-      ctx.ClientConfig.Code := sp.Code;
-      ctx.ClientConfig.AmbienteTest := sp.Ambiente_Test;
-      //
-      ctx.idEnte := idEnte;
-      ctx.Ente := sp.Ente;
-      //
-      ctx.CodiceFiscaleUser := sp.Codice_Fiscale_User;
-      ctx.NominativoUser := sp.Nominativo_User;
-      ctx.UserId := sp.User_Id;
-    finally
-      FreeAndNil(sp);
-    end;
+  sp := GetSP<TSP_SIUF_COOPERAZIONE_APPLICATIVA_CONFIG_GET>;
+  try
+    sp.Id_Ente := idEnte;
+    sp.ExecuteAndCommit;
+    //
+    ctx.ClientConfig.Url := sp.Url;
+    ctx.ClientConfig.IdentificativoEnte := sp.Identificativo_Ente;
+    ctx.ClientConfig.Username := sp.Username;
+    ctx.ClientConfig.Code := sp.Code;
+    ctx.ClientConfig.AmbienteTest := sp.Ambiente_Test;
+    //
+    ctx.idEnte := idEnte;
+    ctx.Ente := sp.Ente;
+    //
+    ctx.CodiceFiscaleUser := sp.Codice_Fiscale_User;
+    ctx.NominativoUser := sp.Nominativo_User;
+    ctx.UserId := sp.User_Id;
+  finally
+    FreeAndNil(sp);
   end;
 
   if ctx.TempDir.IsEmpty then
@@ -645,9 +564,9 @@ begin
       Sb.AppendLine(Format('  Progetto %d / Sezione %d  [%s .. %s]  (%d studenti)', [C.IdProgetto, C.IdSezione, C.DataInizio, C.DataFine, C.NumeroStudenti]));
 
       if C.Esito.EsitoCaricamento then
-        Sb.AppendLine('    OK - ' + C.Esito.MESSAGGIO) // [TEST-CONFIG] simbolo Unicode '✓' sostituito con testo puro: nel test e' arrivato a video corrotto ("âœ“")
+        Sb.AppendLine('    OK - ' + C.Esito.MESSAGGIO) // testo puro: il simbolo Unicode '✓' e' arrivato a video corrotto ("âœ“")
       else
-        Sb.AppendLine('    KO - ' + C.Esito.MESSAGGIO); // [TEST-CONFIG] idem per '✗'
+        Sb.AppendLine('    KO - ' + C.Esito.MESSAGGIO); // idem per '✗'
 
       if C.ErroreLocale <> '' then
         Sb.AppendLine('    Errore locale: ' + C.ErroreLocale);
@@ -692,8 +611,6 @@ begin
   /// ////////////////////
 
   msg := 'Inviare le presenze a SIUF - Ambiente ' + IfThen(ctx.ClientConfig.AmbienteTest, 'Test', 'Produzione') + ' ?';
-  if FUsingTestConfigFile then // [TEST-CONFIG] mai un invio "silenzioso" con credenziali di test
-    msg := msg + sLineBreak + sLineBreak + 'Configurazione caricata da file locale di test (' + TestConfigFileName + '), non dal database.';
   msg := msg + sLineBreak;
   msg := msg + sLineBreak + 'Ente: ' + ctx.Ente;
   msg := msg + sLineBreak + 'Periodo dal ' + Dataset.ParamByName('DAL_GIORNO').AsString + ' al ' + Dataset.ParamByName('AL_GIORNO').AsString;
