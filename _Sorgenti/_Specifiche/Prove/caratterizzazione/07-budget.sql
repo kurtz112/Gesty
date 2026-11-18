@@ -579,11 +579,12 @@ BEGIN
     MSG = SUBSTRING(RDB$ERROR(MESSAGE) FROM 1 FOR 1000);
   END
   IF (MSG IS NOT NULL) THEN
-    EXECUTE PROCEDURE CARATT_ERRORE('DIV-BUD-10', 'scheda tipi incarico: ore esaurite con completamento 0', :MSG);
+    EXECUTE PROCEDURE CARATT_ERRORE('DIV-BUD-10', 'scheda tipi incarico: ore esaurite con completamento 100', :MSG);
   ELSE
-    EXECUTE PROCEDURE CARATT_VERIFICA('DIV-BUD-10', 'scheda tipi incarico: ore esaurite con completamento 0',
+    -- ZC 18.11.2026 - R-195 (DIV-BUD-10a corretta): con le ore esaurite il completamento vale 100 (prima 0)
+    EXECUTE PROCEDURE CARATT_VERIFICA('DIV-BUD-10', 'scheda tipi incarico: ore esaurite con completamento 100',
         'tipi incarico esaminati con ore esaurite ' || :ESAURITI || ': completamento 0 in ' || :ESAURITI_A_ZERO || ', 100 in ' || :ESAURITI_A_CENTO,
-        :ESAURITI > 0 AND :ESAURITI_A_ZERO = :ESAURITI);
+        :ESAURITI > 0 AND :ESAURITI_A_CENTO = :ESAURITI);
 END^
 
 -- (c) smentita su CAPAC: il costo consuntivo della scheda coincide con quello congelato sulle righe di ore (costo orario invariato nel tempo)
@@ -752,7 +753,7 @@ EXECUTE PROCEDURE COAN_ELABORA^
 
 COMMIT^
 
--- DIV-BUD-5: il progetto spento riceve di nuovo il sostegno a ogni elaborazione (le presenze a dote non ci sono piu')
+-- DIV-BUD-5 (corretta il 2026-11-18, R-195): il progetto spento non riceve piu' il sostegno a ogni elaborazione (le presenze a dote non ci sono piu')
 EXECUTE BLOCK AS
 DECLARE VARIABLE MSG VARCHAR(1000);
 DECLARE VARIABLE PRIMA NUMERIC(18,2);
@@ -766,11 +767,11 @@ BEGIN
     MSG = SUBSTRING(RDB$ERROR(MESSAGE) FROM 1 FOR 1000);
   END
   IF (MSG IS NOT NULL) THEN
-    EXECUTE PROCEDURE CARATT_ERRORE('DIV-BUD-5', 'progetto spento: il sostegno si somma di nuovo a ogni elaborazione', :MSG);
+    EXECUTE PROCEDURE CARATT_ERRORE('DIV-BUD-5', 'progetto spento: il sostegno non si somma di nuovo a ogni elaborazione', :MSG);
   ELSE
-    EXECUTE PROCEDURE CARATT_VERIFICA('DIV-BUD-5', 'progetto spento: il sostegno si somma di nuovo a ogni elaborazione',
+    EXECUTE PROCEDURE CARATT_VERIFICA('DIV-BUD-5', 'progetto spento: il sostegno non si somma di nuovo a ogni elaborazione',
         'ricavi a dote consuntivi prima ' || COALESCE(CAST(:PRIMA AS VARCHAR(30)), 'NULL') || ', dopo un''elaborazione senza modifiche ' || COALESCE(CAST(:DOPO AS VARCHAR(30)), 'NULL'),
-        :DOPO = :PRIMA + 4500);
+        :DOPO = :PRIMA);
 END^
 
 -- DIV-BUD-1: le righe del progetto spento restano, ma i costi vari per esercizio si aggiornano comunque
