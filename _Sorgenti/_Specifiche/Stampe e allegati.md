@@ -1,8 +1,8 @@
 ---
 area: Stampe e allegati
 progetto: Gesty
-aggiornato: 2026-11-12
-rilascio: Ticket_Gesty/341 - QUESTIONI DA RISOLVERE/003
+aggiornato: 2026-11-18
+rilascio: OUT/20261118-stampe-automatiche-dataset-mancante/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -52,12 +52,12 @@ Oltre ai modelli della cartella del gruppo, compaiono i modelli condivisi elenca
 - **Allora** Gesty crea la cartella e la apre in Esplora risorse; se non riesce a crearla avvisa e non apre niente
 
 ## GESTY-STA-003 Dataset del documento
-Un modello legge i dati dai dataset registrati per la videata. Il dataset principale di un modello Word è quello che ha lo stesso nome del file del modello (senza estensione); se non c'è, quello selezionato nella videata; se manca anche questo l'unione si ferma con "MailMerge: dataset non trovato". Quando un nome di dataset non si trova fra quelli registrati, Gesty **non segnala l'errore** ma usa in silenzio il dataset selezionato, e in mancanza di questo il primo registrato (DIV-STA-3). L'unione stampa solo il **record selezionato**: un modello Word genera un documento per la riga corrente, non uno per riga.
+Un modello legge i dati dai dataset registrati per la videata. Il dataset principale di un modello Word è quello che ha lo stesso nome del file del modello (senza estensione); se non c'è, quello selezionato nella videata; se manca anche questo l'unione si ferma con "MailMerge: dataset non trovato". Il nome **vuoto** indica il dataset principale: quello selezionato nella videata, e in mancanza di questo il primo registrato. Un nome **dichiarato** dal modello (`mainDataset` e `datasets` del file `.json`, dataset di un frammento Word) che non si trova fra quelli registrati **non viene mai sostituito** con un altro dataset: Gesty avvisa con un messaggio che dice quale dataset manca e quali sono registrati, e il documento si prepara senza quel dataset (per un frammento, senza il frammento). Quando il nome è solo un tentativo (per esempio il nome del file del modello cercato come dataset principale) la ricerca passa in silenzio al dataset principale. I campi `DOCVARIABLE` con il prefisso di un dataset non registrato non passano da questa ricerca e non sono stati verificati. L'unione stampa solo il **record selezionato**: un modello Word genera un documento per la riga corrente, non uno per riga.
 
-### Scenario: dataset del modello inesistente
-- **Dato** un modello Word con un campo `DOCVARIABLE Pagamenti_Righe.IMPORTO` mentre il dataset "Pagamenti_Righe" non è registrato nella videata
+### Scenario: dataset dichiarato dal modello inesistente
+- **Dato** un modello con il file `.json` che dichiara il dataset "Pagamenti_Righe" mentre quel dataset non è registrato nella videata
 - **Quando** si apre l'anteprima
-- **Allora** il campo non provoca un errore: legge dal dataset selezionato (vedi DIV-STA-3)
+- **Allora** compare l'avviso "Il modello richiede il dataset "Pagamenti_Righe" ma non è registrato per questa videata" con l'elenco dei dataset registrati, e il documento non usa i dati del dataset selezionato al suo posto (ticket 246)
 
 ### Scenario: nessun dataset disponibile
 - **Dato** una videata senza dataset selezionato né registrati
@@ -112,7 +112,7 @@ Dalle videate Risorse (dataset `Risorse_Incarichi`) e Progetti (dataset `Docenti
 - **Allora** il documento contiene le tre designazioni e solo quelle; chiusa l'anteprima, l'elenco torna completo
 
 ## GESTY-STA-008 Stampa automatica del contratto e della designazione
-Due preferenze dell'utente fanno aprire da sole il documento a fine lavoro: stampa automatica **dell'incarico** (a chiusura della procedura guidata di inserimento, modello "Incarico") e stampa automatica **del contratto** (dopo "Autorizza incarico", modello "Contratto", se l'incarico richiede il contratto). Ciascuna è attiva se la configurazione generale (`CONFIG.STAMPA_AUTOMATICA_CONTRATTO` e `_INCARICO`) è accesa e l'utente non ha la preferenza "disabilitata"; se la configurazione è spenta dovrebbe attivarsi solo con la preferenza "abilitata" dell'utente (ma vedi DIV-STA-1). Per il contratto Gesty ricarica prima la riga (perché protocollo e carta intestata sono cambiati con l'attivazione) e passa l'identificativo dell'incarico (`WithOid`) all'anteprima, altrimenti i comandi del gruppo Documento non saprebbero a quale incarico appartiene il documento. Con identificativo mancante il dataset non solleva più un errore ma restituisce 0, e il comando che ne ha bisogno risponde "OID non impostato" (ticket 74 e 75).
+Due preferenze dell'utente fanno aprire da sole il documento a fine lavoro: stampa automatica **dell'incarico** (a chiusura della procedura guidata di inserimento, modello "Incarico") e stampa automatica **del contratto** (dopo "Autorizza incarico", modello "Contratto", se l'incarico richiede il contratto). Ciascuna è attiva se la configurazione generale (`CONFIG.STAMPA_AUTOMATICA_CONTRATTO` e `_INCARICO`) è accesa e l'utente non ha la preferenza "disabilitata"; se la configurazione è spenta si attiva solo con la preferenza "abilitata" dell'utente (corretto dallo script del rilascio `OUT/20261118-stampe-automatiche-dataset-mancante/001`: prima il ramo era invertito e scattava per chi non l'aveva). Per il contratto Gesty ricarica prima la riga (perché protocollo e carta intestata sono cambiati con l'attivazione) e passa l'identificativo dell'incarico (`WithOid`) all'anteprima, altrimenti i comandi del gruppo Documento non saprebbero a quale incarico appartiene il documento. Con identificativo mancante il dataset non solleva più un errore ma restituisce 0, e il comando che ne ha bisogno risponde "OID non impostato" (ticket 74 e 75).
 
 ### Scenario: utente con la stampa del contratto disabilitata
 - **Dato** la configurazione accesa e l'utente con `STAMPA_AUTOMATICA_CONTRATTO_DISABILITATA`
@@ -289,9 +289,7 @@ Punti in cui il codice di oggi non mantiene ciò che i requisiti dicono, o in cu
 
 | Codice | Divergenza | Conseguenza |
 |---|---|---|
-| DIV-STA-1 | **Provata sul master.** `CURRENT_USER_STAMPA_AUTOMATICA_CONTRATTO` e `_INCARICO`, nel ramo in cui la configurazione generale è spenta, restituiscono `NOT USR_SETTING_EXISTS(<preferenza ABILITATA>)`: vero quando l'utente **non** ha la preferenza, falso quando ce l'ha. Il ramo con la configurazione accesa è corretto (`NOT` della preferenza "disabilitata"). Oggi `CONFIG.STAMPA_AUTOMATICA_CONTRATTO` e `_INCARICO` sono entrambe accese sul master | Su un database con la configurazione spenta la stampa automatica scatta per tutti gli utenti tranne quelli che l'hanno abilitata a mano: l'opposto di ciò che dice STA-008. Latente sul master, da controllare sui database dei clienti |
 | DIV-STA-2 | **Provata.** `TzReportsManager.Print` chiama `FFastReport.Print` con il valore predefinito `ShowDialog = True`, quindi il ramo `FReport.Print` (stampa diretta) non è mai raggiunto dal gestore; per Word ed Excel `Print` è identico a `Preview` | Il nome "Stampa" fa pensare a un invio diretto alla stampante: si apre sempre il documento. Va deciso se la stampa diretta serve (STA-004) |
-| DIV-STA-3 | **Provata.** `TzReportsManager.GetDataSet` e le chiamate dei modelli Word/Excel restituiscono il dataset selezionato (o il primo registrato) quando il nome richiesto non esiste, senza avviso | Un nome di dataset sbagliato nel modello non dà errore e stampa i dati di un altro dataset; il campo `MERGEFIELD` senza dataset dipende dal nodo selezionato nella scheda (causa del ticket 246) |
 | DIV-STA-4 | **Dedotta.** La finestra Reports ritrova il modello dopo il ricaricamento per **nome** (`FBookMark`) e il gestore cerca il modello per nome (`FileByName`): due modelli con lo stesso nome in cartelle diverse (vedi per esempio i contratti nel gruppo e in `__Shared`) non si distinguono | Dopo un'anteprima la selezione può spostarsi sul primo modello omonimo; con omonimi in cartelle diverse l'anteprima apre il primo trovato |
 | DIV-STA-5 | **Dedotta dal commento nel codice.** I collegamenti di stampa dei frame Word, Excel ed e-mail e del visualizzatore Word hanno `GrayShading = True`; un commento di `zOffice.Word.Form` osserva che la richiesta CAPAC di stampare a colori "non arrivava alla stampa" e che è questo valore a decidere | Documenti con colori (loghi, intestazioni) possono uscire in scala di grigi; da provare su una stampante a colori |
 | DIV-STA-6 | **Provata sui file.** I modelli ASR non sono gli stessi nei due clienti: in `Reports_CAPAC` il progetto formativo non legge `LUOGO_VERBALE` e il verbale sì; in `Reports\codebri` è il contrario (il progetto formativo lo legge, il verbale no). Il progetto formativo Codebri ha 32 campi contro i 24 di CAPAC | I due clienti stampano verbali con campi diversi; il luogo della sottoscrizione non compare nel verbale Codebri. Dipende dai modelli, non dal programma, ma la correzione del ticket 138 è stata fatta solo su CAPAC |
