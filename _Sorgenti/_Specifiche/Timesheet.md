@@ -1,8 +1,8 @@
 ---
 area: Timesheet
 progetto: Gesty
-aggiornato: 2026-10-30
-rilascio: OUT/20261030-specifiche-vive-dei-progetti/019
+aggiornato: 2026-11-18
+rilascio: OUT/20261118-timesheet-attivita-svolta-regola-unica/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -172,7 +172,7 @@ Le ore del progetto principale si dividono con uno spartiacque (predefinito 13:0
 - **Allora** la mattina va dalle 12:00 alle 13:00 per 1 ora e il pomeriggio dalle 13:00 alle 14:00 per 1 ora
 
 ## GESTY-TIM-012 Descrizione dell'attività svolta, per giorno e per rilevamento
-Nel foglio per giorno (`TIMESHEET_GIORNI`) l'attività svolta è l'elenco dei testi distinti del giorno sul progetto, separati da punto e virgola, con `CONTENUTI` che ha la precedenza su `DESCRIZIONE_ATTIVITA`, troncato a mille caratteri. Nel foglio per rilevamento (`TIMESHEET_RILEVAMENTI`) il testo è `CONTENUTI`, poi `DESCRIZIONE_ATTIVITA`, poi la descrizione del tipo incarico (`ZZ_TIPI_INCARICO`), poi il tipo incarico stesso. Nel foglio per attività vale una regola diversa (GESTY-TIM-014, DIV-TIM-5).
+Nel foglio per giorno (`TIMESHEET_GIORNI`) l'attività svolta è l'elenco dei testi distinti del giorno sul progetto, separati da punto e virgola, con `CONTENUTI` che ha la precedenza su `DESCRIZIONE_ATTIVITA`, troncato a mille caratteri. Nel foglio per rilevamento (`TIMESHEET_RILEVAMENTI`) il testo è `CONTENUTI`, poi `DESCRIZIONE_ATTIVITA`, poi la descrizione del tipo incarico (`ZZ_TIPI_INCARICO`), poi il tipo incarico stesso. Nel foglio per attività (GESTY-TIM-014) la regola è la stessa: `CONTENUTI`, poi `DESCRIZIONE_ATTIVITA`, poi il tipo incarico (decisione del 2026-11-18, DIV-TIM-5). Un testo fatto di soli spazi non conta come compilato.
 
 ### Scenario: due rilevamenti nello stesso giorno
 - **Dato** due rilevamenti dello stesso giorno con testi diversi
@@ -188,7 +188,7 @@ Una riga per voce, con ore per ciascun giorno (`GG_01`...`GG_31`) e totale; le c
 - **Allora** i due progetti compaiono con una riga ciascuno (ordine 31 e 32) e le loro ore non entrano nelle righe "Altri progetti"
 
 ## GESTY-TIM-014 Una riga per attività svolta (ticket 296, ticket 293)
-Nel ramo `P` l'etichetta della riga è `DESCRIZIONE_ATTIVITA` del rilevamento, tolti gli spazi, con ripiego sul tipo incarico quando è vuota; non contiene più il nome del progetto, che è già nella testata. Prima del ticket 296 l'etichetta era "progetto - tipo incarico" e, poiché il tipo incarico è costante per tutto l'incarico, l'operatore aveva una sola riga al mese qualunque attività avesse svolto. Il raggruppamento non distingue maiuscole e accenti (le colonne `DESCRIZIONE_ATTIVITA` e `TIPO_INCARICO` hanno collazione `UNICODE_CI_AI`, che sopravvive al `CAST` a `VARCHAR(1000)`). `CONTENUTI` non si legge in questo foglio (DIV-TIM-5).
+Nel ramo `P` l'etichetta della riga è l'attività svolta del rilevamento, con la regola unica di GESTY-TIM-012: `CONTENUTI`, poi `DESCRIZIONE_ATTIVITA`, tolti gli spazi, con ripiego sul tipo incarico quando sono vuoti; non contiene più il nome del progetto, che è già nella testata. Prima del ticket 296 l'etichetta era "progetto - tipo incarico" e, poiché il tipo incarico è costante per tutto l'incarico, l'operatore aveva una sola riga al mese qualunque attività avesse svolto. Il raggruppamento non distingue maiuscole e accenti (le colonne `DESCRIZIONE_ATTIVITA` e `TIPO_INCARICO` hanno collazione `UNICODE_CI_AI`, che sopravvive al `CAST` a `VARCHAR(1000)`). Il raggruppamento vale anche per `CONTENUTI`, che ha la stessa collazione.
 
 Restano **decisioni aperte** del ticket 296: righe fisse per tutte le attività di un elenco anche a zero (il database non ha un elenco di attività per progetto), ore dei giorni in formato 7:30 invece dei centesimi (le procedure espongono già le colonne `_60`), CCNL e categoria contrattuale in testata (`RISORSE_INQUADRAMENTI` non ha i campi), ordine delle righe come l'elenco del cliente. Per ottenere righe uguali al foglio manuale i rilevamenti devono avere la descrizione compilata (a Codebri quasi nessuno dei rilevamenti QSFP ce l'ha).
 
@@ -323,7 +323,6 @@ Punti in cui il codice di oggi non mantiene ciò che i requisiti dicono, o in cu
 | 🟡 DIV-TIM-2 | Dedotto: `TFormTimesheet`/`TTimesheet` (menu "Timesheet") non assegnano `TimeReport_ID_Personale` né le altre variabili `TimeReport_*`, che assegnano solo scheda personale, rilevamento ore, risorse e progetti. Il rapporto ha come valore di progetto 22 (Codebri) e 89287 (CAPAC) | Dal pulsante del menu la risorsa potrebbe essere quella di prova scritta nel file del rapporto, o nessuna (nessuna riga). Il ticket 304 attribuisce la segnalazione al menu: da confermare con la sonda e con il cliente da quale schermata stampa |
 | 🟡 DIV-TIM-3 | Provato sul file: `Time Report.fr3` di CAPAC non contiene `SENZA_INCARICO` (zero occorrenze), `Timesheet.fr3` di Codebri sì. Dopo il ticket 304 `TIME_REPORT` include le ore senza incarico per tutti | CAPAC vedrà le ore senza incarico dentro i totali, senza nessun segno che le distingua; prima del ticket 304 non le vedeva affatto |
 | 🟡 DIV-TIM-4 | Provato su CODEBRI: `TIMESHEET_ELENCO_PROGETTI_X_RISORSA` parte dagli incarichi del mese. Nel 2026 ci sono 132 rilevamenti (344,25 ore, 13 risorse) su progetti in cui la persona non ha nessun incarico nel mese del rilevamento | Per quei progetti la scheda personale non offre nessun foglio: le ore compaiono solo come "Altri progetti" negli altri fogli. È la stessa famiglia del ticket 304, ma sul foglio mensile e non sul Time Report; il ticket non la tratta |
-| 🟡 DIV-TIM-5 | Provato sulle procedure vive: `TIMESHEET_GIORNI` e `TIMESHEET_RILEVAMENTI` usano `CONTENUTI` e poi `DESCRIZIONE_ATTIVITA`; `TIMESHEET_ATTIVITA_X_GIORNO`, dopo il ticket 296, usa solo `DESCRIZIONE_ATTIVITA` (poi il tipo incarico). Il ticket 296 dice che il nuovo comportamento è "come" quello delle altre due | Un rilevamento con `CONTENUTI` compilato e descrizione vuota mostra il testo nel foglio per giorno e per rilevamento, e il tipo incarico nel foglio per attività |
 | 🟢 DIV-TIM-6 | Provato sul codice: `TIMESHEET_ATTIVITA_X_GIORNO` separa i progetti di tipo `S` ("Altri servizi") dalla riga non FSE; `TIMESHEET_GIORNI` li conta in `ORE_ALTRI_NON_FSE` | Le ore totali coincidono, ma "Altri progetti non FSE" ha valori diversi nel foglio per giorno e in quello per attività |
 | 🟢 DIV-TIM-7 | Provato sul codice: la finestra di scelta non limita a otto i progetti selezionabili; `TimesheetScegliProgettiColonne` scarta senza avviso quelli oltre l'ottavo | Chi ne seleziona nove non sa che l'ultimo è finito in "Altri progetti" |
 | 🟡 DIV-TIM-8 | Provato sul codice: `GetDettagliPresenza` riscrive `ID_INCARICO` con il risultato di `INCARICHI_GET_PRESENZE` senza mostrare alcun messaggio quando torna vuoto. L'avviso in agenda proposto dal ticket 304 (punto 3, facoltativo) non esiste. `INCARICHI_GET_PRESENZE` scarta ancora gli incarichi esauriti anche se ammettono il superamento (punto 4; già DIV-RIL-11, riletta sul catalogo vivo) | L'operatore non sa perché il campo resta vuoto; le ore finiscono nel timesheet segnalate come senza incarico solo da quando vale la correzione del ticket 304 |
@@ -334,3 +333,5 @@ Punti in cui il codice di oggi non mantiene ciò che i requisiti dicono, o in cu
 | 🟢 DIV-TIM-13 | Provato sui file: `Reports\codebri\PersonaleScheda\Timesheet Ministeriale.xlsx` e il suo `.json` leggono il dataset `Timesheet_Mensile`, eliminato dal dizionario LZ e dal database con il lavoro del 2026-09-16 | Se il modello compare fra quelli offerti, l'anteprima non trova la sorgente dei dati |
 
 **Ritirata.** DIV-TIM-1 (filtro fisso sulla risorsa 10 in `WEB_AREA_PERSONALE.RISORSA_TIMESHEET`) è stata corretta il 2026-10-30 con il rilascio `OUT/20261030-specifiche-vive-dei-progetti/019`. Il codice non si riusa.
+
+**Corretta.** DIV-TIM-5 (due regole per l'attività svolta) è stata corretta il 2026-11-18 con il rilascio `OUT/20261118-timesheet-attivita-svolta-regola-unica/001`: anche `TIMESHEET_ATTIVITA_X_GIORNO` legge `CONTENUTI` prima di `DESCRIZIONE_ATTIVITA`. `TIMESHEET_GIORNI` e `TIMESHEET_RILEVAMENTI` non sono cambiate: restano in uso `COALESCE` senza `TRIM`, quindi un `CONTENUTI` fatto di soli spazi (18 righe sul master) mostra lì un testo vuoto invece di ripiegare sulla descrizione.
