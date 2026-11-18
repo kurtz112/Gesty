@@ -98,10 +98,12 @@
         "procedura:STUDENTI_TIROCINI_ORE_OLTRE_TETTO"
       ],
       "prove": [
-        "caratterizzazione SQL 10 (ore settimanali di stage, GESTY-TIR-003, Mantis #344, versione del 2026-11-17: tetto del tirocinio, assenze comprese): il database di partenza deve avere la procedura STUDENTI_TIROCINI_ORE_OLTRE_TETTO nella versione del rilascio 344/003; non provati gli avvisi (a fine Genera Presenze e dopo il salvataggio di una presenza) e l'elenco Settimane Oltre Il Tetto (interfaccia): collaudo con zapp"
+        "caratterizzazione SQL 10 (ore settimanali di stage, GESTY-TIR-003, Mantis #344, versione del 2026-11-17: tetto del tirocinio, assenze comprese): il database di partenza deve avere la procedura STUDENTI_TIROCINI_ORE_OLTRE_TETTO nella versione del rilascio 344/003; non provati gli avvisi (a fine Genera Presenze e dopo il salvataggio di una presenza) e l'elenco Settimane Oltre Il Tetto (interfaccia): collaudo con zapp",
+        "caratterizzazione SQL 11 (generazione presenze con un giorno futuro, GESTY-TIR-013, Mantis #48): il database di partenza deve avere STUDENTI_TIROCINI_DIFFERENZE_PRESEN nella versione del rilascio OUT/20261117-tirocini-giorni-futuri/001 e un tirocinio in corso libero"
       ],
       "caratterizzazione": [
-        "Prove/caratterizzazione/10-ore-settimanali-stage.sql"
+        "Prove/caratterizzazione/10-ore-settimanali-stage.sql",
+        "Prove/caratterizzazione/11-presenze-giorni-futuri.sql"
       ]
     },
     {

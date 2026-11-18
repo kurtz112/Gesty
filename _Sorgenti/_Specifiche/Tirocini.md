@@ -2,7 +2,7 @@
 area: Tirocini
 progetto: Gesty
 aggiornato: 2026-11-17
-rilascio: Ticket_Gesty/344 - QUESTIONI DA RISOLVERE/003
+rilascio: OUT/20261117-tirocini-giorni-futuri/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -195,12 +195,17 @@ Le ore previste del tirocinio sono la somma delle ore dei giorni attivi del cale
 - **Allora** la presenza del pomeriggio viene cancellata
 
 ## GESTY-TIR-013 Presenze in giorni non ancora trascorsi
-Una presenza di tirocinio non può avere una data successiva a oggi (`CHK1_STUDENTI_PRESENZE_TIROCIN`), né in inserimento né in modifica. Il ticket 48 chiede invece di poter chiudere la rendicontazione del mese prima che finisca, per anticipare il pagamento delle indennità: la generazione oggi prova a scrivere anche i giorni futuri e la regola la ferma (DIV-TIR-1).
+Una presenza di tirocinio non può avere una data successiva a oggi (`CHK1_STUDENTI_PRESENZE_TIROCIN`), né in inserimento né in modifica. La generazione delle presenze (`STUDENTI_TIROCINI_GENERA_PRESEN`) salta i giorni successivi a oggi: non li scrive e non li segnala, e genera normalmente gli altri giorni del periodo richiesto. Decisione del 2026-11-17: il vincolo resta, quindi il mese in corso non si chiude in anticipo (l'esigenza del ticket 48 non è accolta); i giorni futuri si generano quando diventano trascorsi.
 
 ### Scenario: settimana in corso
 - **Dato** oggi lunedì 27/07 e un calendario attivo da lunedì a venerdì
 - **Quando** si generano le presenze della settimana 27/07-02/08
-- **Allora** la generazione si ferma con "Studenti Presenze Tirocinio: violazione della regola: CHECK(DATA_LEZIONE <= CURRENT_DATE" e nessuna presenza della settimana cambia
+- **Allora** le presenze di oggi e dei giorni precedenti della settimana sono generate, quelle dei giorni successivi non vengono scritte e la generazione non dà errore
+
+### Scenario: giorno futuro già a calendario, poi trascorso
+- **Dato** una settimana generata a metà, con i giorni futuri saltati
+- **Quando** il giorno passa e si rigenerano le presenze della settimana
+- **Allora** viene generata la presenza del giorno diventato trascorso, e le altre restano invariate
 
 ## GESTY-TIR-014 Controlli sulla singola presenza
 Ogni presenza, generata o scritta a mano, rispetta queste regole:
@@ -297,7 +302,6 @@ Punti in cui il codice di oggi non mantiene ciò che i requisiti dicono, o in cu
 
 | Codice | Divergenza | Conseguenza |
 |---|---|---|
-| DIV-TIR-1 | Il vincolo `CHK1_STUDENTI_PRESENZE_TIROCIN CHECK(DATA_LEZIONE <= CURRENT_DATE)` è ancora attivo sul master, mentre `STUDENTI_TIROCINI_DIFFERENZE_PRESEN` non filtra più i giorni futuri. Il commento in testa a `STUDENTI_TIROCINI_GENERA_PRESEN` dice che il taglio alla data odierna "diventa opzionale" (ticket 48), ma la procedura non ha il parametro `INCLUDI_GIORNI_FUTURI` | Ogni generazione su una settimana che contiene un giorno futuro attivo si ferma per intero, compresi i giorni già trascorsi; il mese in corso non si chiude in anticipo, che è l'esigenza del ticket 48. Il vincolo blocca anche la correzione di una presenza futura |
 | DIV-TIR-2 | La generazione delle presenze ignora l'indicazione "attivo" del giorno di calendario: guarda solo se la fascia ha un orario. Il trigger del calendario, quando un giorno viene disattivato, svuota lo stato ma lascia gli orari, e la generazione ripiega su "presente" | Un giorno disattivato a mano con gli orari ancora scritti produce presenze "presente": le ore previste (GESTY-TIR-011) lo escludono, le ore effettive lo contano (già annotato nel ticket 251) |
 | DIV-TIR-3 | Il calendario esclude dai giorni attivi solo le sospensioni (`TIPO_PERIODO = 'S'`), le presenze rifiutano sospensioni e interruzioni; anche l'elaborazione delle indennità esclude solo i mesi sospesi | Un'interruzione dentro un calendario già generato con orari fa fermare tutta la generazione della settimana con "Il tirocinio risulta interrotto alla data indicata."; l'indennità del mese interrotto nasce comunque |
 | DIV-TIR-4 | Le ore previste (`CALENDARIO_TOTALI` nella vista `STUDENTI_TIROCINI_ELENCO`, `STUDENTI_TIROCINI_INDENNITA_DETAIL`) sommano tutte le righe del calendario, anche quelle fuori dalle date del tirocinio. La generazione del calendario ora resta entro le date ma non cancella le righe che stanno fuori | Le righe rimaste da un calendario generato male (ticket 34: 2027-2029) o da una data di fine anticipata gonfiano le ore previste e la percentuale di frequenza, e compaiono nelle estrazioni |
