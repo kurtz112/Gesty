@@ -1,8 +1,8 @@
 ---
 area: Rilevamento ore
 progetto: Gesty
-aggiornato: 2026-11-12
-rilascio: Ticket_Gesty/346 - elenco/002
+aggiornato: 2026-11-17
+rilascio: OUT/20261117-tetto-ore-incarico-prima-della-scrittura/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -23,7 +23,7 @@ Questa specifica descrive le regole che Gesty rispetta quando si inseriscono, mo
 
 **Fuori da quest'area**, con una specifica propria quando un lavoro le toccherà: presenze degli allievi, blocco del registro e periodi trasmessi a SIUF; importazioni GRS, Untis e OmniaTime (qui compare solo il rilevamento che generano); timesheet e stampe.
 
-**Origine.** Ricavata il 2026-10-30 dal codice del database master e dalle preanalisi dei ticket 28, 30, 37, 53, 135, 199, 214, 219, 220, 221, 234, 271, 272, 277, 279, 296, 304, 307. Aggiornata il 2026-11-12 con il ticket 345 (GESTY-RIL-006, DIV-RIL-3) e con il ticket 346 (GESTY-RIL-022).
+**Origine.** Ricavata il 2026-10-30 dal codice del database master e dalle preanalisi dei ticket 28, 30, 37, 53, 135, 199, 214, 219, 220, 221, 234, 271, 272, 277, 279, 296, 304, 307. Aggiornata il 2026-11-12 con il ticket 345 (GESTY-RIL-006, DIV-RIL-3) e con il ticket 346 (GESTY-RIL-022) e il 2026-11-17 con la correzione di DIV-RIL-1 (GESTY-RIL-015).
 
 ## GESTY-RIL-001 Chi rileva
 Ogni rilevamento ha un rilevatore. Se non è indicato, è la risorsa collegata all'utente che sta lavorando; un utente senza risorsa collegata non può rilevare ore.
@@ -211,7 +211,7 @@ Dove il piano è richiesto (GESTY-RIL-013), le ore rilevate su incarico, piano e
 - **Allora** il salvataggio si ferma con "Superato il numero di ore massimo per il servizio erogato."
 
 ## GESTY-RIL-015 Tetto delle ore dell'incarico
-Le ore rilevate su un incarico non superano le ore attribuite (`INCARICO_DETAIL`), salvo gli incarichi che ammettono il superamento (`CONSENTI_SUPERAMENTO_ORE`). Il controllo si fa dopo la scrittura, sul totale aggiornato, e non durante le elaborazioni delle presenze (`CONST_FLAGS.ELABORAZIONE_PRESENZE`) né quando si toglie una validazione.
+Le ore rilevate su un incarico non superano le ore attribuite (`INCARICO_DETAIL`), salvo gli incarichi che ammettono il superamento (`CONSENTI_SUPERAMENTO_ORE`). Il controllo vale per ogni tipo di incarico, docenza compresa. Si fa due volte con lo stesso messaggio: prima della scrittura (`ORE_RILEVATE_BIU0`), sul residuo dell'incarico meno le ore della riga che si salva (in modifica sullo stesso incarico, al posto delle ore vecchie della riga), e dopo la scrittura (`ORE_RILEVATE_AIU0`), sul totale aggiornato. Non si fa durante le elaborazioni delle presenze (`CONST_FLAGS.ELABORAZIONE_PRESENZE`) né quando si toglie una validazione. Una modifica che non cambia le ore (una nota) su un incarico già oltre il tetto si ferma comunque.
 
 ### Scenario: monte ore esaurito
 - **Dato** un incarico di 20 ore con 19 già rilevate e senza superamento ammesso
@@ -301,7 +301,6 @@ Punti in cui il codice di oggi non mantiene ciò che i requisiti dicono, o in cu
 
 | Codice | Divergenza | Conseguenza |
 |---|---|---|
-| DIV-RIL-1 | In `ORE_RILEVATE_BIU0` il controllo "Superato il numero di ore attribuite" confronta la durata con `TOTALE_ORE_RESIDUE`, che in quel blocco non viene letto da `INCARICO_DETAIL`: vale NULL fuori dai piani personalizzati, il residuo del servizio dentro. L'esclusione degli incarichi di docenza (`TIPOLOGIA_INCARICO = 'FD'`) vale solo per questo controllo | Prima della scrittura il tetto dell'incarico non scatta mai, o scatta col residuo sbagliato. Il tetto vero lo applica `ORE_RILEVATE_AIU0` dopo la scrittura (GESTY-RIL-015), su tutti gli incarichi, docenza compresa |
 | DIV-RIL-2 | La sovrapposizione si verifica con due condizioni diverse. Il trigger `BIU0` considera sovrapposti anche due rilevamenti sullo stesso incarico ed esclude le aziende; `ORE_RILEVATE_GENERA_RILEVAMENTO` lascia passare lo stesso incarico e non esclude le aziende, ma per il messaggio usa `ORE_RILEVATE_SOVRAPPOSIZIONE_MSG`, che segue la condizione del trigger | Una generazione automatica può fermarsi su un'azienda che a mano si salverebbe; il messaggio della generazione può elencare rilevamenti che per la procedura non erano in conflitto (ticket 271, 272) |
 | DIV-RIL-3 | Ridotta dal ticket 345: a mano un'ora senza incarico non entra più sopra un'ora esistente. Resta che un rilevamento senza incarico già presente, o inserito da un'elaborazione automatica, conta come conflitto per gli altri (`INCARICO_IS_COLLEGATO` con un incarico nullo restituisce falso), mentre lui stesso si risalva senza controllo | Dove un'ora senza incarico è sovrapposta a un'altra, ogni salvataggio dell'altra riga, anche un ricalcolo che non tocca l'orario, si ferma per sovrapposizione (ticket 28, rielaborazione OmniaTime; ticket 296, 13:00-17:00 e 13:30-17:00) |
 | DIV-RIL-4 | Un conflitto nella generazione automatica ha tre esiti: blocca l'inserimento di una presenza individuale e l'importazione del sostegno GRS; viene ignorato nella modifica di una presenza individuale; viene ingoiato senza avviso nell'importazione GRS della collettiva (`ORARIO_GENERA_RILEVAMENTO(..., FALSE)`) | Nella collettiva una supplenza in conflitto resta a 0 ore e la lezione senza rilevamento, senza che nessuno lo sappia (ticket 307) |
