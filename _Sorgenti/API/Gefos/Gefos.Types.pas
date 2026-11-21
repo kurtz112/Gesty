@@ -2,12 +2,12 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-10-05
+// Ultima modifica: 2026-11-21
 // ---------------------------------------------------------------------------
 unit Gefos.Types;
 
 // Oggetti dell'API di GE.FO.S. (Regione Lombardia, gestione formazione sicurezza),
-// secondo la specifica "GEFOS - Documento Integrazione API" v2.3 del 21/09/2026.
+// secondo la specifica "GEFOS - Documento Integrazione API" v2.8 del 19/11/2026.
 // La unit non dipende da Gesty: l'aggancio al database sta nel DataModule ponte.
 
 interface
@@ -101,6 +101,9 @@ type
     // Ore minime del calendario; senza valore quando HaMonteOre = False
     MonteOre: Integer;
     HaMonteOre: Boolean;
+    // Specifica v2.6: ogni giornata del calendario e' di Teoria o di Pratica ed e'
+    // associata ai partecipanti presenti (campo giornateFormative di GET /tipologieCorso)
+    GiornateFormative: Boolean;
     MetodiSvolgimento: TArray<Integer>;
     function AmmetteMetodo(Metodo: Integer): Boolean;
     function MetodiSvolgimentoTesto: string;
@@ -496,6 +499,34 @@ begin
     Spiegazione := 'Il metodo della singola giornata si indica solo nelle edizioni miste.'
   else if Codice = 'INVALID_METODO_SVOLGIMENTO_GIORNATA' then
     Spiegazione := 'Il metodo indicato per una giornata non e'' valido.'
+  else if Codice = 'TOTALE_ORE_EDIZIONE_OBBLIGATORIO' then
+    Spiegazione := 'Per le edizioni in e-learning serve il totale delle ore dell''edizione.'
+  else if Codice = 'CORSO_DUPLICATO_SOGGETTO' then
+    Spiegazione := 'In GEFOS esiste gia'' un corso di questo ente con la stessa tipologia: usare quello, aggiungendo un''edizione.'
+  else if Codice = 'CORSO_DUPLICATO_IMPRESA' then
+    Spiegazione := 'In GEFOS esiste gia'' un corso di questa impresa con la stessa tipologia: usare quello, aggiungendo un''edizione.'
+  else if Codice = 'CALENDARIO_NON_AMMESSO_IN_CREAZIONE' then
+    Spiegazione := 'Per questa tipologia il calendario non si invia insieme all''edizione: si invia dopo, quando i partecipanti sono iscritti.'
+  else if Codice = 'TIPO_GIORNATA_FORMATIVA_OBBLIGATORIO' then
+    Spiegazione := 'Per questa tipologia ogni giornata deve dire se e'' di Teoria o di Pratica.'
+  else if Codice = 'INVALID_TIPO_GIORNATA' then
+    Spiegazione := 'Il tipo di giornata indicato non e'' valido: ammessi Teoria e Pratica.'
+  else if Codice = 'GIORNATA_FORMATIVA_PARTECIPANTI_NON_VALIDI' then
+    Spiegazione := 'Ogni giornata deve avere almeno un partecipante, scelto fra gli iscritti all''edizione.'
+  else if Codice = 'PARTECIPANTE_GIORNATA_DUPLICATO' then
+    Spiegazione := 'Lo stesso partecipante e'' indicato piu'' volte nella stessa giornata.'
+  else if Codice = 'GIORNATA_FORMATIVA_DUPLICATA' then
+    Spiegazione := 'Un partecipante ha due giornate con orari che si sovrappongono.'
+  else if Codice = 'MAX_PARTECIPANTI_SLOT_PRATICA_RAGGIUNTO' then
+    Spiegazione := 'Una giornata di Pratica ammette al massimo 6 partecipanti.'
+  else if Codice = 'DETTAGLIO_GIORNATA_FORMATIVA_NON_PREVISTO' then
+    Spiegazione := 'Questa tipologia non prevede Teoria e Pratica: tipo di giornata e partecipanti non vanno inviati.'
+  else if Codice = 'PARTECIPANTE_ASSOCIATO_GIORNATA_FORMATIVA' then
+    Spiegazione := 'Il partecipante e'' associato a giornate del calendario: aggiornare prima il calendario, poi rimuoverlo.'
+  else if Codice = 'EDIZIONE_NON_ELIMINABILE' then
+    Spiegazione := 'L''edizione non si puo'' cancellare in GEFOS perche'' e'' gia'' avviata.'
+  else if Codice = 'COMUNICAZIONE_AVVIO_FUORI_TERMINE' then
+    Spiegazione := 'La comunicazione di avvio e'' fuori termine: GEFOS non la accetta piu''.'
   else if Codice = 'PARTECIPANTE_DUPLICATO' then
     Spiegazione := 'Il partecipante e'' gia'' iscritto a questa edizione in GEFOS.'
   else if Codice = 'PARTECIPANTE_NON_PRESENTE' then

@@ -2,12 +2,12 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-10-05
+// Ultima modifica: 2026-11-21
 // ---------------------------------------------------------------------------
 unit Gefos.Validator;
 
 // Controlli da fare prima di chiamare GEFOS, con le stesse regole del servizio
-// (specifica v2.3, sezioni 3.0.2, 3.10, 3.16, 4.6, 4.7). Lo scopo e' che l'operatore
+// (specifica v2.8, sezioni 3.0.2, 3.10, 3.16, 4.6, 4.7). Lo scopo e' che l'operatore
 // veda il problema in Gesty, con il nome del partecipante o la data della giornata,
 // invece di una risposta 422 che arriva a meta' di una sequenza di chiamate.
 //
@@ -229,6 +229,14 @@ begin
     Aggiungi(Result, TGefosProblema.Errore('INVALID_TIPOLOGIA', 'Tipologia GEFOS',
       'Manca la tipologia di corso GEFOS associata all''edizione.'));
 
+  // Giornate formative (specifica v2.6): Gesty non registra ancora quali partecipanti
+  // seguono ogni giornata ne' se e' di Teoria o di Pratica, quindi non puo' inviare un
+  // calendario valido. Meglio fermarsi qui che far rifiutare la chiamata a GEFOS.
+  if Tipologia.GiornateFormative then
+    Aggiungi(Result, TGefosProblema.Errore('TIPO_GIORNATA_FORMATIVA_OBBLIGATORIO', 'Tipologia GEFOS',
+      'La tipologia scelta richiede, per ogni giornata, il tipo (Teoria o Pratica) e i partecipanti presenti: ' +
+      'Gesty non li gestisce ancora. Usare una tipologia senza giornate formative o comunicare il calendario in GEFOS.'));
+
   // Date dell'edizione
   if Edizione.DataOraInizio = 0 then
     Aggiungi(Result, TGefosProblema.Errore('BAD_REQUEST', 'Data di inizio', 'Manca la data di inizio dell''edizione.'));
@@ -334,9 +342,20 @@ begin
     Aggiungi(Result, TGefosProblema.Errore('CALENDARIO_INCOERENTE_EDIZIONE', 'Calendario',
       Format('Nessuna giornata l''ultimo giorno dell''edizione (%s).', [FormatDateTime('dd/mm/yyyy', Edizione.DataFine)])));
 
-  // Monte ore della tipologia: non per l'e-learning, e solo se la tipologia lo prevede
-  if Tipologia.HaMonteOre and (Edizione.MetodoSvolgimento <> GEFOS_METODO_E_LEARNING) and
-     (Edizione.DurataCalendarioMinuti < Tipologia.MonteOre * 60) then
+  // Monte ore della tipologia, solo se la tipologia lo prevede. Per l'e-learning il
+  // confronto e' sul totale delle ore dell'edizione (intero, troncato), che il client
+  // ricava dal calendario; senza almeno un'ora il totale manca (v2.4)
+  if Edizione.MetodoSvolgimento = GEFOS_METODO_E_LEARNING then
+  begin
+    if Edizione.DurataCalendarioMinuti < 60 then
+      Aggiungi(Result, TGefosProblema.Errore('TOTALE_ORE_EDIZIONE_OBBLIGATORIO', 'Totale ore',
+        'Per l''e-learning serve il totale delle ore, ricavato dal calendario: servono almeno 60 minuti di giornate.'))
+    else if Tipologia.HaMonteOre and (Edizione.DurataCalendarioMinuti div 60 < Tipologia.MonteOre) then
+      Aggiungi(Result, TGefosProblema.Errore('CALENDARIO_MONTE_ORE_INSUFFICIENTE', 'Totale ore',
+        Format('Il totale delle ore dell''edizione e'' %d, la tipologia ne richiede almeno %d.',
+          [Edizione.DurataCalendarioMinuti div 60, Tipologia.MonteOre])));
+  end
+  else if Tipologia.HaMonteOre and (Edizione.DurataCalendarioMinuti < Tipologia.MonteOre * 60) then
     Aggiungi(Result, TGefosProblema.Errore('CALENDARIO_MONTE_ORE_INSUFFICIENTE', 'Calendario',
       Format('Il calendario somma %s ore, la tipologia ne richiede almeno %d.',
         [FormatFloat('0.##', Edizione.DurataCalendarioMinuti / 60), Tipologia.MonteOre])));

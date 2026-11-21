@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-10-05
+// Ultima modifica: 2026-11-21
 // ---------------------------------------------------------------------------
 unit Gefos.Client;
 
@@ -276,6 +276,10 @@ begin
     Result.AddPair('metodoSvolgimentoId', TJSONNumber.Create(Edizione.MetodoSvolgimento));
     Result.AddPair('dataOraInizio', GefosFormatoDataOra(Edizione.DataOraInizio));
     Result.AddPair('dataOraFine', GefosFormatoData(Edizione.DataFine));
+    // Specifica v2.4: per l'e-learning il monte ore non si legge dal calendario ma dal
+    // totale dichiarato (intero: le ore parziali si troncano, mai per eccesso)
+    if (Edizione.MetodoSvolgimento = GEFOS_METODO_E_LEARNING) and (Edizione.DurataCalendarioMinuti >= 60) then
+      Result.AddPair('totaleOreEdizione', TJSONNumber.Create(Edizione.DurataCalendarioMinuti div 60));
     if ConCalendari then
       Result.AddPair('calendari', GefosJsonCalendari(Edizione.MetodoSvolgimento, Edizione.Calendari));
   except
@@ -335,6 +339,7 @@ begin
   Result.HaMonteOre := CampoPresente(Oggetto, 'monteOre');
   if Result.HaMonteOre then
     Result.MonteOre := CampoIntero(Oggetto, 'monteOre');
+  Result.GiornateFormative := CampoBooleano(Oggetto, 'giornateFormative');
   Metodi := CampoArray(Oggetto, 'metodiSvolgimento');
   if Metodi <> nil then
   begin

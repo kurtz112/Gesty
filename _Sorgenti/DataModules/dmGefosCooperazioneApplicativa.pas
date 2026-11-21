@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-10-23
+// Ultima modifica: 2026-11-21
 // ---------------------------------------------------------------------------
 unit dmGefosCooperazioneApplicativa;
 
@@ -500,6 +500,7 @@ begin
     '    GEFOS_TIPOLOGIE_CORSO.ID_DENOMINAZIONE, ' +
     '    GEFOS_TIPOLOGIE_CORSO.DESCRIZIONE_DENOMINAZIONE, ' +
     '    GEFOS_TIPOLOGIE_CORSO.MONTE_ORE, ' +
+    '    GEFOS_TIPOLOGIE_CORSO.GIORNATE_FORMATIVE, ' +
     '    GEFOS_TIPOLOGIE_CORSO.METODI_SVOLGIMENTO ' +
     'FROM ' +
     '    PROGETTI_ASR_SICUREZZA ' +
@@ -551,6 +552,7 @@ begin
       Result.Tipologia.HaMonteOre := not Query.FieldByName('MONTE_ORE').IsNull;
       if Result.Tipologia.HaMonteOre then
         Result.Tipologia.MonteOre := Query.FieldByName('MONTE_ORE').AsInteger;
+      Result.Tipologia.GiornateFormative := Query.FieldByName('GIORNATE_FORMATIVE').AsBoolean;
       Result.Tipologia.MetodiSvolgimento := MetodiDaTesto(TestoCampo(Query, 'METODI_SVOLGIMENTO'));
     end;
   finally
@@ -1499,9 +1501,9 @@ begin
   // UPDATE OR INSERT non le tocca
   Query := NuovaQuery(
     'UPDATE OR INSERT INTO GEFOS_TIPOLOGIE_CORSO (ID_TIPOLOGIA_CORSO_GEFOS, DESCRIZIONE, ID_DENOMINAZIONE, DESCRIZIONE_DENOMINAZIONE, ' +
-    '    MONTE_ORE, METODI_SVOLGIMENTO, ATTIVA, DATA_ORA_AGGIORNAMENTO) ' +
+    '    MONTE_ORE, GIORNATE_FORMATIVE, METODI_SVOLGIMENTO, ATTIVA, DATA_ORA_AGGIORNAMENTO) ' +
     'VALUES (:ID_TIPOLOGIA_CORSO_GEFOS, :DESCRIZIONE, :ID_DENOMINAZIONE, :DESCRIZIONE_DENOMINAZIONE, ' +
-    '    :MONTE_ORE, :METODI_SVOLGIMENTO, TRUE, CURRENT_TIMESTAMP) ' +
+    '    :MONTE_ORE, :GIORNATE_FORMATIVE, :METODI_SVOLGIMENTO, TRUE, CURRENT_TIMESTAMP) ' +
     'MATCHING (ID_TIPOLOGIA_CORSO_GEFOS)');
   Disattiva := nil;
   try
@@ -1521,6 +1523,7 @@ begin
           Query.ParamByName('MONTE_ORE').DataType := ftInteger;
           Query.ParamByName('MONTE_ORE').Clear;
         end;
+        Query.ParamByName('GIORNATE_FORMATIVE').AsBoolean := Tipologia.GiornateFormative;
         Query.ParamByName('METODI_SVOLGIMENTO').AsWideString := Tipologia.MetodiSvolgimentoTesto;
         Query.ExecSQL;
 
