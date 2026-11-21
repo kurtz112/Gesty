@@ -1,8 +1,8 @@
 ---
 area: Firma dei contratti
 progetto: Gesty
-aggiornato: 2026-11-12
-rilascio: Ticket_Gesty/341 - QUESTIONI DA RISOLVERE/002
+aggiornato: 2026-11-21
+rilascio: Ticket_Gesty/359 - incarichi con firma digitale scaduti/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -21,7 +21,7 @@ carattere_titoli: "Calibri Light"
 
 Questa specifica descrive le regole che Gesty rispetta quando un contratto (incarico, tipo documento `CON`) o un incarico di massima (tipo documento `CDM`) viene mandato in firma elettronica presso il fornitore (oggi eSignAnyWhere di Namirial), approvato, respinto, inviato, verificato, scaricato nella versione firmata, consultato ed eliminato. Descrive il comportamento atteso, non il codice.
 
-Le regole stanno in tre posti. Nel database: procedure `OBJ_FILES_FIRMA_REGISTRAZIONE_ADD`, `_APPROVA`, `_RESPINGI`, `_ANNULLA`, `_SCADENZA`, `_SCADUTA_PRIMA_INVIO`, `_INVIATA`, `_FIRMATA`, `_SCADUTA`, `_RESPINTA_FORNITORE`, `_ERRORE`, `OBJ_FILES_FIRMA_CONTRATTI_AMMESSA`, `OBJ_FILES_FIRMA_CONTRATTI_FIRMATARI`, `OBJ_FIRME_ELETTRONICHE_CHECK_RISORSA`, `OBJ_FILES_FIRMA_REGISTRAZIONI_ELIMINA`, `OBJECT_DELETE`, trigger `INCARICHI_AD0`, `INCARICHI_DI_MASSIMA_AD0`, `PERSONALE_ELENCO_BIUD0`, `RISORSE_BI0`, vista `OBJ_FILES_ELENCO`. Nel programma: ponte `TDocumentazioneBridgeFirma`, motore `TDocumentazioneFirmaElettronica`, controller `TDocumentazioneReportActionsController` e `TCommon.FirmaElettronicaController`, form `TFormContratti`. In zPack: il fornitore astratto (`zDocumentale.Firma.*`) e la barra delle azioni documentali (`zOffice.Reports.*`).
+Le regole stanno in tre posti. Nel database: procedure `OBJ_FILES_FIRMA_REGISTRAZIONE_ADD`, `_APPROVA`, `_RESPINGI`, `_ANNULLA`, `_SCADENZA`, `_SCADUTA_PRIMA_INVIO`, `_INVIATA`, `_FIRMATA`, `_SCADUTA`, `_RESPINTA_FORNITORE`, `_ERRORE`, `_CARTACEO`, `OBJ_FILES_FIRMA_CONTRATTI_AMMESSA`, `OBJ_FILES_FIRMA_CONTRATTI_FIRMATARI`, `OBJ_FIRME_ELETTRONICHE_CHECK_RISORSA`, `OBJ_FILES_FIRMA_REGISTRAZIONI_ELIMINA`, `OBJECT_DELETE`, trigger `INCARICHI_AD0`, `INCARICHI_DI_MASSIMA_AD0`, `PERSONALE_ELENCO_BIUD0`, `RISORSE_BI0`, vista `OBJ_FILES_ELENCO`. Nel programma: ponte `TDocumentazioneBridgeFirma`, motore `TDocumentazioneFirmaElettronica`, controller `TDocumentazioneReportActionsController` e `TCommon.FirmaElettronicaController`, form `TFormContratti`. In zPack: il fornitore astratto (`zDocumentale.Firma.*`) e la barra delle azioni documentali (`zOffice.Reports.*`).
 
 **Fuori da quest'area**, con una specifica propria quando un lavoro le toccherà: protocollo e conservazione dei documenti (`OBJ_FILES` in generale), invio PEC, fatture, firma delle convenzioni e dei contratti di fornitura (stesso motore, regole non verificate qui), il vecchio circuito di firma `OBJ_FIRME_ELETTRONICHE` (citato solo dove pesa ancora).
 
@@ -174,7 +174,7 @@ La coda "da inviare" elenca le pratiche in stato `A`. All'invio i firmatari si r
 
 **Scadenza della busta (ticket 341).** Per un contratto (`CON`) il docente deve firmare entro l'inizio dell'incarico: la busta scade alle 23:59:59 del giorno di `INCARICHI.DATA_INIZIO_INCARICO`, contate sull'orologio del database dal momento dell'invio. Il tetto è la scadenza configurata nei parametri del fornitore (`EXPIRATION_IN_SECONDS_AFTER_SENDING`, 14 giorni su CAPAC): se l'incarico inizia fra più giorni, vale il tetto. L'incarico di massima (`CDM`) non ha questo limite e usa sempre la scadenza configurata. Con una scadenza più breve di `BEFORE_EXPIRATION_IN_DAYS` + 1 giorni i promemoria del fornitore vengono spenti, perché Namirial altrimenti rifiuta la busta con l'errore ERR0176.
 
-L'incarico non può essere già iniziato (data di inizio precedente a oggi): la pratica non nasce, l'azione Firma si ferma con "L'incarico è già iniziato: il contratto doveva essere firmato entro la data di inizio e non si può più inviare a firma.". Se l'incarico inizia mentre la pratica aspetta (stato `I` o `A`), all'invio la pratica passa in `S` con il messaggio "Scaduta prima dell'invio: l'incarico è iniziato il gg/mm/aaaa e il contratto non è più firmabile. Non è stata inviata a Namirial.", senza chiamare il fornitore; l'invio delle altre pratiche selezionate continua e a fine giro i motivi si mostrano in un solo errore.
+L'incarico non può essere già iniziato (data di inizio precedente a oggi): la pratica non nasce, l'azione Firma si ferma con "L'incarico è già iniziato: il contratto doveva essere firmato entro la data di inizio e non si può più inviare a firma.". Se l'incarico inizia mentre la pratica aspetta (stato `I` o `A`), all'invio la pratica passa in `S` con il messaggio "Scaduta prima dell'invio: l'incarico è iniziato il gg/mm/aaaa e il contratto non è più firmabile. Non è stata inviata a Namirial.", senza chiamare il fornitore; l'invio delle altre pratiche selezionate continua e a fine giro i motivi si mostrano in un solo errore. Il momento del passaggio in `S` resta sulla pratica (`DATA_ORA_SCADENZA`, GESTY-FIR-023).
 
 ### Scenario: incarico che inizia fra poche ore
 - **Dato** una pratica in stato `A` per un incarico che inizia oggi
@@ -213,7 +213,7 @@ L'incarico non può essere già iniziato (data di inizio precedente a oggi): la 
 |---|---|
 | `Completed` | `F`: versione firmata e verbale scaricati (GESTY-FIR-012) |
 | `Rejected`, `Canceled` | `R`: respinta dal firmatario o annullata, senza utente interno; il messaggio riporta lo stato del fornitore |
-| `Expired` | `S`, con il messaggio "Scaduta presso Namirial: il docente non ha firmato entro il termine." |
+| `Expired` | `S`, con il messaggio "Scaduta presso Namirial: il docente non ha firmato entro il termine." e il momento della verifica in `DATA_ORA_SCADENZA` (GESTY-FIR-023) |
 | altro | resta `D`; si aggiorna solo lo stato grezzo del fornitore |
 
 Una pratica che non è in `D` non viene interrogata. Un errore del fornitore resta registrato sulla pratica.
@@ -350,6 +350,41 @@ Ogni notte la procedura `CRON` richiama `CRON_VERIFICA_CONTRATTI_NON_FIRMATI` (t
 - **Dato** un incarico che inizia domani la cui unica pratica è in stato `S`
 - **Quando** gira la `CRON`
 - **Allora** l'avviso lo elenca come "busta scaduta, da rimandare in firma"
+
+## GESTY-FIR-023 Contratti scaduti da predisporre su carta
+Chi prepara i contratti cartacei li trova nella form Contratti, Elenco Contratti (ticket 359). Dal ticket 341 la busta scade con l'inizio dell'incarico, quindi la data di invio (ultimo tentativo) non dice più quando un contratto è scaduto. La pratica registra quando è passata in `S`, in `DATA_ORA_SCADENZA`: lo scrivono la verifica dello stato con esito `Expired` (GESTY-FIR-011) e l'invio di una pratica il cui incarico era già iniziato (GESTY-FIR-010). È il momento in cui Gesty ha rilevato la scadenza, non la scadenza teorica della busta: una busta scaduta presso Namirial resta `D` finché la verifica non la interroga. Per le pratiche scadute prima del ticket 359 il valore viene dall'ultima modifica della riga. Una pratica già in `S` non cambia data.
+
+L'elenco mostra anche, per ogni pratica:
+- **Data inizio incarico**, solo per i contratti `CON` (l'incarico di massima non ha una data di inizio sul documento);
+- **Contratto firmato**, vero se lo stesso documento ha una pratica in `F`, anche successiva: una pratica scaduta e poi rimandata e firmata non serve più su carta;
+- **Cartaceo predisposto**, con chi lo ha segnato e quando.
+
+Le azioni "Segna Cartaceo Predisposto" e "Togli Segno Cartaceo" della barra dell'Elenco Contratti lavorano sulle righe selezionate, dopo una conferma, tutte insieme: se una pratica non è scaduta la procedura (`OBJ_FILES_FIRMA_REGISTRAZIONE_CARTACEO`) la rifiuta con "Il cartaceo predisposto si segna solo sui contratti scaduti." e non cambia nessuna riga. Togliere il segno cancella anche utente e data.
+
+### Scenario: busta scaduta rilevata dalla verifica
+- **Dato** una pratica `D` la cui busta è scaduta presso Namirial
+- **Quando** si preme Aggiorna Stato
+- **Allora** la pratica passa in `S` con "Data Ora Scadenza" uguale al momento della verifica
+
+### Scenario: incarico iniziato prima dell'invio
+- **Dato** una pratica `A` di un incarico iniziato ieri
+- **Quando** la si invia
+- **Allora** passa in `S` con "Data Ora Scadenza" valorizzata
+
+### Scenario: scaduta e poi firmata
+- **Dato** un incarico con una pratica `S` e una successiva `F`
+- **Quando** si apre l'Elenco Contratti
+- **Allora** la riga `S` ha "Contratto Firmato" vero
+
+### Scenario: segno sul cartaceo predisposto
+- **Dato** due pratiche `S` selezionate nell'Elenco Contratti
+- **Quando** si preme Segna Cartaceo Predisposto e si conferma
+- **Allora** entrambe hanno "Cartaceo Predisposto" vero, con l'utente e la data
+
+### Scenario: segno su una pratica non scaduta
+- **Dato** una pratica `S` e una `F` selezionate
+- **Quando** si preme Segna Cartaceo Predisposto e si conferma
+- **Allora** compare "Il cartaceo predisposto si segna solo sui contratti scaduti." e nessuna delle due cambia
 
 ## Divergenze note
 

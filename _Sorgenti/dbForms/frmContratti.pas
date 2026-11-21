@@ -37,7 +37,11 @@ type
     Invia: TAction;
     AnnullaContratto: TAction;
     AggiornaStato: TAction;
+    SegnaCartaceo: TAction;
+    TogliCartaceo: TAction;
     procedure AggiornaStatoExecute(Sender: TObject);
+    procedure SegnaCartaceoExecute(Sender: TObject);
+    procedure TogliCartaceoExecute(Sender: TObject);
     procedure AnnullaContrattoExecute(Sender: TObject);
     procedure ApprovaExecute(Sender: TObject);
     procedure InviaExecute(Sender: TObject);
@@ -186,6 +190,40 @@ procedure TFormContratti.AggiornaStatoExecute(Sender: TObject);
 begin
   inherited;
   Contratti.AggiornaStato;
+end;
+
+// Mantis #359 - 2026-11-21: segno "cartaceo predisposto" sui contratti scaduti
+// selezionati nell'Elenco Contratti
+procedure TFormContratti.SegnaCartaceoExecute(Sender: TObject);
+var
+  lista: TList<Integer>;
+begin
+  inherited;
+
+  lista := GetSelected('ElencoContratti');
+
+  if assigned(lista) then
+  try
+    Contratti.SegnaCartaceo(lista, True);
+  finally
+    FreeAndNil(lista);
+  end;
+end;
+
+procedure TFormContratti.TogliCartaceoExecute(Sender: TObject);
+var
+  lista: TList<Integer>;
+begin
+  inherited;
+
+  lista := GetSelected('ElencoContratti');
+
+  if assigned(lista) then
+  try
+    Contratti.SegnaCartaceo(lista, False);
+  finally
+    FreeAndNil(lista);
+  end;
 end;
 
 end.

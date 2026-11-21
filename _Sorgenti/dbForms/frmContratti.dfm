@@ -36,5 +36,15 @@ inherited FormContratti: TFormContratti
       ImageIndex = 1867
       OnExecute = AggiornaStatoExecute
     end
+    object SegnaCartaceo: TAction
+      Caption = 'Segna Cartaceo Predisposto'
+      ImageIndex = 1866
+      OnExecute = SegnaCartaceoExecute
+    end
+    object TogliCartaceo: TAction
+      Caption = 'Togli Segno Cartaceo'
+      ImageIndex = 1868
+      OnExecute = TogliCartaceoExecute
+    end
   end
 end

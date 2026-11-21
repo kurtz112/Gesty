@@ -40,6 +40,7 @@ type
     function Etichette: TEtichetteFirma;
     function RegistrazioniDaVerificare: TList<Integer>;
     function CaricaFirmatari(IdFirmaRegistrazione: Integer): TArray<TzFirmaFirmatario>;
+    function ContrattiNonScaduti(contratti: TList<Integer>): Integer;
   public
     procedure Approva(contratti: TList<Integer>);
     procedure Respingi(contratti: TList<Integer>);
@@ -47,6 +48,9 @@ type
     // Mantis #341 - 2026-11-12: annulla i contratti approvati e non ancora inviati
     procedure Annulla(contratti: TList<Integer>);
     procedure AggiornaStato;
+    // Mantis #359 - 2026-11-21: mette o toglie il segno "cartaceo predisposto"
+    // sui contratti scaduti selezionati nell'Elenco Contratti
+    procedure SegnaCartaceo(contratti: TList<Integer>; const Predisposto: Boolean);
   end;
 
 var
@@ -55,7 +59,7 @@ var
 implementation
 
 uses
-  Gesty_StoredProcs, zFbDataSet;
+  Gesty_StoredProcs, zFbDataSet, ConfigModule, zMsg;
 
 {$R *.dfm}
 
@@ -129,6 +133,130 @@ begin
 
   RefreshDataSet('ElencoContratti');
   RefreshDataSet('ElencoContrattiAllegati');
+end;
+
+// Mantis #359 - 2026-11-21: il segno serve a chi prepara i contratti su carta per
+// sapere quali scaduti ha gia' lavorato, senza ricordarsi la data dell'ultimo
+// controllo. La procedura rifiuta le pratiche non scadute. La chiamata passa da
+// una query e non dal wrapper TSP_, cosi' il codice non dipende dalla
+// rigenerazione di Gesty_StoredProcs.pas. Prima si controlla che tutte le righe
+// selezionate siano scadute: se una non lo e' non se ne tocca nessuna e il
+// messaggio e' uno solo (il controllo della procedura resta come difesa). Poi
+// tutte le chiamate in una sola transazione aperta qui: senza StartTransaction
+// FireDAC conferma ogni ExecSQL da solo e il Rollback non annullerebbe niente
+// (visto sul banco il 2026-11-21).
+function TContratti.ContrattiNonScaduti(contratti: TList<Integer>): Integer;
+var
+  controllo: TzFbDataSet;
+  elenco: TStringBuilder;
+  idFirmaRegistrazione: Integer;
+begin
+  elenco := TStringBuilder.Create;
+  controllo := TzFbDataSet.Create(nil);
+  try
+    for idFirmaRegistrazione in contratti do
+    begin
+      if elenco.Length > 0 then
+        elenco.Append(', ');
+      elenco.Append(idFirmaRegistrazione);
+    end;
+
+    controllo.Connection := Config.Database;
+    controllo.Transaction := ReadTrans;
+    controllo.SQL.Text :=
+      'SELECT COUNT(*) AS NON_SCADUTI ' +
+      'FROM OBJ_FILES_FIRMA_REGISTRAZIONI ' +
+      'WHERE OBJ_FILES_FIRMA_REGISTRAZIONI.ID_FIRMA_REGISTRAZIONE IN (' + elenco.ToString + ') ' +
+      'AND OBJ_FILES_FIRMA_REGISTRAZIONI.STATO <> ''S''';
+    controllo.Open;
+    try
+      result := controllo.FieldByName('NON_SCADUTI').AsInteger;
+    finally
+      controllo.Close;
+    end;
+  finally
+    FreeAndNil(controllo);
+    FreeAndNil(elenco);
+  end;
+end;
+
+procedure TContratti.SegnaCartaceo(contratti: TList<Integer>; const Predisposto: Boolean);
+var
+  domanda: string;
+  chiamata: TzFbDataSet;
+  idFirmaRegistrazione: Integer;
+  nonScaduti: Integer;
+begin
+  if (contratti = nil) or (contratti.Count = 0) then
+    Exit;
+
+  nonScaduti := ContrattiNonScaduti(contratti);
+  if nonScaduti > 0 then
+  begin
+    // il file e' ANSI senza BOM: niente lettere accentate nei messaggi
+    if contratti.Count = 1 then
+      ConfirmOk('Il cartaceo predisposto si segna solo sui contratti scaduti: ' +
+        'il contratto selezionato non risulta scaduto.')
+    else
+      ConfirmOk(Format('Il cartaceo predisposto si segna solo sui contratti scaduti: ' +
+        'fra i %d contratti selezionati, quelli non scaduti sono %d. Nessun contratto modificato.',
+        [contratti.Count, nonScaduti]));
+    Exit;
+  end;
+
+  // Mantis #359 - 2026-11-21: "dal contratto selezionato", "dai 2 contratti
+  // selezionati": le etichette cominciano con l'articolo
+  if Predisposto then
+    domanda := 'Si desidera segnare come cartaceo predisposto '
+  else
+    domanda := 'Si desidera togliere il segno di cartaceo predisposto ';
+
+  if contratti.Count = 1 then
+  begin
+    if Predisposto then
+      domanda := domanda + Etichette.Singolare + '?'
+    else
+      domanda := domanda + 'dal contratto selezionato?';
+  end
+  else
+  begin
+    if Predisposto then
+      domanda := domanda + Format(Etichette.Plurale, [contratti.Count]) + '?'
+    else
+      domanda := domanda + Format('dai %d contratti selezionati?', [contratti.Count]);
+  end;
+
+  if not ConfirmYesNo(domanda) then
+    Exit;
+
+  chiamata := TzFbDataSet.Create(nil);
+  try
+    chiamata.Connection := Config.Database;
+    chiamata.Transaction := WriteTrans;
+    chiamata.UpdateTransaction := WriteTrans;
+    chiamata.SQL.Text := 'EXECUTE PROCEDURE OBJ_FILES_FIRMA_REGISTRAZIONE_CARTACEO(' +
+      ':ID_FIRMA_REGISTRAZIONE, :USER_ID, :PREDISPOSTO)';
+
+    StartTransaction;
+    try
+      for idFirmaRegistrazione in contratti do
+      begin
+        chiamata.ParamByName('ID_FIRMA_REGISTRAZIONE').AsLargeInt := idFirmaRegistrazione;
+        chiamata.ParamByName('USER_ID').AsLargeInt := Config.CurrentUserID;
+        chiamata.ParamByName('PREDISPOSTO').AsBoolean := Predisposto;
+        chiamata.ExecSQL;
+      end;
+
+      Commit(False);
+    except
+      Rollback(False, False);
+      raise;
+    end;
+  finally
+    FreeAndNil(chiamata);
+  end;
+
+  RefreshDataSet('ElencoContratti');
 end;
 
 function TContratti.RegistrazioniDaVerificare: TList<Integer>;
