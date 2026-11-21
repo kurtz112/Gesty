@@ -101,8 +101,8 @@ begin
     SameText(Trim(Primo.Indirizzo), Trim(Secondo.Indirizzo)) and
     SameText(Trim(Primo.NumeroCivico), Trim(Secondo.NumeroCivico)) and
     SameText(Trim(Primo.Cap), Trim(Secondo.Cap)) and
-    SameText(Trim(Primo.Citta), Trim(Secondo.Citta)) and
-    SameText(Trim(Primo.Provincia), Trim(Secondo.Provincia));
+    SameText(Trim(Primo.CodiceIstatComune), Trim(Secondo.CodiceIstatComune)) and
+    SameText(Trim(Primo.CodiceIstatProvincia), Trim(Secondo.CodiceIstatProvincia));
 end;
 
 function StessoLuogo(const Primo, Secondo: TGefosCalendario): Boolean;
@@ -112,8 +112,20 @@ begin
     SameText(Trim(Primo.Indirizzo), Trim(Secondo.Indirizzo)) and
     SameText(Trim(Primo.NumeroCivico), Trim(Secondo.NumeroCivico)) and
     SameText(Trim(Primo.Cap), Trim(Secondo.Cap)) and
-    SameText(Trim(Primo.Citta), Trim(Secondo.Citta)) and
-    SameText(Trim(Primo.Provincia), Trim(Secondo.Provincia));
+    SameText(Trim(Primo.CodiceIstatComune), Trim(Secondo.CodiceIstatComune)) and
+    SameText(Trim(Primo.CodiceIstatProvincia), Trim(Secondo.CodiceIstatProvincia));
+end;
+
+// Vero se il testo e' fatto di sole cifre e ne ha esattamente Lunghezza
+function SoloCifre(const Testo: string; Lunghezza: Integer): Boolean;
+var
+  Carattere: Char;
+begin
+  Result := Length(Testo) = Lunghezza;
+  if Result then
+    for Carattere in Testo do
+      if not CharInSet(Carattere, ['0'..'9']) then
+        Exit(False);
 end;
 
 procedure Aggiungi(var Problemi: TGefosProblemi; const Problema: TGefosProblema);
@@ -280,14 +292,17 @@ begin
     if Metodo = GEFOS_METODO_PRESENZA_FISICA then
     begin
       if (Trim(Calendario.Indirizzo) = '') or (Trim(Calendario.NumeroCivico) = '') or (Trim(Calendario.Cap) = '') or
-         (Trim(Calendario.Citta) = '') or (Trim(Calendario.Provincia) = '') then
+         (Trim(Calendario.CodiceIstatComune) = '') or (Trim(Calendario.CodiceIstatProvincia) = '') then
         Aggiungi(Result, TGefosProblema.Errore('CALENDARIO_INDIRIZZO_OBBLIGATORIO', Riferimento,
-          'Per le giornate in presenza servono via, numero civico, CAP, comune e provincia della sede.'));
+          'Per le giornate in presenza servono via, numero civico, CAP e codici ISTAT di comune e provincia della sede.'));
       if (Trim(Calendario.Cap) <> '') and ((Length(Trim(Calendario.Cap)) <> 5) or (StrToIntDef(Trim(Calendario.Cap), -1) < 0)) then
         Aggiungi(Result, TGefosProblema.Avviso('', Riferimento, Format('CAP "%s" non di cinque cifre.', [Calendario.Cap])));
-      if Length(Trim(Calendario.Provincia)) = 2 then
-        Aggiungi(Result, TGefosProblema.Avviso('', Riferimento,
-          Format('La provincia "%s" sembra una sigla: GEFOS vuole il nome per esteso.', [Calendario.Provincia])));
+      if (Trim(Calendario.CodiceIstatComune) <> '') and not SoloCifre(Trim(Calendario.CodiceIstatComune), 6) then
+        Aggiungi(Result, TGefosProblema.Errore('CALENDARIO_INDIRIZZO_OBBLIGATORIO', Riferimento,
+          Format('Il codice ISTAT del comune della sede "%s" non ha sei cifre.', [Calendario.CodiceIstatComune])));
+      if (Trim(Calendario.CodiceIstatProvincia) <> '') and not SoloCifre(Trim(Calendario.CodiceIstatProvincia), 3) then
+        Aggiungi(Result, TGefosProblema.Errore('CALENDARIO_INDIRIZZO_OBBLIGATORIO', Riferimento,
+          Format('Il codice ISTAT della provincia della sede "%s" non ha tre cifre.', [Calendario.CodiceIstatProvincia])));
     end
     else if Metodo = GEFOS_METODO_VIDEO_CONFERENZA then
     begin
@@ -378,9 +393,8 @@ begin
   if Trim(Partecipante.Cognome) = '' then
     Aggiungi(Result, TGefosProblema.Errore('BAD_REQUEST', Riferimento, 'Manca il cognome.'));
 
-  if Trim(Partecipante.Email) = '' then
-    Aggiungi(Result, TGefosProblema.Errore('BAD_REQUEST', Riferimento, 'Manca l''indirizzo e-mail, obbligatorio in GEFOS.'))
-  else if not EmailFormaValida(Partecipante.Email) then
+  // L'e-mail e' facoltativa dalla specifica v2.4: si controlla solo se e' stata indicata
+  if (Trim(Partecipante.Email) <> '') and not EmailFormaValida(Partecipante.Email) then
     Aggiungi(Result, TGefosProblema.Errore('BAD_REQUEST', Riferimento,
       Format('L''indirizzo e-mail "%s" non e'' valido.', [Partecipante.Email])));
 
@@ -389,8 +403,12 @@ begin
   else if DateOf(Partecipante.DataNascita) >= Oggi then
     Aggiungi(Result, TGefosProblema.Errore('BAD_REQUEST', Riferimento, 'La data di nascita non e'' passata.'));
 
-  if Trim(Partecipante.StatoNascita) = '' then
-    Aggiungi(Result, TGefosProblema.Errore('BAD_REQUEST', Riferimento, 'Manca lo stato di nascita.'))
+  if Trim(Partecipante.CodiceIstatStatoNascita) = '' then
+    Aggiungi(Result, TGefosProblema.Errore('BAD_REQUEST', Riferimento,
+      'Manca il codice ISTAT dello stato di nascita (per gli stati esteri va caricato in ZZ_STATI_ESTERI).'))
+  else if not SoloCifre(Trim(Partecipante.CodiceIstatStatoNascita), 3) then
+    Aggiungi(Result, TGefosProblema.Errore('BAD_REQUEST', Riferimento,
+      Format('Il codice ISTAT dello stato di nascita "%s" non ha tre cifre.', [Partecipante.CodiceIstatStatoNascita])))
   else if Partecipante.NatoInItalia then
   begin
     // Nati in Italia: codice fiscale, provincia e comune obbligatori
@@ -399,13 +417,16 @@ begin
     else if not CodiceFiscaleFormaValida(Partecipante.CodiceFiscale) then
       Aggiungi(Result, TGefosProblema.Errore('BAD_REQUEST', Riferimento,
         Format('Il codice fiscale "%s" non ha 16 caratteri alfanumerici.', [Partecipante.CodiceFiscale])));
-    if Trim(Partecipante.ProvinciaNascita) = '' then
-      Aggiungi(Result, TGefosProblema.Errore('BAD_REQUEST', Riferimento, 'Manca la provincia di nascita.'))
-    else if Length(Trim(Partecipante.ProvinciaNascita)) = 2 then
-      Aggiungi(Result, TGefosProblema.Avviso('', Riferimento,
-        Format('La provincia di nascita "%s" sembra una sigla: GEFOS vuole il nome per esteso.', [Partecipante.ProvinciaNascita])));
-    if Trim(Partecipante.ComuneNascita) = '' then
-      Aggiungi(Result, TGefosProblema.Errore('BAD_REQUEST', Riferimento, 'Manca il comune di nascita.'));
+    if Trim(Partecipante.CodiceIstatProvinciaNascita) = '' then
+      Aggiungi(Result, TGefosProblema.Errore('BAD_REQUEST', Riferimento, 'Manca il codice ISTAT della provincia di nascita.'))
+    else if not SoloCifre(Trim(Partecipante.CodiceIstatProvinciaNascita), 3) then
+      Aggiungi(Result, TGefosProblema.Errore('BAD_REQUEST', Riferimento,
+        Format('Il codice ISTAT della provincia di nascita "%s" non ha tre cifre.', [Partecipante.CodiceIstatProvinciaNascita])));
+    if Trim(Partecipante.CodiceIstatComuneNascita) = '' then
+      Aggiungi(Result, TGefosProblema.Errore('BAD_REQUEST', Riferimento, 'Manca il codice ISTAT del comune di nascita.'))
+    else if not SoloCifre(Trim(Partecipante.CodiceIstatComuneNascita), 6) then
+      Aggiungi(Result, TGefosProblema.Errore('BAD_REQUEST', Riferimento,
+        Format('Il codice ISTAT del comune di nascita "%s" non ha sei cifre.', [Partecipante.CodiceIstatComuneNascita])));
   end
   else
   begin

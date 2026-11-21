@@ -33,6 +33,9 @@ const
   GEFOS_MASSIMO_PARTECIPANTI_PRESENZA    = 30;
   GEFOS_MASSIMO_PARTECIPANTI_E_LEARNING  = 1;
 
+  // Codice ISTAT dello stato Italia (specifica v2.8, codiceIstatStatoNascita)
+  GEFOS_CODICE_ISTAT_ITALIA = '100';
+
   // Giorni entro cui va confermata la conclusione, dalla data di fine (sezione 3.0.2)
   GEFOS_GIORNI_PER_CONFERMA = 30;
 
@@ -71,7 +74,8 @@ type
     Scope: string;
     ClientId: string;
     ClientSecret: string;
-    // Codice fiscale o partita IVA dell'ente: intestazione X-Gefos-Ente-Erogatore
+    // Codice Identificativo rilasciato da GEFOS (collaudo CAPAC: I000290): intestazione
+    // X-Gefos-Ente-Erogatore, dalla specifica v2.8
     EnteErogatore: string;
     TimeoutConnessioneMs: Integer;
     TimeoutRispostaMs: Integer;
@@ -114,9 +118,10 @@ type
     Indirizzo: string;
     NumeroCivico: string;
     Cap: string;
-    Citta: string;
-    // Nome per esteso (es. "Milano"), non la sigla
-    Provincia: string;
+    // Codici ISTAT della sede (specifica v2.8): comune a sei cifre (es. "058091"),
+    // provincia a tre (es. "058")
+    CodiceIstatComune: string;
+    CodiceIstatProvincia: string;
     function DurataMinuti: Integer;
   end;
 
@@ -130,10 +135,12 @@ type
     CodiceIdentificativoEstero: string;
     // 0 = non indicata
     DataNascita: TDate;
-    // Descrizione o codice GEFOS (es. "Italia" o "ITA")
-    StatoNascita: string;
-    ProvinciaNascita: string;
-    ComuneNascita: string;
+    // Codici ISTAT (specifica v2.8): stato (es. "100" per l'Italia), sempre obbligatorio;
+    // provincia (es. "058") e comune (es. "058091") per i nati in Italia
+    CodiceIstatStatoNascita: string;
+    CodiceIstatProvinciaNascita: string;
+    CodiceIstatComuneNascita: string;
+    // Facoltativa dalla specifica v2.4
     Email: string;
     // 0 = nessun esito
     Esito: Integer;
@@ -561,12 +568,8 @@ end;
 { TGefosPartecipante }
 
 function TGefosPartecipante.NatoInItalia: Boolean;
-var
-  Stato: string;
 begin
-  // GEFOS accetta descrizione o codice: entrambe le forme indicano l'Italia
-  Stato := UpperCase(Trim(StatoNascita));
-  Result := (Stato = 'ITA') or (Stato = 'ITALIA');
+  Result := Trim(CodiceIstatStatoNascita) = GEFOS_CODICE_ISTAT_ITALIA;
 end;
 
 function TGefosPartecipante.Nominativo: string;

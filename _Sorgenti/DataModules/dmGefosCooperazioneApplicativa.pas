@@ -60,9 +60,10 @@ type
     SedeIndirizzo: string;
     SedeNumeroCivico: string;
     SedeCap: string;
-    SedeCitta: string;
-    // Nome per esteso da ZZ_PROVINCIE, come lo vuole GEFOS
-    SedeProvincia: string;
+    // Codici ISTAT come li vuole GEFOS dalla v2.8: comune da ZZ_COMUNI.COD_ISTAT
+    // (cercato per nome e provincia), provincia da ZZ_PROVINCIE.ISTAT_PROVINCIA
+    SedeCodiceIstatComune: string;
+    SedeCodiceIstatProvincia: string;
     LinkVideoconferenza: string;
   end;
 
@@ -337,8 +338,8 @@ begin
       Result := SameText(Trim(Primo.Indirizzo), Trim(Secondo.Indirizzo)) and
         SameText(Trim(Primo.NumeroCivico), Trim(Secondo.NumeroCivico)) and
         SameText(Trim(Primo.Cap), Trim(Secondo.Cap)) and
-        SameText(Trim(Primo.Citta), Trim(Secondo.Citta)) and
-        SameText(Trim(Primo.Provincia), Trim(Secondo.Provincia));
+        SameText(Trim(Primo.CodiceIstatComune), Trim(Secondo.CodiceIstatComune)) and
+        SameText(Trim(Primo.CodiceIstatProvincia), Trim(Secondo.CodiceIstatProvincia));
     GEFOS_METODO_VIDEO_CONFERENZA:
       Result := SameText(Trim(Primo.Link), Trim(Secondo.Link));
   end;
@@ -492,10 +493,9 @@ begin
     '    PROGETTI_ASR_SICUREZZA_GEFOS.SEDE_INDIRIZZO, ' +
     '    PROGETTI_ASR_SICUREZZA_GEFOS.SEDE_NUMERO_CIVICO, ' +
     '    PROGETTI_ASR_SICUREZZA_GEFOS.SEDE_CAP, ' +
-    '    PROGETTI_ASR_SICUREZZA_GEFOS.SEDE_CITTA, ' +
-    '    PROGETTI_ASR_SICUREZZA_GEFOS.SEDE_PROVINCIA, ' +
     '    PROGETTI_ASR_SICUREZZA_GEFOS.LINK_VIDEOCONFERENZA, ' +
-    '    ZZ_PROVINCIE.DESC_PROVINCIA, ' +
+    '    ZZ_PROVINCIE.ISTAT_PROVINCIA, ' +
+    '    ZZ_COMUNI.COD_ISTAT AS COD_ISTAT_COMUNE_SEDE, ' +
     '    GEFOS_TIPOLOGIE_CORSO.DESCRIZIONE AS DESCRIZIONE_TIPOLOGIA, ' +
     '    GEFOS_TIPOLOGIE_CORSO.ID_DENOMINAZIONE, ' +
     '    GEFOS_TIPOLOGIE_CORSO.DESCRIZIONE_DENOMINAZIONE, ' +
@@ -507,6 +507,8 @@ begin
     '        LEFT OUTER JOIN PROGETTI_ASR_SICUREZZA_GEFOS ON PROGETTI_ASR_SICUREZZA_GEFOS.ID_PROGETTO_ASR = PROGETTI_ASR_SICUREZZA.ID_PROGETTO_ASR ' +
     '        LEFT OUTER JOIN GEFOS_TIPOLOGIE_CORSO ON GEFOS_TIPOLOGIE_CORSO.ID_TIPOLOGIA_CORSO_GEFOS = PROGETTI_ASR_SICUREZZA_GEFOS.ID_TIPOLOGIA_CORSO_GEFOS ' +
     '        LEFT OUTER JOIN ZZ_PROVINCIE ON ZZ_PROVINCIE.PROVINCIA = PROGETTI_ASR_SICUREZZA_GEFOS.SEDE_PROVINCIA ' +
+    '        LEFT OUTER JOIN ZZ_COMUNI ON ZZ_COMUNI.COMUNE = PROGETTI_ASR_SICUREZZA_GEFOS.SEDE_CITTA ' +
+    '            AND ZZ_COMUNI.PROVINCIA = PROGETTI_ASR_SICUREZZA_GEFOS.SEDE_PROVINCIA ' +
     'WHERE ' +
     '    PROGETTI_ASR_SICUREZZA.ID_PROGETTO_ASR = :ID_PROGETTO_ASR');
   try
@@ -534,11 +536,9 @@ begin
     Result.SedeIndirizzo := TestoCampo(Query, 'SEDE_INDIRIZZO');
     Result.SedeNumeroCivico := TestoCampo(Query, 'SEDE_NUMERO_CIVICO');
     Result.SedeCap := TestoCampo(Query, 'SEDE_CAP');
-    Result.SedeCitta := TestoCampo(Query, 'SEDE_CITTA');
-    // La sigla resta solo se la provincia non e' in ZZ_PROVINCIE: il validatore la segnala
-    Result.SedeProvincia := TestoCampo(Query, 'DESC_PROVINCIA');
-    if Result.SedeProvincia = '' then
-      Result.SedeProvincia := TestoCampo(Query, 'SEDE_PROVINCIA');
+    // Vuoti se comune o provincia non sono in ZZ_COMUNI / ZZ_PROVINCIE: lo segnala il validatore
+    Result.SedeCodiceIstatComune := TestoCampo(Query, 'COD_ISTAT_COMUNE_SEDE');
+    Result.SedeCodiceIstatProvincia := TestoCampo(Query, 'ISTAT_PROVINCIA');
     Result.LinkVideoconferenza := TestoCampo(Query, 'LINK_VIDEOCONFERENZA');
 
     Result.Tipologia := Default(TGefosTipologiaCorso);
@@ -598,8 +598,8 @@ begin
       Calendario.Indirizzo := Corso.SedeIndirizzo;
       Calendario.NumeroCivico := Corso.SedeNumeroCivico;
       Calendario.Cap := Corso.SedeCap;
-      Calendario.Citta := Corso.SedeCitta;
-      Calendario.Provincia := Corso.SedeProvincia;
+      Calendario.CodiceIstatComune := Corso.SedeCodiceIstatComune;
+      Calendario.CodiceIstatProvincia := Corso.SedeCodiceIstatProvincia;
 
       // Un collegamento scritto sulla giornata prevale su quello del corso (paragrafo 12.2)
       Sede := TestoCampo(Query, 'SEDE_FISICA_O_VIRTUALE');
@@ -637,9 +637,9 @@ begin
     '    ANAGRAFE.E_MAIL, ' +
     '    ANAGRAFE.SIGLA_STATO_NASCITA, ' +
     '    ANAGRAFE.LUOGO_NASCITA, ' +
-    '    ZZ_COMUNI.COMUNE, ' +
-    '    ZZ_PROVINCIE.DESC_PROVINCIA, ' +
-    '    ZZ_STATI_ESTERI.CODICE_ISO_3166_1_ALPHA_3, ' +
+    '    ZZ_COMUNI.COD_ISTAT AS COD_ISTAT_COMUNE_NASCITA, ' +
+    '    ZZ_PROVINCIE.ISTAT_PROVINCIA AS ISTAT_PROVINCIA_NASCITA, ' +
+    '    ZZ_STATI_ESTERI.CODICE_ISTAT_STATO, ' +
     '    PROGETTI_ASR_SICUREZZA_PARTECIPANTI_GEFOS.ID_PARTECIPANTE_GEFOS, ' +
     '    PROGETTI_ASR_SICUREZZA_PARTECIPANTI_GEFOS.ID_EDIZIONE_ASR_GEFOS, ' +
     '    PROGETTI_ASR_SICUREZZA_PARTECIPANTI_GEFOS.ESITO ' +
@@ -678,17 +678,16 @@ begin
       // (domanda 1 a CAPAC, ancora aperta)
       Partecipante.Dati.Email := TestoCampo(Query, 'E_MAIL');
 
-      // GEFOS accetta il codice a tre lettere ("ITA"); la sigla di Gesty coincide quasi
-      // sempre, e resta come ripiego se lo stato non e' in ZZ_STATI_ESTERI
-      Partecipante.Dati.StatoNascita := TestoCampo(Query, 'CODICE_ISO_3166_1_ALPHA_3');
-      if Partecipante.Dati.StatoNascita = '' then
-        Partecipante.Dati.StatoNascita := TestoCampo(Query, 'SIGLA_STATO_NASCITA');
+      // GEFOS v2.8 vuole i codici ISTAT. Lo stato viene da ZZ_STATI_ESTERI.CODICE_ISTAT_STATO
+      // (da caricare per gli stati esteri); per l'Italia vale 100 anche se la colonna e' vuota.
+      Partecipante.Dati.CodiceIstatStatoNascita := TestoCampo(Query, 'CODICE_ISTAT_STATO');
+      if (Partecipante.Dati.CodiceIstatStatoNascita = '') and
+         SameText(TestoCampo(Query, 'SIGLA_STATO_NASCITA'), 'ITA') then
+        Partecipante.Dati.CodiceIstatStatoNascita := GEFOS_CODICE_ISTAT_ITALIA;
       if Partecipante.Dati.NatoInItalia then
       begin
-        Partecipante.Dati.ProvinciaNascita := TestoCampo(Query, 'DESC_PROVINCIA');
-        Partecipante.Dati.ComuneNascita := TestoCampo(Query, 'COMUNE');
-        if Partecipante.Dati.ComuneNascita = '' then
-          Partecipante.Dati.ComuneNascita := TestoCampo(Query, 'LUOGO_NASCITA');
+        Partecipante.Dati.CodiceIstatProvinciaNascita := TestoCampo(Query, 'ISTAT_PROVINCIA_NASCITA');
+        Partecipante.Dati.CodiceIstatComuneNascita := TestoCampo(Query, 'COD_ISTAT_COMUNE_NASCITA');
       end;
 
       Result := Result + [Partecipante];

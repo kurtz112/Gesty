@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 unit Gefos.Client;
 
-// Client REST di GE.FO.S. (specifica v2.3): token OAuth2 client credentials,
+// Client REST di GE.FO.S. (specifica v2.8): token OAuth2 client credentials,
 // intestazione X-Gefos-Ente-Erogatore, chiamate e lettura degli errori dal campo "code".
 //
 // Ogni chiamata restituisce un TGefosRisposta e non solleva eccezioni per gli errori
@@ -243,8 +243,8 @@ begin
           AggiungiTestoSePresente(Result, 'indirizzo', Calendario.Indirizzo);
           AggiungiTestoSePresente(Result, 'nCivico', Calendario.NumeroCivico);
           AggiungiTestoSePresente(Result, 'cap', Calendario.Cap);
-          AggiungiTestoSePresente(Result, 'citta', Calendario.Citta);
-          AggiungiTestoSePresente(Result, 'provincia', Calendario.Provincia);
+          AggiungiTestoSePresente(Result, 'codiceIstatComune', Calendario.CodiceIstatComune);
+          AggiungiTestoSePresente(Result, 'codiceIstatProvincia', Calendario.CodiceIstatProvincia);
         end;
       GEFOS_METODO_VIDEO_CONFERENZA:
         AggiungiTestoSePresente(Result, 'link', Calendario.Link);
@@ -295,10 +295,11 @@ begin
     AggiungiTestoSePresente(Result, 'codiceIdentificativoEstero', Partecipante.CodiceIdentificativoEstero);
     if Partecipante.DataNascita <> 0 then
       Result.AddPair('dataNascita', GefosFormatoData(Partecipante.DataNascita));
-    AggiungiTestoSePresente(Result, 'statoNascita', Partecipante.StatoNascita);
-    AggiungiTestoSePresente(Result, 'provinciaNascita', Partecipante.ProvinciaNascita);
-    AggiungiTestoSePresente(Result, 'comuneNascita', Partecipante.ComuneNascita);
-    Result.AddPair('email', Trim(Partecipante.Email));
+    AggiungiTestoSePresente(Result, 'codiceIstatStatoNascita', Partecipante.CodiceIstatStatoNascita);
+    AggiungiTestoSePresente(Result, 'codiceIstatProvinciaNascita', Partecipante.CodiceIstatProvinciaNascita);
+    AggiungiTestoSePresente(Result, 'codiceIstatComuneNascita', Partecipante.CodiceIstatComuneNascita);
+    // L'e-mail e' facoltativa dalla specifica v2.4: si invia solo se c'e'
+    AggiungiTestoSePresente(Result, 'email', Partecipante.Email);
   except
     Result.Free;
     raise;
@@ -357,8 +358,8 @@ begin
   Result.Indirizzo := CampoTesto(Oggetto, 'indirizzo');
   Result.NumeroCivico := CampoTesto(Oggetto, 'nCivico');
   Result.Cap := CampoTesto(Oggetto, 'cap');
-  Result.Citta := CampoTesto(Oggetto, 'citta');
-  Result.Provincia := CampoTesto(Oggetto, 'provincia');
+  Result.CodiceIstatComune := CampoTesto(Oggetto, 'codiceIstatComune');
+  Result.CodiceIstatProvincia := CampoTesto(Oggetto, 'codiceIstatProvincia');
 end;
 
 function GefosLeggiPartecipante(Oggetto: TJSONObject): TGefosPartecipante;
@@ -374,9 +375,9 @@ begin
   DataNascita := CampoTesto(Oggetto, 'dataNascita');
   if DataNascita <> '' then
     Result.DataNascita := GefosLeggiData(DataNascita);
-  Result.StatoNascita := CampoTesto(Oggetto, 'statoNascita');
-  Result.ProvinciaNascita := CampoTesto(Oggetto, 'provinciaNascita');
-  Result.ComuneNascita := CampoTesto(Oggetto, 'comuneNascita');
+  Result.CodiceIstatStatoNascita := CampoTesto(Oggetto, 'codiceIstatStatoNascita');
+  Result.CodiceIstatProvinciaNascita := CampoTesto(Oggetto, 'codiceIstatProvinciaNascita');
+  Result.CodiceIstatComuneNascita := CampoTesto(Oggetto, 'codiceIstatComuneNascita');
   Result.Email := CampoTesto(Oggetto, 'email');
   Result.Esito := CampoIntero(Oggetto, 'esitoId');
 end;
