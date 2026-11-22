@@ -224,7 +224,11 @@ END^
 COMMIT^
 
 ------------------------------------------------------------------------------------------------------------
--- DIV-BUD-2: il flag PARAMETRO_RICAVO_SPECIFICO del metodo non e' letto: i corsi a pagamento hanno ricavi a parametro
+-- GESTY-BUD-007: il ricavo a parametro vale solo per i progetti senza metodo e col metodo a parametro orario;
+-- per "Corso a pagamento" e "Ricavi uguali ai costi" vale 0. Fino al 2026-11-17 il caso descriveva la
+-- divergenza DIV-BUD-2 (flag PARAMETRO_RICAVO_SPECIFICO non letto, corsi a pagamento con ricavo a
+-- parametro), chiusa col rilascio OUT/20261117-ricavi-parametro-per-metodo/001. I progetti senza metodo
+-- con ricavo a parametro devono esserci ancora: dimostrano che il filtro non ha spento il calcolo per tutti.
 EXECUTE BLOCK AS
 DECLARE VARIABLE MSG VARCHAR(1000);
 DECLARE VARIABLE CORSI_CON_PARAMETRO INTEGER;
@@ -247,11 +251,11 @@ BEGIN
     MSG = SUBSTRING(RDB$ERROR(MESSAGE) FROM 1 FOR 1000);
   END
   IF (MSG IS NOT NULL) THEN
-    EXECUTE PROCEDURE CARATT_ERRORE('DIV-BUD-2', 'ricavi a parametro calcolati anche per corsi a pagamento e ricavi uguali ai costi', :MSG);
+    EXECUTE PROCEDURE CARATT_ERRORE('GESTY-BUD-007', 'ricavi a parametro a zero per corsi a pagamento e ricavi uguali ai costi, presenti senza metodo', :MSG);
   ELSE
-    EXECUTE PROCEDURE CARATT_VERIFICA('DIV-BUD-2', 'ricavi a parametro calcolati anche per corsi a pagamento e ricavi uguali ai costi',
+    EXECUTE PROCEDURE CARATT_VERIFICA('GESTY-BUD-007', 'ricavi a parametro a zero per corsi a pagamento e ricavi uguali ai costi, presenti senza metodo',
         'corsi a pagamento con ricavi a parametro ' || :CORSI_CON_PARAMETRO || ', ricavi uguali ai costi ' || :UGUALI_CON_PARAMETRO || ', senza metodo ' || :SENZA_METODO_CON_PARAMETRO,
-        :CORSI_CON_PARAMETRO > 0);
+        :CORSI_CON_PARAMETRO = 0 AND :UGUALI_CON_PARAMETRO = 0 AND :SENZA_METODO_CON_PARAMETRO > 0);
 END^
 
 -- GESTY-BUD-016: ricavi uguali ai costi = (costi personale - non riconosciuti) x cofinanziamento x copertura + costi vari riconosciuti
