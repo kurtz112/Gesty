@@ -12,7 +12,7 @@
       "oggetti": [
         "ORE_RILEVATE"
       ],
-      "database_di_partenza": "_Database/Gesty.fdb",
+      "database_di_partenza": "_db_firebird/db_master/Gesty.fdb",
       "requisiti": [
         "tabella:ORE_RILEVATE"
       ],
@@ -41,7 +41,7 @@
         "ORARIO_BIU0",
         "ORARIO_ELENCO_BIUD0"
       ],
-      "database_di_partenza": "_Database/Gesty.fdb",
+      "database_di_partenza": "_db_firebird/db_master/Gesty.fdb",
       "requisiti": [
         "tabella:STUDENTI_PRESENZE_COLLETTIVA"
       ],
@@ -66,7 +66,7 @@
         "PROGETTI_TIPI_INCARICO_DETAIL",
         "CAN_SEE_BUDGET"
       ],
-      "database_di_partenza": "_Database/CAPAC.fdb",
+      "database_di_partenza": "_db_firebird/db_master/CAPAC.fdb",
       "requisiti": [
         "procedura:COAN_ELABORA",
         "riga:PROGETTI.ID_PROGETTO=132415",
@@ -93,7 +93,7 @@
       "oggetti": [
         "STUDENTI_TIROCINI_ORE_OLTRE_TETTO"
       ],
-      "database_di_partenza": "_Database/CAPAC.fdb",
+      "database_di_partenza": "_db_firebird/db_master/CAPAC.fdb",
       "requisiti": [
         "procedura:STUDENTI_TIROCINI_ORE_OLTRE_TETTO"
       ],
@@ -166,7 +166,7 @@
       "oggetti": [
         "TIME_REPORT"
       ],
-      "database_di_partenza": "_Database/Gesty.fdb",
+      "database_di_partenza": "_db_firebird/db_master/Gesty.fdb",
       "requisiti": [
         "procedura:TIME_REPORT"
       ],
@@ -190,7 +190,7 @@
         "RICHIESTE_ATTIV_VERIFICA_ALLEG",
         "CRON_VERIFICA_DOCUMENTI_IN_SCADENZA"
       ],
-      "database_di_partenza": "_Database/CAPAC.fdb",
+      "database_di_partenza": "_db_firebird/db_master/CAPAC.fdb",
       "requisiti": [
         "colonna:OBJ_FILES.DATA_SCADENZA_DOCUMENTO",
         "colonna:ZZ_TIPO_ALLEGATI.DATA_SCADENZA_OBBLIGATORIA"
@@ -224,7 +224,7 @@
         "AULA_VERIFICA_SOVRAPPOSIZIONE",
         "AULE_INAGIBILITA"
       ],
-      "database_di_partenza": "_Database/CAPAC.fdb",
+      "database_di_partenza": "_db_firebird/db_master/CAPAC.fdb",
       "requisiti": [
         "procedura:AULA_VERIFICA_SOVRAPPOSIZIONE~OVERLAP_TIME_FINE_GIORNO",
         "procedura:AULE_PRENOTAZIONI_NOTIFICA_RESPONSABILI",
@@ -255,7 +255,7 @@
         "ZZ_BANDI_LIVELLI_VALUTAZIONE",
         "CRON_VERIFICA_SCADENZA_BANDI"
       ],
-      "database_di_partenza": "_Database/CODEBRI.fdb",
+      "database_di_partenza": "_db_firebird/db_master/CODEBRI.fdb",
       "requisiti": [
         "tabella:ENTI_FINANZIATORI",
         "colonna:BANDI.IMPORTO_MASSIMO_FINANZIAMENTO"
