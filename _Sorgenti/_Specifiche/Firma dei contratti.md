@@ -1,8 +1,8 @@
 ---
 area: Firma dei contratti
 progetto: Gesty
-aggiornato: 2026-11-21
-rilascio: Ticket_Gesty/359 - incarichi con firma digitale scaduti/001
+aggiornato: 2026-11-23
+rilascio: Ticket_Gesty/361 - [Gesty.exe - PAOLO] Documento non valido nessuna firma trova/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -73,6 +73,13 @@ Il tipo documento della pratica è `CON` (contratto) se il modello non dichiara 
 - **Dato** il modello dell'incarico di massima con `"tipoDocumento": "CDM"`
 - **Quando** lo si manda in firma
 - **Allora** la pratica nasce con tipo documento `CDM` e i controlli leggono la risorsa dall'incarico di massima
+
+**Campi di firma nel modello (ticket 361).** Un modello che ammette la firma deve contenere, come campi `DOCVARIABLE` nascosti (`@hidden`), le variabili di firma: `Docente_<n>` per il collaboratore (firma con codice OTP), `Direttore_<n>` e `LegaleRappr_<n>` per le firme remote automatiche. Nella stampa per la firma ogni variabile diventa il segnaposto che il fornitore riconosce. Senza almeno una `Docente_<n>` il fornitore non trova firme da assegnare e l'invio si ferma prima di creare la busta, con un messaggio che dice di aggiungere le variabili al modello e ristampare il documento. Il documento già stampato con il modello sbagliato non si corregge: va ristampato dall'anteprima.
+
+### Scenario: modello senza campi di firma del collaboratore
+- **Dato** un modello con il `.json` che ammette la firma ma senza variabili `Docente_<n>`
+- **Quando** si invia la pratica dalla coda Contratti da inviare
+- **Allora** l'invio si ferma prima di creare la busta, nessuno riceve niente, e il messaggio dice che il modello non ha le variabili di firma e che il documento va ristampato dopo averle aggiunte
 
 ## GESTY-FIR-004 Risorse che vogliono il contratto su carta
 Una risorsa con il flag firma elettronica spento (`RISORSE.FIRMA_ELETTRONICA = FALSE`) firma su carta: nell'anteprima il pulsante Firma resta visibile ma disabilitato, con il motivo accanto. L'esito si tiene in memoria per 5 secondi, distinto per oggetto e tipo documento: chi accende il flag sulla risorsa lo vede recepito entro pochi secondi, senza riavviare.
@@ -405,6 +412,7 @@ Punti in cui il codice o i dati di oggi non mantengono ciò che i requisiti o i 
 | DIV-FIR-11 | Nella verifica dello stato (GESTY-FIR-011) un errore su una busta interrompe il giro: le pratiche successive non vengono interrogate. Lo stesso errore incrementa `TENTATIVI`, che conta così anche le verifiche e non solo gli invii | Una busta problematica blocca l'aggiornamento di tutte le altre fino a quando non si risolve; il numero dei tentativi non dice più quante volte si è provato a inviare |
 | DIV-FIR-12 | I messaggi di `OBJ_FIRME_ELETTRONICHE_CHECK_RISORSA` dicono "Telefono invio non trovata." e "Nominativo legale rappresentante non trovata." anche quando il firmatario è un collaboratore | L'operatore cerca il dato sbagliato nell'anagrafica sbagliata |
 | DIV-FIR-13 | Il legame fra scadenza della busta e inizio dell'incarico (GESTY-FIR-010) vale per i contratti `CON`. L'incarico di massima (`CDM`) non ha una data di inizio sul documento e conserva la scadenza fissa del fornitore (`EXPIRATION_IN_SECONDS_AFTER_SENDING`: 14 giorni su CAPAC) | Un incarico di massima può essere firmato anche dopo l'inizio delle attività che copre. Se serve, la regola va estesa quando si stabilisce da quale data far dipendere la scadenza |
+| DIV-FIR-14 | Su CAPAC il primo incarico di massima mandato in firma (23/11/2026, ticket 361) è nato `CDM`, quindi il `.json` del modello c'è presso il cliente; il `.docx` invece, nella copia `Incarico di massima - Versione 4.docx` del 18/11/2023, non ha nessuna variabile `Docente_`, `Direttore_` o `LegaleRappr_` | Finché il modello non viene corretto, nessun incarico di massima può partire in firma (GESTY-FIR-003). La copia di `Reports_CAPAC` va riallineata con il modello corretto e con il suo `.json` (vedi anche DIV-FIR-2) |
 
 <!-- footer -->
 ---

@@ -246,8 +246,12 @@ begin
   try
     Result.AsJson := RESTResponse.Content;
 
+    // Mantis #361 - 2026-11-23: messaggio che dice all'utente cosa controllare
+    // (il segnaposto {{sig}} nasce dalle variabili Docente_ del modello di stampa)
     if Result.UnassignedElements.Signatures.Count = 0 then
-      raise Exception.Create('Documento non valido: nessuna firma trovata.');
+      raise Exception.Create('Il documento non contiene il campo di firma del collaboratore, quindi non può essere inviato in firma.' + sLineBreak +
+        'Il modello di stampa usato non ha le variabili di firma (Docente_1, Docente_2, ...): ' +
+        'occorre aggiungerle al modello e ristampare il documento dall''anteprima.');
   except
     on e: Exception do
     begin
