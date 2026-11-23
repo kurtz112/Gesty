@@ -17194,6 +17194,25 @@ TSP_obj_Files_Firma_Registrazione_Approva = class (TzStoredProc)
     property User_Id: TNullableInt64 read fUser_Id write fUser_Id;
 end;
 
+[TStoredProcedure('OBJ_FILES_FIRMA_REGISTRAZIONE_CARTACEO')]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_obj_Files_Firma_Registrazione_Cartaceo = class (TzStoredProc)
+  private
+    fId_Firma_Registrazione: TNullableInt64;
+    fUser_Id: TNullableInt64;
+    fPredisposto: TNullableBoolean;
+  public
+    //
+    [TParamAttribute('ID_FIRMA_REGISTRAZIONE', ptInput, False)]
+    property Id_Firma_Registrazione: TNullableInt64 read fId_Firma_Registrazione write fId_Firma_Registrazione;
+    //
+    [TParamAttribute('USER_ID', ptInput, False)]
+    property User_Id: TNullableInt64 read fUser_Id write fUser_Id;
+    //
+    [TParamAttribute('PREDISPOSTO', ptInput, False)]
+    property Predisposto: TNullableBoolean read fPredisposto write fPredisposto;
+end;
+
 [TStoredProcedure('OBJ_FILES_FIRMA_REGISTRAZIONE_ERRORE')]
 {$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
 TSP_obj_Files_Firma_Registrazione_Errore = class (TzStoredProc)
