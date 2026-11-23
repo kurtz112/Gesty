@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-11-21
+// Ultima modifica: 2026-11-23
 // ---------------------------------------------------------------------------
 unit Gefos.Types;
 
@@ -479,6 +479,13 @@ begin
     Spiegazione := 'Per confermare la conclusione ogni partecipante deve avere un esito comunicato.'
   else if Codice = 'CONFERMA_FUORI_TERMINE' then
     Spiegazione := 'Sono passati piu'' di 30 giorni dalla fine dell''edizione: la conclusione non si puo'' piu'' confermare via API, va chiesta ad ARIA.'
+  // Codici visti nel collaudo ARIA del 23/11/2026 e nel manuale v2.8 del 20/11/2026
+  else if Codice = 'DATA_COMUNICAZIONE_CONCLUSIONE_ANTECEDENTE_ULTIMA_GIORNATA' then
+    Spiegazione := 'L''ultima giornata di calendario non e'' ancora finita: la conclusione si conferma dopo l''ora di fine dell''ultima lezione.'
+  else if Codice = 'DATA_COMUNICAZIONE_CONCLUSIONE_ANTECEDENTE_INIZIO_EDIZIONE' then
+    Spiegazione := 'L''edizione non e'' ancora iniziata: la conclusione non si puo'' confermare prima della data di inizio.'
+  else if Codice = 'DATI_GEOGRAFICI_SEDE_NON_VALIDI' then
+    Spiegazione := 'Comune e provincia della sede non sono validi o non sono coerenti fra loro: controllare la sede nei Dati GEFOS del corso e i codici ISTAT del comune.'
   else if Codice = 'DICHIARAZIONI_NON_ACCETTATE' then
     Spiegazione := 'Le dichiarazioni non risultano accettate.'
   else if Codice = 'CALENDARIO_OUT_OF_RANGE' then

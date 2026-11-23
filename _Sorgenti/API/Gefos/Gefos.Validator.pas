@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-11-21
+// Ultima modifica: 2026-11-23
 // ---------------------------------------------------------------------------
 unit Gefos.Validator;
 
@@ -45,9 +45,10 @@ type
     class function ControllaAvvio(const Edizione: TGefosEdizione; DichiarazioniAccettate,
       TestoDichiarazioniDisponibile: Boolean): TGefosProblemi; static;
 
-    // POST .../conferma: Edizione con partecipanti (Id GEFOS e Esito) e calendari
+    // POST .../conferma: Edizione con partecipanti (Id GEFOS e Esito) e calendari.
+    // Adesso e' data e ora: GEFOS rifiuta la conferma prima della fine dell'ultima giornata
     class function ControllaConclusione(const Edizione: TGefosEdizione; DichiarazioniAccettate,
-      TestoDichiarazioniDisponibile: Boolean; Oggi: TDate): TGefosProblemi; static;
+      TestoDichiarazioniDisponibile: Boolean; Adesso: TDateTime): TGefosProblemi; static;
 
     // Ultimo giorno utile per confermare la conclusione
     class function UltimoGiornoConferma(DataFine: TDate): TDate; static;
@@ -516,11 +517,15 @@ begin
 end;
 
 class function TGefosValidatore.ControllaConclusione(const Edizione: TGefosEdizione; DichiarazioniAccettate,
-  TestoDichiarazioniDisponibile: Boolean; Oggi: TDate): TGefosProblemi;
+  TestoDichiarazioniDisponibile: Boolean; Adesso: TDateTime): TGefosProblemi;
 var
   Partecipante: TGefosPartecipante;
+  Calendario: TGefosCalendario;
   Scadenza: TDate;
+  Oggi: TDate;
+  FineUltimaGiornata: TDateTime;
 begin
+  Oggi := DateOf(Adesso);
   Result := nil;
   if Edizione.Id = 0 then
     Aggiungi(Result, TGefosProblema.Errore('NOT_FOUND', 'Edizione', 'L''edizione non e'' ancora stata creata in GEFOS.'));
@@ -542,13 +547,26 @@ begin
     Aggiungi(Result, TGefosProblema.Errore('EDIZIONE_SENZA_CALENDARI', 'Calendario',
       'Per confermare la conclusione serve almeno una giornata di calendario.'));
 
+  // Prima: solo un avviso se oggi precedeva la data di fine, e nessun controllo sull'ora.
+  // Il collaudo ARIA del 23/11/2026 ha rifiutato una conferma fatta lo stesso giorno, prima
+  // della fine dell'ultima ora di lezione (DATA_COMUNICAZIONE_CONCLUSIONE_ANTECEDENTE_ULTIMA_GIORNATA),
+  // anche se il manuale del 20/11/2026 non riporta piu' la regola: ora la conferma si blocca qui
+  FineUltimaGiornata := 0;
+  for Calendario in Edizione.Calendari do
+    if Calendario.DataOraA > FineUltimaGiornata then
+      FineUltimaGiornata := Calendario.DataOraA;
+  if (FineUltimaGiornata <> 0) and (Adesso < FineUltimaGiornata) then
+    Aggiungi(Result, TGefosProblema.Errore('DATA_COMUNICAZIONE_CONCLUSIONE_ANTECEDENTE_ULTIMA_GIORNATA', 'Calendario',
+      Format('L''ultima giornata finisce il %s alle %s: GEFOS accetta la conferma della conclusione solo dopo.',
+        [FormatDateTime('dd/mm/yyyy', FineUltimaGiornata), FormatDateTime('hh:nn', FineUltimaGiornata)])));
+
   if Edizione.DataFine <> 0 then
   begin
     Scadenza := UltimoGiornoConferma(Edizione.DataFine);
     if Oggi > Scadenza then
       Aggiungi(Result, TGefosProblema.Errore('CONFERMA_FUORI_TERMINE', 'Edizione',
         Format('Il termine per confermare la conclusione e'' scaduto il %s (30 giorni dalla fine).', [FormatDateTime('dd/mm/yyyy', Scadenza)])))
-    else if Oggi < DateOf(Edizione.DataFine) then
+    else if (Oggi < DateOf(Edizione.DataFine)) and ((FineUltimaGiornata = 0) or (Adesso >= FineUltimaGiornata)) then
       Aggiungi(Result, TGefosProblema.Avviso('', 'Edizione',
         Format('L''edizione finisce il %s: la conclusione e'' irreversibile, confermarla prima e'' insolito.',
           [FormatDateTime('dd/mm/yyyy', Edizione.DataFine)])));

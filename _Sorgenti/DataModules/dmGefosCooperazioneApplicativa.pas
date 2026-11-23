@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-11-21
+// Ultima modifica: 2026-11-23
 // ---------------------------------------------------------------------------
 unit dmGefosCooperazioneApplicativa;
 
@@ -1895,7 +1895,7 @@ begin
       Verifica.Partecipanti[High(Verifica.Partecipanti)].Esito := Edizioni[Indice].Partecipanti[Partecipante].EsitoComunicato;
     end;
     AggiungiSenzaDoppioni(Problemi, TGefosValidatore.ControllaConclusione(Verifica, True,
-      TestoDichiarazioni(OPERAZIONE_DICHIARAZIONI_CONCLUSIONE, Corso.Tipologia.IdDenominazione) <> '', Date));
+      TestoDichiarazioni(OPERAZIONE_DICHIARAZIONI_CONCLUSIONE, Corso.Tipologia.IdDenominazione) <> '', Now));
   end;
 
   if (DaConcludere = 0) and not GefosProblemiHannoErrori(Problemi) then
