@@ -1,8 +1,8 @@
 ---
 area: Tirocini
 progetto: Gesty
-aggiornato: 2026-11-17
-rilascio: OUT/20261117-tirocini-giorni-futuri/001
+aggiornato: 2026-11-27
+rilascio: Ticket_Gesty/369 - [Gesty.exe - irenemolesti@codebri.mb.it] Violazione del vinc/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -295,6 +295,19 @@ Inserire una presenza di tirocinio è sempre libero. Modificarla o cancellarla r
 - **Dato** un invio riuscito del 15/10 che conteneva lo stage, e un utente senza `SIUF.ModificaPresenzeTrasmesse`
 - **Quando** l'utente cambia la durata di una presenza di stage del 15/10
 - **Allora** il salvataggio si ferma con l'errore di autorizzazione
+
+## GESTY-TIR-021 Tutor aziendale creato dalla scheda del tirocinio
+L'elenco che si apre dal campo "tutor aziendale" della scheda del tirocinio mostra solo i contatti dell'azienda ospitante segnati come tutor (`AZIENDE_CONTATTI_ELENCO.TUTOR_AZIENDALE = TRUE`, lookup `FK_STUDENTI_TIROCINI_AZIENDE_TU`). Un contatto creato da lì con "Inserisci" nasce già tutor: la casella "Tutor Aziendale" è spuntata e il gruppo dei dati del tutor è attivo (valore predefinito del dataset `_lk_FK_STUDENTI_TIROCINI_AZIENDE_TU`, come `Tirocini.Aziende_Contatti`), così dopo il salvataggio compare nell'elenco e si può scegliere. Se la persona inserita è già in anagrafe (stesso codice fiscale) e già contatto della stessa azienda, il salvataggio non dà errore: il trigger `AZIENDE_CONTATTI_ELENCO_BIUD0` riusa il collegamento esistente, ne aggiorna solo i dati digitati (quelli lasciati vuoti non cancellano i valori presenti), lo segna come tutor e conserva chi e quando aveva creato il collegamento. Prima del ticket 369 il contatto nasceva non tutor, spariva dall'elenco, e il secondo inserimento della stessa persona si fermava sulla violazione di `PK_AZIENDE_CONTATTI`.
+
+### Scenario: tutor nuovo dal tirocinio
+- **Dato** la scheda di un tirocinio presso l'azienda A
+- **Quando** dall'elenco dei tutor si preme "Inserisci", si compilano cognome, nome e codice fiscale e si conferma
+- **Allora** la persona compare nell'elenco dei tutor dell'azienda A con "Tutor Aziendale" spuntato
+
+### Scenario: persona già contatto dell'azienda
+- **Dato** una persona già contatto dell'azienda A, non segnata come tutor
+- **Quando** dalla scheda del tirocinio la si inserisce di nuovo come tutor con lo stesso codice fiscale
+- **Allora** il salvataggio riesce senza errori, resta un solo collegamento fra la persona e l'azienda A, e la persona compare fra i tutor con lo stesso identificativo di prima
 
 ## Divergenze note
 
