@@ -1,8 +1,8 @@
 ---
 area: SIA
 progetto: Gesty
-aggiornato: 2026-11-23
-rilascio: OUT/20261106-macrogruppi-e-residui-sia-codebri/006
+aggiornato: 2026-11-28
+rilascio: OUT/20261106-macrogruppi-e-residui-sia-codebri/009
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -19,11 +19,11 @@ carattere_titoli: "Calibri Light"
 
 # SIA - Servizio Inclusione Adulti
 
-Questa specifica descrive, per ora, i soli macrogruppi del modulo SIA, i filtri sulla barra di Interventi, Finanziamenti e Riepilogo fatture, il macrogruppo proposto dall'assistente sociale e la coerenza di macrogruppo fra intervento e coperture (modulo LZ `SIA_ServizioInclusioneAdulti`, form `TFormSIA_ServizioInclusioneAdulti`). Il resto del modulo (importi delle coperture, fatture, rendicontazione) si aggiunge quando un lavoro lo toccherà.
+Questa specifica descrive i macrogruppi del modulo SIA, i filtri sulla barra di Interventi, Finanziamenti e Riepilogo fatture, il macrogruppo proposto dall'assistente sociale, la coerenza di macrogruppo fra intervento e coperture, i trasferimenti fra quote, il consuntivo delle coperture e il riepilogo dei residui per comune (modulo LZ `SIA_ServizioInclusioneAdulti`, form `TFormSIA_ServizioInclusioneAdulti`). Il resto del modulo (fatture, rendicontazione) si aggiunge quando un lavoro lo toccherà.
 
-**Fuori da questa specifica:** trasferimenti fra finanziamenti, importo liberato o consuntivo degli interventi chiusi, riepilogo dei residui e coerenza fra comune dell'intervento e comune del finanziamento (la decisione aspetta la risposta del cliente sui voucher di gruppo). Sono proposte in attesa delle risposte del cliente, vedi `OUT\20261106-macrogruppi-e-residui-sia-codebri`.
+**Fuori da questa specifica:** la coerenza fra comune dell'intervento e comune del finanziamento non è un vincolo: la decisione aspetta la risposta del cliente sui voucher di gruppo, e intanto il riepilogo dei residui la segnala come anomalia (GESTY-SIA-019). Vedi `OUT\20261106-macrogruppi-e-residui-sia-codebri`.
 
-**Origine.** Scritta il 2026-11-06 per il rilascio dei macrogruppi, riconsegnata il 2026-11-08 con il rilascio 003, che riprende senza modifiche il 001 scartato perché prematuro. La migrazione è stata provata su una copia di produzione di CODEBRI. Il 2026-11-23, con il rilascio 006, si aggiungono i requisiti GESTY-SIA-008..013 sulla richiesta del cliente dello stesso giorno: ogni intervento è coperto solo dalla quota Comuni o solo dalla quota Equipe, e il macrogruppo si ricava dall'assistente sociale.
+**Origine.** Scritta il 2026-11-06 per il rilascio dei macrogruppi, riconsegnata il 2026-11-08 con il rilascio 003, che riprende senza modifiche il 001 scartato perché prematuro. La migrazione è stata provata su una copia di produzione di CODEBRI. Il 2026-11-23, con il rilascio 006, si aggiungono i requisiti GESTY-SIA-008..013 sulla richiesta del cliente dello stesso giorno: ogni intervento è coperto solo dalla quota Comuni o solo dalla quota Equipe, e il macrogruppo si ricava dall'assistente sociale. Il 2026-11-28, con il rilascio 009 (che sostituisce il 008, mai sigillato), si aggiungono i requisiti GESTY-SIA-014..020 sulle risposte del cliente del 27/11 alla proposta dell'08/11: trasferimenti fra quote, consuntivo calcolato e bloccabile, residuo sul disponibile, riepilogo dei residui per comune e migrazione dei trasferimenti 2026 di CODEBRI.
 
 ## GESTY-SIA-001 I macrogruppi stanno in una tabella
 I macrogruppi sono le righe di `SIA_MACROGRUPPI`: codice, descrizione, quota percentuale (solo informativa, nessun calcolo la usa), ordine e note. Il cliente ne aggiunge altri dalla voce «Macrogruppi» di «Tabelle SIA», senza modifiche al programma. Le righe iniziali sono `EQUIPE` (30%) e `COMUNI` (70%).
@@ -131,3 +131,48 @@ Un finanziamento che copre interventi di un macrogruppo non può passare a un al
 
 ### Migrazione del rilascio 006
 Gli interventi senza macrogruppo lo ricevono con il criterio di GESTY-SIA-010: dalle coperture se tutte di un macrogruppo, altrimenti, se non hanno coperture, dall'assistente sociale o dal predefinito. Gli interventi che hanno già un macrogruppo non vengono toccati, anche se diverso da quello del loro assistente. Su CODEBRI (copia del 22/11): 12 interventi riempiti dalle coperture (8 Equipe, 4 Comuni), 2 restano vuoti perché coperti da due macrogruppi (98197, 102702), nessuna copertura esistente in contrasto con il macrogruppo del suo intervento.
+
+## GESTY-SIA-014 Trasferimenti fra quote
+Un trasferimento sposta budget da una quota di finanziamento a un'altra (`SIA_FINANZIAMENTI_TRASFERIMENTI`): data, quota di origine, quota di destinazione, importo, motivo. La destinazione può mancare: è una riduzione di assegnazione o una somma restituita. L'importo del finanziamento resta quello assegnato; il **disponibile** è assegnato + ricevuti − ceduti, e il residuo si calcola sul disponibile. I trasferimenti si vedono e si registrano dalla linguetta «Trasferimenti» della scheda del finanziamento, in entrata e in uscita: un trasferimento nuovo parte con la quota corrente come origine, e il verso (Entrata o Uscita) compare dopo il salvataggio.
+
+### Scenario: trasferimento oltre il residuo dell'origine
+- **Dato** una quota con residuo 1.878,17 €
+- **Quando** si registra un trasferimento di 2.000,00 € in uscita da quella quota
+- **Allora** il salvataggio viene rifiutato con il residuo disponibile e l'importo richiesto
+
+### Scenario: origine e destinazione uguali
+- **Quando** si registra un trasferimento con la stessa quota come origine e destinazione
+- **Allora** il salvataggio viene rifiutato
+
+### Scenario: trasferimento già impegnato dalla destinazione
+- **Dato** un trasferimento verso una quota che ha già impegnato quella somma (il suo residuo scenderebbe sotto zero)
+- **Quando** lo si riduce, lo si sposta su un'altra quota o lo si cancella
+- **Allora** l'operazione viene rifiutata
+
+## GESTY-SIA-015 Consuntivo calcolato della copertura
+Ogni copertura ha un consuntivo (`SIA_COPERTURE_CONSUNTIVI`). Finché il voucher non è Terminato o Interrotto **e** segnato Fatturato, il consuntivo è il maggiore fra importo della copertura e fatturato sulla copertura; dopo, è il solo fatturato, e la differenza con la copertura risulta **liberata**. La sola chiusura non libera nulla: le ultime fatture possono arrivare mesi dopo.
+
+### Scenario: voucher chiuso e fatturato
+- **Dato** una copertura di 2.585,00 € con 470,00 € di fatture
+- **Quando** il voucher è Terminato e segnato Fatturato
+- **Allora** il consuntivo è 470,00 € e il liberato 2.115,00 €
+
+### Scenario: voucher chiuso ma non fatturato
+- **Dato** la stessa copertura
+- **Quando** il voucher è Terminato ma Da fatturare
+- **Allora** il consuntivo resta 2.585,00 € e il liberato 0
+
+## GESTY-SIA-016 Consuntivo bloccato
+La spunta «Consuntivo bloccato» sulla copertura fissa il consuntivo al valore calcolato in quel momento; il valore resta modificabile a mano. Scrivere un valore su una copertura non bloccata la blocca. Togliere la spunta, o cancellare il valore, torna al calcolo. Data e utente del blocco (e dell'ultima modifica del valore) li scrive il programma. Le fatture successive oltre il consuntivo bloccato si accettano e la copertura viene segnalata (GESTY-SIA-019). Spunta e valore si gestiscono dalle coperture dell'intervento.
+
+## GESTY-SIA-017 Impegnato e residuo della quota
+Per ogni finanziamento: impegnato = somma dei consuntivi delle sue coperture; residuo = disponibile − impegnato pregresso − impegnato; da fatturare = somma, per copertura, di consuntivo − fatturato. Il totale nominale delle coperture resta visibile come dato informativo. La copertura automatica dei voucher (`SIA_COPERTURE_ELABORA`) usa lo stesso residuo.
+
+## GESTY-SIA-018 Riepilogo residui per comune
+La voce «Riepilogo residui» mostra una riga per macrogruppo e comune, sommando le quote del comune (per l'Equipe i due CUP): budget disponibile, consuntivo (fatturato + non fatturato), residuo, fatturato, e poi assegnato, ricevuti, ceduti, impegnato pregresso, da fatturare, liberato, anomalie, con i subtotali per macrogruppo e il totale generale. Filtri Macrogruppo e Comune, vuoti all'apertura, e Anno, sull'anno corrente (quote valide nell'anno). Sotto, l'elenco delle coperture della riga selezionata con i dati del voucher, esportabile in Excel per il rendiconto. Il riepilogo è di sola lettura.
+
+## GESTY-SIA-019 Controlli del riepilogo
+Il riepilogo segnala, per gruppo e per copertura: residuo negativo; copertura su una quota di un altro comune o di un altro macrogruppo; voucher con data di fine passata ancora Attivi; voucher Terminati o Interrotti da oltre 90 giorni non segnati Fatturato; fatture oltre il consuntivo bloccato; fatture dell'intervento registrate su nessuna copertura (non entrano nel fatturato delle quote).
+
+## GESTY-SIA-020 Migrazione dei trasferimenti di Codebri (rilascio 009)
+Lo script dati per CODEBRI registra come righe i trasferimenti 2026 del 19/05 (3.000,00 € Equipe → Comune Limbiate), 17/07 (4.000,00 € Equipe → Comune Muggiò), 12/10 (218,56 € ciascuna dalle quote Equipe di Varedo, Muggiò e Desio a quella di Cesano), 14/10 (2.000,00 € Equipe → Comune Muggiò) e 18/11 (1.399,51 € Comune Varedo → Comune Nova Milanese). I trasferimenti dall'Equipe escono dalla quota CUP 2024. Dove gli importi contenevano già il trasferimento (19/05 e 17/07), sono riportati agli assegnati. Lo script si può rilanciare: un trasferimento già registrato non si duplica.
