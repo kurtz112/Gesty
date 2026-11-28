@@ -18787,6 +18787,17 @@ TSP_obj_Files_Protocollo_Registrazione_Protocollata = class (TzStoredProc)
     property Stato_Esterno: TNullableString read fStato_Esterno write fStato_Esterno;
 end;
 
+[TStoredProcedure('OBJ_FILES_PROTOCOLLO_REGISTRAZIONE_VALIDA_SET')]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_obj_Files_Protocollo_Registrazione_Valida_Set = class (TzStoredProc)
+  private
+    fId_Object_File: TNullableInt64;
+  public
+    //
+    [TParamAttribute('ID_OBJECT_FILE', ptInput, False)]
+    property Id_Object_File: TNullableInt64 read fId_Object_File write fId_Object_File;
+end;
+
 [TStoredProcedure('OBJ_FILES_PROTOCOLLO_SOGGETTI_GET', True)]
 {$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
 TSP_obj_Files_Protocollo_Soggetti_Get = class (TzStoredProc)
@@ -25702,6 +25713,12 @@ TSP_sia_Finanziamenti_Details = class (TzStoredProc)
     fImporto_Rendicontato: TNullableDouble;
     fPercentuale_Rendicontato: TNullableDouble;
     fRendicontazioni_Da_Ricevere: TNullableDouble;
+    fImporto_Coperture: TNullableDouble;
+    fTrasferimenti_Entrata: TNullableDouble;
+    fTrasferimenti_Uscita: TNullableDouble;
+    fImporto_Disponibile: TNullableDouble;
+    fImporto_Liberato: TNullableDouble;
+    fCoperture_Oltre_Consuntivo: TNullableInt64;
   private
     property Importo_Impegnato_internal: TNullableDouble read fImporto_Impegnato write fImporto_Impegnato;
     property Residuo_Impegnabile_internal: TNullableDouble read fResiduo_Impegnabile write fResiduo_Impegnabile;
@@ -25709,6 +25726,12 @@ TSP_sia_Finanziamenti_Details = class (TzStoredProc)
     property Importo_Rendicontato_internal: TNullableDouble read fImporto_Rendicontato write fImporto_Rendicontato;
     property Percentuale_Rendicontato_internal: TNullableDouble read fPercentuale_Rendicontato write fPercentuale_Rendicontato;
     property Rendicontazioni_Da_Ricevere_internal: TNullableDouble read fRendicontazioni_Da_Ricevere write fRendicontazioni_Da_Ricevere;
+    property Importo_Coperture_internal: TNullableDouble read fImporto_Coperture write fImporto_Coperture;
+    property Trasferimenti_Entrata_internal: TNullableDouble read fTrasferimenti_Entrata write fTrasferimenti_Entrata;
+    property Trasferimenti_Uscita_internal: TNullableDouble read fTrasferimenti_Uscita write fTrasferimenti_Uscita;
+    property Importo_Disponibile_internal: TNullableDouble read fImporto_Disponibile write fImporto_Disponibile;
+    property Importo_Liberato_internal: TNullableDouble read fImporto_Liberato write fImporto_Liberato;
+    property Coperture_Oltre_Consuntivo_internal: TNullableInt64 read fCoperture_Oltre_Consuntivo write fCoperture_Oltre_Consuntivo;
   public
     //
     [TParamAttribute('ID_FINANZIAMENTO_SIA', ptInput, False)]
@@ -25737,6 +25760,24 @@ TSP_sia_Finanziamenti_Details = class (TzStoredProc)
     //
     [TParamAttribute('RENDICONTAZIONI_DA_RICEVERE', ptOutput, False)]
     property Rendicontazioni_Da_Ricevere: TNullableDouble read fRendicontazioni_Da_Ricevere;
+    //
+    [TParamAttribute('IMPORTO_COPERTURE', ptOutput, False)]
+    property Importo_Coperture: TNullableDouble read fImporto_Coperture;
+    //
+    [TParamAttribute('TRASFERIMENTI_ENTRATA', ptOutput, False)]
+    property Trasferimenti_Entrata: TNullableDouble read fTrasferimenti_Entrata;
+    //
+    [TParamAttribute('TRASFERIMENTI_USCITA', ptOutput, False)]
+    property Trasferimenti_Uscita: TNullableDouble read fTrasferimenti_Uscita;
+    //
+    [TParamAttribute('IMPORTO_DISPONIBILE', ptOutput, False)]
+    property Importo_Disponibile: TNullableDouble read fImporto_Disponibile;
+    //
+    [TParamAttribute('IMPORTO_LIBERATO', ptOutput, False)]
+    property Importo_Liberato: TNullableDouble read fImporto_Liberato;
+    //
+    [TParamAttribute('COPERTURE_OLTRE_CONSUNTIVO', ptOutput, False)]
+    property Coperture_Oltre_Consuntivo: TNullableInt64 read fCoperture_Oltre_Consuntivo;
 end;
 
 [TStoredProcedure('SIA_INTERVENTI_DESTINATARI_EFFETTIVI_ADD_INTESTATARIO_VOUCHER')]
@@ -25895,6 +25936,138 @@ TSP_sia_Intervento_Coperture_Details = class (TzStoredProc)
     //
     [TParamAttribute('FONDI_RIFERIMENTO', ptOutput, False)]
     property Fondi_Riferimento: TNullableString read fFondi_Riferimento;
+end;
+
+[TStoredProcedure('SIA_RIEPILOGO_RESIDUI', True)]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_sia_Riepilogo_Residui = class (TzStoredProc)
+  private
+    fAnno: TNullableInteger;
+    fMacrogruppo_Sia: TNullableString;
+    fDesc_Macrogruppo_Sia: TNullableString;
+    fOrdine_Macrogruppo: TNullableInt64;
+    fBelfiore: TNullableString;
+    fComune: TNullableString;
+    fNumero_Quote: TNullableInt64;
+    fImporto_Assegnato: TNullableDouble;
+    fTrasferimenti_Entrata: TNullableDouble;
+    fTrasferimenti_Uscita: TNullableDouble;
+    fImporto_Disponibile: TNullableDouble;
+    fImporto_Impegnato_Pregresso: TNullableDouble;
+    fImporto_Coperture: TNullableDouble;
+    fImporto_Consuntivo: TNullableDouble;
+    fResiduo: TNullableDouble;
+    fImporto_Fatturato: TNullableDouble;
+    fImporto_Da_Fatturare: TNullableDouble;
+    fImporto_Liberato: TNullableDouble;
+    fVoucher_Altro_Comune: TNullableInt64;
+    fVoucher_Altro_Macrogruppo: TNullableInt64;
+    fVoucher_Scaduti_Attivi: TNullableInt64;
+    fVoucher_Fatturazione_Da_Chiudere: TNullableInt64;
+    fVoucher_Oltre_Consuntivo: TNullableInt64;
+    fFatture_Senza_Copertura: TNullableInt64;
+    fAnomalie: TNullableString;
+  private
+    property Macrogruppo_Sia_internal: TNullableString read fMacrogruppo_Sia write fMacrogruppo_Sia;
+    property Desc_Macrogruppo_Sia_internal: TNullableString read fDesc_Macrogruppo_Sia write fDesc_Macrogruppo_Sia;
+    property Ordine_Macrogruppo_internal: TNullableInt64 read fOrdine_Macrogruppo write fOrdine_Macrogruppo;
+    property Belfiore_internal: TNullableString read fBelfiore write fBelfiore;
+    property Comune_internal: TNullableString read fComune write fComune;
+    property Numero_Quote_internal: TNullableInt64 read fNumero_Quote write fNumero_Quote;
+    property Importo_Assegnato_internal: TNullableDouble read fImporto_Assegnato write fImporto_Assegnato;
+    property Trasferimenti_Entrata_internal: TNullableDouble read fTrasferimenti_Entrata write fTrasferimenti_Entrata;
+    property Trasferimenti_Uscita_internal: TNullableDouble read fTrasferimenti_Uscita write fTrasferimenti_Uscita;
+    property Importo_Disponibile_internal: TNullableDouble read fImporto_Disponibile write fImporto_Disponibile;
+    property Importo_Impegnato_Pregresso_internal: TNullableDouble read fImporto_Impegnato_Pregresso write fImporto_Impegnato_Pregresso;
+    property Importo_Coperture_internal: TNullableDouble read fImporto_Coperture write fImporto_Coperture;
+    property Importo_Consuntivo_internal: TNullableDouble read fImporto_Consuntivo write fImporto_Consuntivo;
+    property Residuo_internal: TNullableDouble read fResiduo write fResiduo;
+    property Importo_Fatturato_internal: TNullableDouble read fImporto_Fatturato write fImporto_Fatturato;
+    property Importo_Da_Fatturare_internal: TNullableDouble read fImporto_Da_Fatturare write fImporto_Da_Fatturare;
+    property Importo_Liberato_internal: TNullableDouble read fImporto_Liberato write fImporto_Liberato;
+    property Voucher_Altro_Comune_internal: TNullableInt64 read fVoucher_Altro_Comune write fVoucher_Altro_Comune;
+    property Voucher_Altro_Macrogruppo_internal: TNullableInt64 read fVoucher_Altro_Macrogruppo write fVoucher_Altro_Macrogruppo;
+    property Voucher_Scaduti_Attivi_internal: TNullableInt64 read fVoucher_Scaduti_Attivi write fVoucher_Scaduti_Attivi;
+    property Voucher_Fatturazione_Da_Chiudere_internal: TNullableInt64 read fVoucher_Fatturazione_Da_Chiudere write fVoucher_Fatturazione_Da_Chiudere;
+    property Voucher_Oltre_Consuntivo_internal: TNullableInt64 read fVoucher_Oltre_Consuntivo write fVoucher_Oltre_Consuntivo;
+    property Fatture_Senza_Copertura_internal: TNullableInt64 read fFatture_Senza_Copertura write fFatture_Senza_Copertura;
+    property Anomalie_internal: TNullableString read fAnomalie write fAnomalie;
+  public
+    //
+    [TParamAttribute('ANNO', ptInput, False)]
+    property Anno: TNullableInteger read fAnno write fAnno;
+    //
+    [TParamAttribute('MACROGRUPPO_SIA', ptOutput, False)]
+    property Macrogruppo_Sia: TNullableString read fMacrogruppo_Sia;
+    //
+    [TParamAttribute('DESC_MACROGRUPPO_SIA', ptOutput, False)]
+    property Desc_Macrogruppo_Sia: TNullableString read fDesc_Macrogruppo_Sia;
+    //
+    [TParamAttribute('ORDINE_MACROGRUPPO', ptOutput, False)]
+    property Ordine_Macrogruppo: TNullableInt64 read fOrdine_Macrogruppo;
+    //
+    [TParamAttribute('BELFIORE', ptOutput, False)]
+    property Belfiore: TNullableString read fBelfiore;
+    //
+    [TParamAttribute('COMUNE', ptOutput, False)]
+    property Comune: TNullableString read fComune;
+    //
+    [TParamAttribute('NUMERO_QUOTE', ptOutput, False)]
+    property Numero_Quote: TNullableInt64 read fNumero_Quote;
+    //
+    [TParamAttribute('IMPORTO_ASSEGNATO', ptOutput, False)]
+    property Importo_Assegnato: TNullableDouble read fImporto_Assegnato;
+    //
+    [TParamAttribute('TRASFERIMENTI_ENTRATA', ptOutput, False)]
+    property Trasferimenti_Entrata: TNullableDouble read fTrasferimenti_Entrata;
+    //
+    [TParamAttribute('TRASFERIMENTI_USCITA', ptOutput, False)]
+    property Trasferimenti_Uscita: TNullableDouble read fTrasferimenti_Uscita;
+    //
+    [TParamAttribute('IMPORTO_DISPONIBILE', ptOutput, False)]
+    property Importo_Disponibile: TNullableDouble read fImporto_Disponibile;
+    //
+    [TParamAttribute('IMPORTO_IMPEGNATO_PREGRESSO', ptOutput, False)]
+    property Importo_Impegnato_Pregresso: TNullableDouble read fImporto_Impegnato_Pregresso;
+    //
+    [TParamAttribute('IMPORTO_COPERTURE', ptOutput, False)]
+    property Importo_Coperture: TNullableDouble read fImporto_Coperture;
+    //
+    [TParamAttribute('IMPORTO_CONSUNTIVO', ptOutput, False)]
+    property Importo_Consuntivo: TNullableDouble read fImporto_Consuntivo;
+    //
+    [TParamAttribute('RESIDUO', ptOutput, False)]
+    property Residuo: TNullableDouble read fResiduo;
+    //
+    [TParamAttribute('IMPORTO_FATTURATO', ptOutput, False)]
+    property Importo_Fatturato: TNullableDouble read fImporto_Fatturato;
+    //
+    [TParamAttribute('IMPORTO_DA_FATTURARE', ptOutput, False)]
+    property Importo_Da_Fatturare: TNullableDouble read fImporto_Da_Fatturare;
+    //
+    [TParamAttribute('IMPORTO_LIBERATO', ptOutput, False)]
+    property Importo_Liberato: TNullableDouble read fImporto_Liberato;
+    //
+    [TParamAttribute('VOUCHER_ALTRO_COMUNE', ptOutput, False)]
+    property Voucher_Altro_Comune: TNullableInt64 read fVoucher_Altro_Comune;
+    //
+    [TParamAttribute('VOUCHER_ALTRO_MACROGRUPPO', ptOutput, False)]
+    property Voucher_Altro_Macrogruppo: TNullableInt64 read fVoucher_Altro_Macrogruppo;
+    //
+    [TParamAttribute('VOUCHER_SCADUTI_ATTIVI', ptOutput, False)]
+    property Voucher_Scaduti_Attivi: TNullableInt64 read fVoucher_Scaduti_Attivi;
+    //
+    [TParamAttribute('VOUCHER_FATTURAZIONE_DA_CHIUDERE', ptOutput, False)]
+    property Voucher_Fatturazione_Da_Chiudere: TNullableInt64 read fVoucher_Fatturazione_Da_Chiudere;
+    //
+    [TParamAttribute('VOUCHER_OLTRE_CONSUNTIVO', ptOutput, False)]
+    property Voucher_Oltre_Consuntivo: TNullableInt64 read fVoucher_Oltre_Consuntivo;
+    //
+    [TParamAttribute('FATTURE_SENZA_COPERTURA', ptOutput, False)]
+    property Fatture_Senza_Copertura: TNullableInt64 read fFatture_Senza_Copertura;
+    //
+    [TParamAttribute('ANOMALIE', ptOutput, False)]
+    property Anomalie: TNullableString read fAnomalie;
 end;
 
 [TStoredProcedure('SIUF_COOPERAZIONE_APPLICATIVA_CONFIG_GET')]
@@ -40781,6 +40954,49 @@ TSP_meta__Collations = class (TzStoredProc)
     //
     [TParamAttribute('SYSTEM_FLAG', ptOutput, False)]
     property System_Flag: TNullableInteger read fSystem_Flag;
+end;
+
+[TStoredProcedure('META.DEPENDENCIES', True)]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_meta__Dependencies = class (TzStoredProc)
+  private
+    fDependent_Name: TNullableString;
+    fDependent_Type: TNullableInteger;
+    fDependent_Field_Name: TNullableString;
+    fDepended_On_Name: TNullableString;
+    fDepended_On_Type: TNullableInteger;
+    fField_Name: TNullableString;
+    fPackage_Name: TNullableString;
+  private
+    property Dependent_Name_internal: TNullableString read fDependent_Name write fDependent_Name;
+    property Dependent_Type_internal: TNullableInteger read fDependent_Type write fDependent_Type;
+    property Dependent_Field_Name_internal: TNullableString read fDependent_Field_Name write fDependent_Field_Name;
+    property Depended_On_Name_internal: TNullableString read fDepended_On_Name write fDepended_On_Name;
+    property Depended_On_Type_internal: TNullableInteger read fDepended_On_Type write fDepended_On_Type;
+    property Field_Name_internal: TNullableString read fField_Name write fField_Name;
+    property Package_Name_internal: TNullableString read fPackage_Name write fPackage_Name;
+  public
+    //
+    [TParamAttribute('DEPENDENT_NAME', ptOutput, False)]
+    property Dependent_Name: TNullableString read fDependent_Name;
+    //
+    [TParamAttribute('DEPENDENT_TYPE', ptOutput, False)]
+    property Dependent_Type: TNullableInteger read fDependent_Type;
+    //
+    [TParamAttribute('DEPENDENT_FIELD_NAME', ptOutput, False)]
+    property Dependent_Field_Name: TNullableString read fDependent_Field_Name;
+    //
+    [TParamAttribute('DEPENDED_ON_NAME', ptOutput, False)]
+    property Depended_On_Name: TNullableString read fDepended_On_Name;
+    //
+    [TParamAttribute('DEPENDED_ON_TYPE', ptOutput, False)]
+    property Depended_On_Type: TNullableInteger read fDepended_On_Type;
+    //
+    [TParamAttribute('FIELD_NAME', ptOutput, False)]
+    property Field_Name: TNullableString read fField_Name;
+    //
+    [TParamAttribute('PACKAGE_NAME', ptOutput, False)]
+    property Package_Name: TNullableString read fPackage_Name;
 end;
 
 [TStoredProcedure('META.DOMAINS', True)]
