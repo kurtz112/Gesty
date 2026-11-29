@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-10-02
+// Ultima modifica: 2026-11-29
 // ---------------------------------------------------------------------------
 unit dmOrientamento;
 
@@ -57,6 +57,7 @@ type
     procedure Orientamento_Contatti_InterazioniNewRecord(DataSet: TDataSet);
     procedure Orientamento_AttivitaNewRecord(DataSet: TDataSet);
     procedure Orientamento_ScadenzeNewRecord(DataSet: TDataSet);
+    procedure DettaglioContattoModificato(DataSet: TDataSet);
     procedure SezioneBesAfterOpen(DataSet: TDataSet);
     procedure SezioneAliasAfterOpen(DataSet: TDataSet);
     procedure RegistraConsultazione(const Oid: Int64; const Sezione: string);
@@ -112,16 +113,31 @@ begin
     DataSet.OnNewRecord := Orientamento_ContattiNewRecord
   else
   if SameText(DataSetName, 'Orientamento_Contatti_Richieste') then
-    DataSet.OnNewRecord := Orientamento_Contatti_RichiesteNewRecord
+  begin
+    DataSet.OnNewRecord := Orientamento_Contatti_RichiesteNewRecord;
+    // Mantis #356 - 2026-11-29: Richieste Aperte del contatto si aggiorna senza premere Aggiorna
+    DataSet.AfterPost := DettaglioContattoModificato;
+    DataSet.AfterDelete := DettaglioContattoModificato;
+  end
   else
   if SameText(DataSetName, 'Orientamento_Contatti_Interazioni') then
-    DataSet.OnNewRecord := Orientamento_Contatti_InterazioniNewRecord
+  begin
+    DataSet.OnNewRecord := Orientamento_Contatti_InterazioniNewRecord;
+    // Mantis #356 - 2026-11-29: Ultima Interazione del contatto si aggiorna senza premere Aggiorna
+    DataSet.AfterPost := DettaglioContattoModificato;
+    DataSet.AfterDelete := DettaglioContattoModificato;
+  end
   else
   if SameText(DataSetName, 'Orientamento_Attivita') then
     DataSet.OnNewRecord := Orientamento_AttivitaNewRecord
   else
   if SameText(DataSetName, 'Orientamento_Scadenze') then
-    DataSet.OnNewRecord := Orientamento_ScadenzeNewRecord
+  begin
+    DataSet.OnNewRecord := Orientamento_ScadenzeNewRecord;
+    // Mantis #356 - 2026-11-29: Prossima Scadenza e Scadenze Non Rispettate si aggiornano senza premere Aggiorna
+    DataSet.AfterPost := DettaglioContattoModificato;
+    DataSet.AfterDelete := DettaglioContattoModificato;
+  end
   else
   if SameText(DataSetName, 'Orientamento_Contatti_Bes') then
     DataSet.AfterOpen := SezioneBesAfterOpen
@@ -200,6 +216,21 @@ begin
   DataSet.FieldByName('DATA_SCADENZA').AsDateTime := Date;
 end;
 
+// --- riepilogo del contatto ---------------------------------------------------------------------------------------------
+
+procedure TOrientamento.DettaglioContattoModificato(DataSet: TDataSet);
+var
+  Contatti: TzFbDataSet;
+begin
+  // Mantis #356 - 2026-11-29: i campi di riepilogo del contatto (richieste aperte, ultima interazione, prossima scadenza,
+  // scadenze non rispettate) li calcola la vista ORIENTAMENTO_CONTATTI_ELENCO: dopo un salvataggio o una eliminazione
+  // in una sezione di dettaglio si rilegge la sola riga del contatto, senza riaprire l'elenco
+  Contatti := FindDataSet('Orientamento_Contatti');
+
+  if Assigned(Contatti) and Contatti.Active and (Contatti.State = dsBrowse) and not Contatti.IsEmpty then
+    Contatti.RefreshRecord(False);
+end;
+
 // --- registro delle consultazioni delle sezioni riservate -------------------------------------------------------------
 
 procedure TOrientamento.SezioneBesAfterOpen(DataSet: TDataSet);
@@ -257,6 +288,11 @@ begin
 
   if GetDataSet('Orientamento_Contatti').IsEmpty then
     exit;
+
+  // Mantis #356 - 2026-11-29: il dataset del diario si apre solo entrando nella sezione Diario; premendo
+  // Registra Interazione prima di esserci passati era chiuso e Append sollevava "dataset chiuso"
+  if not Interazioni.Active then
+    Interazioni.Open;
 
   Interazioni.Append;
   dlgInterazione.DataSet := Interazioni;
