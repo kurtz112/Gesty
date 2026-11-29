@@ -65,6 +65,8 @@ type
       const SoloScadenzeNonRispettate, Promozionale: boolean; const Descrizione: string);
     function EnteElencoContatti: Integer;
     procedure PartecipanteModificato(DataSet: TDataSet);
+    procedure RilevazioneModificata(DataSet: TDataSet);
+    function ScegliModello(Modelli: TzFbDataSet): boolean;
     function ValoriSegnaposto(Destinatari: TzFbDataSet): TComunicazioneValori;
     procedure RegistraEsitoInvio(const IdMessaggio: Int64; const Riuscito: boolean; const MessageId, Errore: string);
     function NomeComputer: string;
@@ -134,6 +136,12 @@ begin
   else
   if SameText(DataSetName, 'Orientamento_Attivita') then
     DataSet.OnNewRecord := Orientamento_AttivitaNewRecord
+  else
+  if SameText(DataSetName, 'Alumni_Rilevazioni_Occupazionali') then
+  begin
+    DataSet.AfterPost := RilevazioneModificata;
+    DataSet.AfterDelete := RilevazioneModificata;
+  end
   else
   if SameText(DataSetName, 'Orientamento_Attivita_Partecipanti') then
   begin
@@ -236,9 +244,21 @@ begin
 end;
 
 procedure TOrientamento.Orientamento_AttivitaNewRecord(DataSet: TDataSet);
+var
+  EnteFiltro: TFDParam;
 begin
-  DataSet.FieldByName('ID_ENTE').AsInteger := Common.EnteDefault;
-  DataSet.FieldByName('ID_RESPONSABILE').AsInteger := Common.CurrentIdRisorsa;
+  // Mantis #356 - 2026-11-29: l'ente dell'attivita' nuova e' quello del filtro Ente del calendario (vuoto con
+  // Tutti), e il responsabile si propone solo se l'utente ha una risorsa collegata
+  EnteFiltro := (DataSet as TzFbDataSet).Params.FindParam('ID_ENTE');
+
+  if Assigned(EnteFiltro) and not EnteFiltro.IsNull then
+    DataSet.FieldByName('ID_ENTE').Value := EnteFiltro.Value
+  else
+    DataSet.FieldByName('ID_ENTE').Clear;
+
+  if Common.CurrentIdRisorsa > 0 then
+    DataSet.FieldByName('ID_RESPONSABILE').AsInteger := Common.CurrentIdRisorsa;
+
   DataSet.FieldByName('GIORNI_PREAVVISO_PROMEMORIA').AsInteger := 3;
   DataSet.FieldByName('POSTI_DISPONIBILI').AsInteger := 0;
 end;
@@ -387,6 +407,22 @@ begin
   ReopenDataSet('Orientamento_Contatti_Richieste');
 
   ShowMessage(Format('Immatricolazione registrata (iscrizione n. %d). La scheda dello studente e'' ora disponibile in Studenti.', [IdStudenteProgetto]));
+end;
+
+procedure TOrientamento.RilevazioneModificata(DataSet: TDataSet);
+var
+  Diplomati: TzFbDataSet;
+  Dovute: TzFbDataSet;
+begin
+  // Mantis #356 - 2026-11-29: dopo una rilevazione salvata o eliminata si aggiornano la riga del diplomato e,
+  // se gia' aperto, l'elenco delle rilevazioni dovute
+  Diplomati := FindDataSet('Alumni_Elenco');
+  if Assigned(Diplomati) and Diplomati.Active and (Diplomati.State = dsBrowse) and not Diplomati.IsEmpty then
+    Diplomati.RefreshRecord(False);
+
+  Dovute := FindDataSet('Alumni_Rilevazioni_Dovute');
+  if Assigned(Dovute) and Dovute.Active then
+    ReopenDataSet('Alumni_Rilevazioni_Dovute');
 end;
 
 procedure TOrientamento.PartecipanteModificato(DataSet: TDataSet);
@@ -578,8 +614,67 @@ begin
   end;
 end;
 
+function TOrientamento.ScegliModello(Modelli: TzFbDataSet): boolean;
+var
+  Voci: TStringList;
+  Scelta: string;
+  Proposto: string;
+  Attivita: TzFbDataSet;
+begin
+  // Mantis #356 - 2026-11-29: prima si spediva il modello su cui si trovava il cursore nella sezione Modelli,
+  // senza farlo scegliere. Si propone il modello di convocazione dell'attivita' da cui nasce l'elenco
+  Result := False;
+
+  if not Modelli.Active then
+    Modelli.Open;
+
+  Proposto := '';
+  if FIdAttivitaDestinatari > 0 then
+  begin
+    Attivita := GetDataSet('Orientamento_Attivita');
+    if Attivita.Active and (Attivita.FieldByName('ID_ATTIVITA_ORIENTAMENTO').AsLargeInt = FIdAttivitaDestinatari) then
+      Proposto := Attivita.FieldByName('ID_MODELLO_CONVOCAZIONE').AsString;
+  end;
+
+  Voci := TStringList.Create;
+  try
+    Modelli.DisableControls;
+    try
+      Modelli.First;
+      while not Modelli.Eof do
+      begin
+        if Modelli.FieldByName('ATTIVO').AsBoolean and SameText(Modelli.FieldByName('AMBITO').AsString, 'ORI') then
+          Voci.Add(Modelli.FieldByName('DESCRIZIONE').AsString + '=' +
+            Modelli.FieldByName('ID_MODELLO_COMUNICAZIONE').AsString);
+        Modelli.Next;
+      end;
+    finally
+      Modelli.EnableControls;
+    end;
+
+    if Voci.Count = 0 then
+    begin
+      ConfirmOk('Non ci sono modelli di comunicazione attivi per l''orientamento (Comunicazioni > Modelli).', mtWarning);
+      Exit;
+    end;
+
+    Scelta := Proposto;
+    if not InputCombo('Invia Comunicazioni', 'Modello da spedire', Scelta, Voci, nil, True, False) then
+      Exit;
+  finally
+    FreeAndNil(Voci);
+  end;
+
+  Result := (Scelta <> '') and Modelli.LocateNonSQL('ID_MODELLO_COMUNICAZIONE', StrToInt64Def(Scelta, -1), []);
+
+  if not Result then
+    ConfirmOk('Nessun modello scelto: non e'' stato spedito nulla.', mtWarning);
+end;
+
 procedure TOrientamento.InviaComunicazioni;
 var
+  Ente: TzFbDataSet;
+  IdEnteDestinatari: Integer;
   Destinatari: TzFbDataSet;
   Modelli: TzFbDataSet;
   Modello: TComunicazioneModello;
@@ -605,7 +700,22 @@ begin
   if not Destinatari.Active or Destinatari.IsEmpty then
     raise Exception.Create('L''elenco dei destinatari e'' vuoto: costruirlo con una delle azioni "Destinatari...".');
 
+  if not ScegliModello(Modelli) then
+    exit;
+
   Modello := TComunicazioneModello.DaDataSet(Modelli);
+
+  // Mantis #356 - 2026-11-29: il nome dell'ente nel testo e l'ente registrato sul messaggio sono quelli dell'elenco
+  // dei destinatari, non l'ente predefinito dell'utente
+  IdEnteDestinatari := Destinatari.ParamByName('ID_ENTE').AsInteger;
+
+  Ente := GetDataSet('Ente');
+  if not Ente.Active or (Ente.ParamByName('ID_ENTE').AsInteger <> IdEnteDestinatari) then
+  begin
+    Ente.Close;
+    Ente.ParamByName('ID_ENTE').AsInteger := IdEnteDestinatari;
+    Ente.Open;
+  end;
 
   CheckSMTPServerParams;
 
@@ -681,7 +791,7 @@ begin
         spRegistra := TSP_ORIENTAMENTO_COMUNICAZIONE_REGISTRA.Create(WriteTrans);
         try
           spRegistra.ID_CONTATTO_ORIENTAMENTO := Destinatari.FieldByName('ID_CONTATTO_ORIENTAMENTO').AsLargeInt;
-          spRegistra.ID_ENTE := Common.EnteDefault;
+          spRegistra.ID_ENTE := IdEnteDestinatari;
           spRegistra.ID_OPERATORE := Common.CurrentIdRisorsa;
           spRegistra.OGGETTO := Oggetto;
           if CorpoHtml <> '' then
