@@ -61,8 +61,10 @@ type
     procedure SezioneBesAfterOpen(DataSet: TDataSet);
     procedure SezioneAliasAfterOpen(DataSet: TDataSet);
     procedure RegistraConsultazione(const Oid: Int64; const Sezione: string);
-    procedure PreparaDestinatari(const Stato, TipoRichiesta: string; const IdProgetto, IdAttivita: Int64;
+    procedure PreparaDestinatari(const IdEnte: Integer; const Stato, TipoRichiesta: string; const IdProgetto, IdAttivita: Int64;
       const SoloScadenzeNonRispettate, Promozionale: boolean; const Descrizione: string);
+    function EnteElencoContatti: Integer;
+    procedure PartecipanteModificato(DataSet: TDataSet);
     function ValoriSegnaposto(Destinatari: TzFbDataSet): TComunicazioneValori;
     procedure RegistraEsitoInvio(const IdMessaggio: Int64; const Riuscito: boolean; const MessageId, Errore: string);
     function NomeComputer: string;
@@ -88,6 +90,7 @@ implementation
 
 uses
   FireDAC.Stan.Param,
+  zMsg,
   zOffice,
   zOffice.types,
   zOffice.Mail.Utils,
@@ -131,6 +134,14 @@ begin
   else
   if SameText(DataSetName, 'Orientamento_Attivita') then
     DataSet.OnNewRecord := Orientamento_AttivitaNewRecord
+  else
+  if SameText(DataSetName, 'Orientamento_Attivita_Partecipanti') then
+  begin
+    // Mantis #356 - 2026-11-29: i conteggi dell'attivita' (partecipanti, da convocare, confermati, presenti) si
+    // aggiornano senza premere Aggiorna
+    DataSet.AfterPost := PartecipanteModificato;
+    DataSet.AfterDelete := PartecipanteModificato;
+  end
   else
   if SameText(DataSetName, 'Orientamento_Scadenze') then
   begin
@@ -378,15 +389,48 @@ begin
   ShowMessage(Format('Immatricolazione registrata (iscrizione n. %d). La scheda dello studente e'' ora disponibile in Studenti.', [IdStudenteProgetto]));
 end;
 
-procedure TOrientamento.PreparaDestinatari(const Stato, TipoRichiesta: string; const IdProgetto, IdAttivita: Int64;
-  const SoloScadenzeNonRispettate, Promozionale: boolean; const Descrizione: string);
+procedure TOrientamento.PartecipanteModificato(DataSet: TDataSet);
+var
+  Attivita: TzFbDataSet;
+begin
+  // i conteggi li calcola la vista ORIENTAMENTO_ATTIVITA_ELENCO: si rilegge la sola riga dell'attivita'
+  Attivita := FindDataSet('Orientamento_Attivita');
+
+  if Assigned(Attivita) and Attivita.Active and (Attivita.State = dsBrowse) and not Attivita.IsEmpty then
+    Attivita.RefreshRecord(False);
+end;
+
+function TOrientamento.EnteElencoContatti: Integer;
+var
+  Contatti: TzFbDataSet;
+  EnteFiltro: TFDParam;
+begin
+  // l'ente scelto nel filtro dei contatti; con il filtro su Tutti quello del contatto selezionato
+  Result := Common.EnteDefault;
+
+  Contatti := FindDataSet('Orientamento_Contatti');
+  if not Assigned(Contatti) then
+    Exit;
+
+  EnteFiltro := Contatti.Params.FindParam('ID_ENTE');
+
+  if Assigned(EnteFiltro) and not EnteFiltro.IsNull then
+    Result := EnteFiltro.AsInteger
+  else
+  if Contatti.Active and not Contatti.IsEmpty then
+    Result := Contatti.FieldByName('ID_ENTE').AsInteger;
+end;
+
+procedure TOrientamento.PreparaDestinatari(const IdEnte: Integer; const Stato, TipoRichiesta: string;
+  const IdProgetto, IdAttivita: Int64; const SoloScadenzeNonRispettate, Promozionale: boolean; const Descrizione: string);
 var
   Destinatari: TzFbDataSet;
 begin
   Destinatari := GetDataSet('Orientamento_Comunicazioni_Destinatari');
   Destinatari.Close;
 
-  Destinatari.ParamByName('ID_ENTE').AsInteger := Common.EnteDefault;
+  // Mantis #356 - 2026-11-29: era sempre l'ente predefinito: lavorando su un altro ente l'elenco usciva vuoto
+  Destinatari.ParamByName('ID_ENTE').AsInteger := IdEnte;
 
   if Stato = '' then
     Destinatari.ParamByName('STATO').Clear
@@ -415,6 +459,15 @@ begin
   FDescrizioneDestinatari := Descrizione;
 
   Destinatari.Open;
+  Destinatari.FetchAll;
+
+  // Mantis #356 - 2026-11-29: il pulsante non mostrava nulla: ora dice cosa ha preparato e dove si trova
+  if Destinatari.IsEmpty then
+    ConfirmOk(Format('%s: nessun destinatario.', [Descrizione]), mtWarning)
+  else
+    ConfirmOk(Format('%s: %d destinatari.'#13#10#13#10 +
+      'L''elenco e'' in Comunicazioni > Destinatari: da li'', con "Invia Comunicazioni", si sceglie il modello e si spedisce.',
+      [Descrizione, Destinatari.RecordCount]), mtInformation);
 end;
 
 procedure TOrientamento.DestinatariAttivitaSelezionata;
@@ -423,16 +476,21 @@ var
 begin
   Attivita := GetDataSet('Orientamento_Attivita');
 
-  if Attivita.IsEmpty then
-    raise Exception.Create('Selezionare un''attivita'' del calendario.');
+  // Mantis #356 - 2026-11-29: avviso al posto dell'eccezione
+  if not Attivita.Active or Attivita.IsEmpty then
+  begin
+    ConfirmOk('Nel calendario non c''e'' nessuna attivita'' selezionata.', mtWarning);
+    Exit;
+  end;
 
-  PreparaDestinatari('', '', -1, Attivita.FieldByName('ID_ATTIVITA_ORIENTAMENTO').AsLargeInt, False, False,
+  PreparaDestinatari(Attivita.FieldByName('ID_ENTE').AsInteger, '', '', -1,
+    Attivita.FieldByName('ID_ATTIVITA_ORIENTAMENTO').AsLargeInt, False, False,
     'Partecipanti a: ' + Attivita.FieldByName('DESCRIZIONE').AsString);
 end;
 
 procedure TOrientamento.DestinatariScadenzeNonRispettate;
 begin
-  PreparaDestinatari('', '', -1, -1, True, False, 'Contatti con scadenze non rispettate');
+  PreparaDestinatari(EnteElencoContatti, '', '', -1, -1, True, False, 'Contatti con scadenze non rispettate');
 end;
 
 procedure TOrientamento.DestinatariStessoStato;
@@ -441,10 +499,13 @@ var
 begin
   Contatti := GetDataSet('Orientamento_Contatti');
 
-  if Contatti.IsEmpty then
-    raise Exception.Create('Selezionare un contatto: l''elenco raccoglie tutti quelli nella sua stessa fase del percorso.');
+  if not Contatti.Active or Contatti.IsEmpty then
+  begin
+    ConfirmOk('Selezionare un contatto: l''elenco raccoglie tutti quelli nella sua stessa fase del percorso.', mtWarning);
+    Exit;
+  end;
 
-  PreparaDestinatari(Contatti.FieldByName('STATO').AsString, '', -1, -1, False, False,
+  PreparaDestinatari(Contatti.FieldByName('ID_ENTE').AsInteger, Contatti.FieldByName('STATO').AsString, '', -1, -1, False, False,
     'Contatti in stato ' + Contatti.FieldByName('STATO').AsString);
 end;
 
