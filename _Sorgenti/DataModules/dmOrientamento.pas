@@ -87,6 +87,7 @@ var
 implementation
 
 uses
+  FireDAC.Stan.Param,
   zOffice,
   zOffice.types,
   zOffice.Mail.Utils,
@@ -164,8 +165,19 @@ end;
 // --- valori di partenza -----------------------------------------------------------------------------------------------
 
 procedure TOrientamento.Orientamento_ContattiNewRecord(DataSet: TDataSet);
+var
+  EnteFiltro: TFDParam;
 begin
-  DataSet.FieldByName('ID_ENTE').AsInteger := Common.EnteDefault;
+  // Mantis #356 - 2026-11-29: l'ente del contatto nuovo e' quello scelto nel filtro Ente dell'elenco (parametro
+  // ID_ENTE del dataset); con il filtro su Tutti resta vuoto e lo sceglie l'operatore. Prima era sempre l'ente
+  // predefinito dell'utente, anche lavorando sull'elenco di un altro ente
+  EnteFiltro := (DataSet as TzFbDataSet).Params.FindParam('ID_ENTE');
+
+  if Assigned(EnteFiltro) and not EnteFiltro.IsNull then
+    DataSet.FieldByName('ID_ENTE').Value := EnteFiltro.Value
+  else
+    DataSet.FieldByName('ID_ENTE').Clear;
+
   DataSet.FieldByName('ID_OPERATORE_RIFERIMENTO').AsInteger := Common.CurrentIdRisorsa;
   DataSet.FieldByName('DATA_PRIMO_CONTATTO').AsDateTime := Date;
   DataSet.FieldByName('STATO').AsString := STATO_NUOVO_CONTATTO;
@@ -183,14 +195,31 @@ begin
 
   // il corso di interesse del contatto e' la proposta di partenza per la richiesta
   Contatti := GetDataSet('Orientamento_Contatti');
+
+  // Mantis #356 - 2026-11-29: contatto assegnato in modo esplicito, come per le interazioni
+  if Assigned(Contatti) and not Contatti.IsEmpty then
+    DataSet.FieldByName('ID_CONTATTO_ORIENTAMENTO').AsLargeInt := Contatti.FieldByName('ID_CONTATTO_ORIENTAMENTO').AsLargeInt;
+
   if Assigned(Contatti) and not Contatti.IsEmpty and not Contatti.FieldByName('ID_PROGETTO_INTERESSE').IsNull then
     DataSet.FieldByName('ID_PROGETTO').Value := Contatti.FieldByName('ID_PROGETTO_INTERESSE').Value;
 end;
 
 procedure TOrientamento.Orientamento_Contatti_InterazioniNewRecord(DataSet: TDataSet);
+var
+  Contatti: TzFbDataSet;
 begin
+  // Mantis #356 - 2026-11-29: il contatto si assegna qui in modo esplicito. Quando Registra Interazione apre il
+  // dataset del diario per la prima volta, il collegamento con il contatto non valorizza il campo e la scheda
+  // rifiutava il salvataggio con "Id Contatto Orientamento deve avere un valore", campo che non e' sulla scheda
+  Contatti := GetDataSet('Orientamento_Contatti');
+  if Assigned(Contatti) and not Contatti.IsEmpty then
+    DataSet.FieldByName('ID_CONTATTO_ORIENTAMENTO').AsLargeInt := Contatti.FieldByName('ID_CONTATTO_ORIENTAMENTO').AsLargeInt;
+
   DataSet.FieldByName('DATA_ORA_INTERAZIONE').AsDateTime := Now;
-  DataSet.FieldByName('ID_OPERATORE').AsInteger := Common.CurrentIdRisorsa;
+  // Mantis #356 - 2026-11-29: un utente senza risorsa collegata non ha un operatore da proporre: il campo resta
+  // vuoto e lo sceglie sulla scheda, dove ora e' visibile
+  if Common.CurrentIdRisorsa > 0 then
+    DataSet.FieldByName('ID_OPERATORE').AsInteger := Common.CurrentIdRisorsa;
   DataSet.FieldByName('CANALE').AsString := 'TEL';
   DataSet.FieldByName('DIREZIONE').AsString := 'E';
 end;
@@ -292,7 +321,13 @@ begin
   // Mantis #356 - 2026-11-29: il dataset del diario si apre solo entrando nella sezione Diario; premendo
   // Registra Interazione prima di esserci passati era chiuso e Append sollevava "dataset chiuso"
   if not Interazioni.Active then
+  begin
+    // Mantis #356 - 2026-11-29: aperto da qui il dataset non riceve il contatto dal collegamento con l'elenco
+    // (restava vuoto, con la sola voce nuova): il parametro si valorizza in modo esplicito
+    Interazioni.ParamByName('ID_CONTATTO_ORIENTAMENTO').AsLargeInt :=
+      GetDataSet('Orientamento_Contatti').FieldByName('ID_CONTATTO_ORIENTAMENTO').AsLargeInt;
     Interazioni.Open;
+  end;
 
   Interazioni.Append;
   dlgInterazione.DataSet := Interazioni;
