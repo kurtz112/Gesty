@@ -58,6 +58,10 @@ type
     procedure Orientamento_AttivitaNewRecord(DataSet: TDataSet);
     procedure Orientamento_ScadenzeNewRecord(DataSet: TDataSet);
     procedure DettaglioContattoModificato(DataSet: TDataSet);
+    procedure ContattoSalvato(DataSet: TDataSet);
+    procedure RiapriDiario;
+    procedure RiapriSullaStessaRiga(const DataSetName, CampiChiave: string);
+    function DescrizioneStatoContatto(const Stato: string): string;
     procedure SezioneBesAfterOpen(DataSet: TDataSet);
     procedure SezioneAliasAfterOpen(DataSet: TDataSet);
     procedure RegistraConsultazione(const Oid: Int64; const Sezione: string);
@@ -96,6 +100,8 @@ uses
   zOffice,
   zOffice.types,
   zOffice.Mail.Utils,
+  zSystem,
+  ConfigModule,
   Gesty_StoredProcs,
   dmCommon;
 
@@ -116,7 +122,11 @@ begin
   inherited;
 
   if SameText(DataSetName, 'Orientamento_Contatti') then
-    DataSet.OnNewRecord := Orientamento_ContattiNewRecord
+  begin
+    DataSet.OnNewRecord := Orientamento_ContattiNewRecord;
+    // Mantis #356 - 2026-11-29: il cambio di stato scrive una voce nel diario: il diario aperto la mostra subito
+    DataSet.AfterPost := ContattoSalvato;
+  end
   else
   if SameText(DataSetName, 'Orientamento_Contatti_Richieste') then
   begin
@@ -291,6 +301,67 @@ begin
     Contatti.RefreshRecord(False);
 end;
 
+procedure TOrientamento.ContattoSalvato(DataSet: TDataSet);
+begin
+  // Mantis #356 - 2026-11-29: la riga del contatto la rilegge gia' ReopenAfterPost; qui si riapre solo il diario.
+  // RefreshRecord non solleva AfterPost, quindi DettaglioContattoModificato non ripassa di qui
+  RiapriDiario;
+end;
+
+procedure TOrientamento.RiapriDiario;
+var
+  Interazioni: TzFbDataSet;
+begin
+  Interazioni := FindDataSet('Orientamento_Contatti_Interazioni');
+
+  if Assigned(Interazioni) and Interazioni.Active and (Interazioni.State = dsBrowse) then
+    RiapriSullaStessaRiga('Orientamento_Contatti_Interazioni', 'ID_INTERAZIONE_ORIENTAMENTO');
+end;
+
+procedure TOrientamento.RiapriSullaStessaRiga(const DataSetName, CampiChiave: string);
+var
+  Elenco: TzFbDataSet;
+  Campi: TArray<string>;
+  Valori: Variant;
+  Indice: Integer;
+  RigaDaRitrovare: boolean;
+begin
+  // Mantis #356 - 2026-11-29: riapre un elenco gia' aperto e in consultazione e torna sulla riga corrente, cercata per
+  // chiave. Con i controlli disabilitati le sezioni di dettaglio non seguono le righe intermedie: la sezione BES o
+  // Carriera Alias aperta non registra la consultazione di un contatto diverso da quello selezionato
+  Elenco := FindDataSet(DataSetName);
+
+  if not Assigned(Elenco) or not Elenco.Active or (Elenco.State <> dsBrowse) then
+    Exit;
+
+  Campi := CampiChiave.Split([';']);
+  Valori := Null;
+  RigaDaRitrovare := not Elenco.IsEmpty;
+
+  if RigaDaRitrovare then
+  begin
+    if Length(Campi) = 1 then
+      Valori := Elenco.FieldByName(Campi[0]).Value
+    else
+    begin
+      Valori := VarArrayCreate([0, High(Campi)], varVariant);
+      for Indice := 0 to High(Campi) do
+        Valori[Indice] := Elenco.FieldByName(Campi[Indice]).Value;
+    end;
+  end;
+
+  Elenco.DisableControls;
+  try
+    Elenco.Close;
+    Elenco.Open;
+
+    if RigaDaRitrovare then
+      Elenco.LocateNonSQL(CampiChiave, Valori, []);
+  finally
+    Elenco.EnableControls;
+  end;
+end;
+
 // --- registro delle consultazioni delle sezioni riservate -------------------------------------------------------------
 
 procedure TOrientamento.SezioneBesAfterOpen(DataSet: TDataSet);
@@ -434,6 +505,12 @@ begin
 
   if Assigned(Attivita) and Attivita.Active and (Attivita.State = dsBrowse) and not Attivita.IsEmpty then
     Attivita.RefreshRecord(False);
+
+  // Mantis #356 - 2026-11-29: i trigger dei partecipanti cambiano lo stato dei contatti, anche di quelli non
+  // selezionati, e le scadenze di convocazione e promemoria: gli elenchi gia' aperti si rileggono senza perdere la riga
+  RiapriSullaStessaRiga('Orientamento_Contatti', 'ID_CONTATTO_ORIENTAMENTO');
+  RiapriDiario;
+  RiapriSullaStessaRiga('Orientamento_Scadenze_Elenco', 'ID_CONTATTO_ORIENTAMENTO;ID_ATTIVITA_ORIENTAMENTO;ORIGINE;ID_SCADENZA');
 end;
 
 function TOrientamento.EnteElencoContatti: Integer;
@@ -541,8 +618,27 @@ begin
     Exit;
   end;
 
+  // Mantis #356 - 2026-11-29: nel messaggio la descrizione dello stato, non il codice
   PreparaDestinatari(Contatti.FieldByName('ID_ENTE').AsInteger, Contatti.FieldByName('STATO').AsString, '', -1, -1, False, False,
-    'Contatti in stato ' + Contatti.FieldByName('STATO').AsString);
+    Format('Contatti in stato "%s"', [DescrizioneStatoContatto(Contatti.FieldByName('STATO').AsString)]));
+end;
+
+function TOrientamento.DescrizioneStatoContatto(const Stato: string): string;
+var
+  Elenco: TzPickList;
+  Voce: TzPickValue;
+begin
+  // Mantis #356 - 2026-11-29: la descrizione e' quella della picklist usata dalla scheda del contatto; per un codice
+  // non in elenco resta il codice
+  Result := Stato;
+
+  Elenco := Config.zSystem.zPickLists.Get('ORIENTAMENTO_STATO', False);
+  if not Assigned(Elenco) then
+    Exit;
+
+  for Voce in Elenco.PickValues do
+    if SameText(Voce.Value, Stato) then
+      Exit(Voce.Name);
 end;
 
 function TOrientamento.ValoriSegnaposto(Destinatari: TzFbDataSet): TComunicazioneValori;
