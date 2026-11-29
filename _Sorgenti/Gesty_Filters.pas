@@ -305,6 +305,119 @@ uses
 
 {%CLASSGROUP 'Vcl.Controls.TControl'}
 {$R *.dfm}
+// ── Scelta ricordata per utente ───────────────────────────────────────────────
+// Mantis #356 - 2026-11-29: il filtro Ente con il parametro "RicordaScelta=<chiave>"
+// riparte dall'ultima scelta dell'utente. Le caselle con la stessa chiave
+// (nello stesso modulo) restano allineate fra loro.
+
+const
+  ParametroRicordaScelta = 'RicordaScelta';
+  PrefissoImpostazione = 'FiltroEnte.';
+  SceltaTutti = '*';
+
+type
+  // Vive quanto la casella che lo possiede
+  TSceltaRicordata = class(TComponent)
+  private
+    class var FElenco: TList<TSceltaRicordata>;
+    class var FAllineamentoInCorso: Boolean;
+  private
+    FCasella: TcxBarEditItem;
+    FImpostazione: string;
+    FEventoPrecedente: TNotifyEvent;
+    procedure SceltaCambiata(Sender: TObject);
+  public
+    constructor Create(Casella: TcxBarEditItem; const Impostazione: string); reintroduce;
+    destructor Destroy; override;
+
+    // Imposta sulla casella la scelta salvata; senza una scelta valida la casella resta com'e'
+    class procedure Ripristina(Casella: TcxBarEditItem; const Impostazione: string);
+    class constructor CreateClass;
+    class destructor DestroyClass;
+  end;
+
+class constructor TSceltaRicordata.CreateClass;
+begin
+  FElenco := TList<TSceltaRicordata>.Create;
+end;
+
+class destructor TSceltaRicordata.DestroyClass;
+begin
+  FreeAndNil(FElenco);
+end;
+
+constructor TSceltaRicordata.Create(Casella: TcxBarEditItem; const Impostazione: string);
+begin
+  inherited Create(Casella);
+  FCasella := Casella;
+  FImpostazione := Impostazione;
+  // l'evento gia' presente e' quello di BindFilter, che applica il filtro al dataset
+  FEventoPrecedente := Casella.OnChange;
+  Casella.OnChange := SceltaCambiata;
+  FElenco.Add(Self);
+end;
+
+destructor TSceltaRicordata.Destroy;
+begin
+  if Assigned(FElenco) then
+    FElenco.Remove(Self);
+  inherited;
+end;
+
+class procedure TSceltaRicordata.Ripristina(Casella: TcxBarEditItem; const Impostazione: string);
+var
+  Salvata: string;
+  Voci: TcxImageComboBoxItems;
+  Indice: Integer;
+begin
+  Salvata := Config.zSystem.Setting(Impostazione, '');
+  if Salvata.IsEmpty then
+    Exit;
+
+  if Salvata = SceltaTutti then
+  begin
+    Casella.EditValue := Null;
+    Exit;
+  end;
+
+  // un ente salvato che non e' piu' in elenco non si imposta
+  Voci := (Casella.Properties as TcxImageComboBoxProperties).Items;
+  for Indice := 0 to Voci.Count - 1 do
+    if not VarIsNull(Voci[Indice].Value) and SameText(VarToStr(Voci[Indice].Value), Salvata) then
+    begin
+      Casella.EditValue := Voci[Indice].Value;
+      Exit;
+    end;
+end;
+
+procedure TSceltaRicordata.SceltaCambiata(Sender: TObject);
+var
+  Valore: string;
+  Altra: TSceltaRicordata;
+begin
+  if Assigned(FEventoPrecedente) then
+    FEventoPrecedente(Sender);
+
+  if FAllineamentoInCorso or TzToolFilterHelper.DisableImpostaFiltro then
+    Exit;
+
+  if VarIsNull(FCasella.EditValue) or (VarToStr(FCasella.EditValue) = '') then
+    Valore := SceltaTutti
+  else
+    Valore := VarToStr(FCasella.EditValue);
+
+  Config.zSystem.Settings[FImpostazione] := Valore;
+
+  FAllineamentoInCorso := True;
+  try
+    for Altra in FElenco do
+      if (Altra <> Self) and SameText(Altra.FImpostazione, FImpostazione) then
+        Altra.FCasella.EditValue := FCasella.EditValue;
+  finally
+    FAllineamentoInCorso := False;
+  end;
+end;
+
 // ── Lazy accessor ─────────────────────────────────────────────────────────────
 
 var
@@ -625,6 +738,7 @@ var
   Bar: TdxBar;
   Combo: TcxBarEditItem;
   ComboProps: TcxImageComboBoxProperties;
+  Impostazione: string;
 const
   ComboName = ToolFilterPrefix + 'Ente';
 begin
@@ -650,6 +764,14 @@ begin
       Combo.EditValue := Common.EnteDefault;
     ivCustom:
       Combo.EditValue := CustomEditValue;
+  end;
+
+  // Mantis #356 - 2026-11-29: ultima scelta dell'utente, solo dove il dizionario la chiede
+  if Assigned(Props) and (Props.Params.Values[ParametroRicordaScelta] <> '') then
+  begin
+    Impostazione := PrefissoImpostazione + Props.Params.Values[ParametroRicordaScelta];
+    TSceltaRicordata.Ripristina(Combo, Impostazione);
+    TSceltaRicordata.Create(Combo, Impostazione);
   end;
 end;
 
