@@ -54,5 +54,29 @@ inherited FormOrientamento: TFormOrientamento
       ImageIndex = 1490
       OnExecute = AttivaPlacementExecute
     end
+    object AggiungiPartecipanti: TAction
+      Caption = 'Aggiungi Partecipanti'
+      Hint = 'Sceglie fra i contatti dell'#39'ente quelli da aggiungere all'#39'attivit'#224' selezionata nel calendario'
+      ImageIndex = 1796
+      OnExecute = AggiungiPartecipantiExecute
+    end
+    object SegnaPresenti: TAction
+      Caption = 'Presenti'
+      Hint = 'Segna presenti i partecipanti selezionati'
+      ImageIndex = 546
+      OnExecute = SegnaPresentiExecute
+    end
+    object SegnaAssenti: TAction
+      Caption = 'Assenti'
+      Hint = 'Segna assenti i partecipanti selezionati'
+      ImageIndex = 549
+      OnExecute = SegnaAssentiExecute
+    end
+    object TuttiPresenti: TAction
+      Caption = 'Tutti Presenti'
+      Hint = 'Segna presenti tutti i partecipanti invitati o confermati'
+      ImageIndex = 546
+      OnExecute = TuttiPresentiExecute
+    end
   end
 end

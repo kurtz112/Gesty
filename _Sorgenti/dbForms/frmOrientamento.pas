@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-10-02
+// Ultima modifica: 2026-11-30
 // ---------------------------------------------------------------------------
 unit frmOrientamento;
 
@@ -17,11 +17,13 @@ uses
   System.SysUtils,
   System.Variants,
   System.Classes,
+  System.Generics.Collections,
   Vcl.Graphics,
   Vcl.Controls,
   Vcl.Forms,
   Vcl.Dialogs,
   Data.DB,
+  zFbDataSet,
   zDbView,
   BaseFrm,
   cxGraphics,
@@ -47,6 +49,10 @@ type
     DestinatariStato: TAction;
     InviaComunicazioni: TAction;
     AttivaPlacement: TAction;
+    AggiungiPartecipanti: TAction;
+    SegnaPresenti: TAction;
+    SegnaAssenti: TAction;
+    TuttiPresenti: TAction;
     procedure RegistraInterazioneExecute(Sender: TObject);
     procedure ConvertiInStudenteExecute(Sender: TObject);
     procedure DestinatariAttivitaExecute(Sender: TObject);
@@ -54,6 +60,13 @@ type
     procedure DestinatariStatoExecute(Sender: TObject);
     procedure InviaComunicazioniExecute(Sender: TObject);
     procedure AttivaPlacementExecute(Sender: TObject);
+    procedure AggiungiPartecipantiExecute(Sender: TObject);
+    procedure SegnaPresentiExecute(Sender: TObject);
+    procedure SegnaAssentiExecute(Sender: TObject);
+    procedure TuttiPresentiExecute(Sender: TObject);
+  private
+    procedure PartecipantiDaSegnare(Contatti: TList<Int64>);
+    procedure SelezionePartecipantiConclusa;
   protected
     procedure CreateDataModule; override;
     procedure DestroyDataModule; override;
@@ -130,6 +143,102 @@ procedure TFormOrientamento.AttivaPlacementExecute(Sender: TObject);
 begin
   inherited;
   Orientamento.AttivaPlacement;
+end;
+
+// Mantis #356 - 2026-11-30: partecipanti del calendario. Aggiungi Partecipanti apre la scelta multipla dei contatti;
+// Presenti e Assenti lavorano sulle righe selezionate nell'elenco, Tutti Presenti su invitati e confermati
+
+procedure TFormOrientamento.AggiungiPartecipantiExecute(Sender: TObject);
+begin
+  inherited;
+  Orientamento.AggiungiPartecipanti;
+end;
+
+procedure TFormOrientamento.PartecipantiDaSegnare(Contatti: TList<Int64>);
+var
+  view: TzDbView;
+  Partecipanti: TzFbDataSet;
+  IdCorrente: Int64;
+begin
+  // stesso criterio di TFormProgetti.IncarichiDaLavorare: con la scheda aperta si lavora sul solo partecipante
+  // della scheda; una selezione che non comprende la riga corrente e' rimasta da un passaggio precedente e si
+  // lavora sulla sola riga corrente, quella che l'utente vede
+  Contatti.Clear;
+
+  view := GetView('Orientamento_Attivita_Partecipanti');
+  if not Assigned(view) then
+    Exit;
+
+  Partecipanti := view.zDataSet;
+  if not Assigned(Partecipanti) or not Partecipanti.Active or Partecipanti.IsEmpty then
+    Exit;
+
+  IdCorrente := Partecipanti.FieldByName('ID_CONTATTO_ORIENTAMENTO').AsLargeInt;
+
+  if not view.CardVisible then
+  begin
+    view.GetSelectedRows('ID_CONTATTO_ORIENTAMENTO', Contatti, True);
+
+    if Contatti.Contains(IdCorrente) then
+      Exit;
+
+    Contatti.Clear;
+  end;
+
+  Contatti.Add(IdCorrente);
+end;
+
+procedure TFormOrientamento.SelezionePartecipantiConclusa;
+var
+  view: TzDbView;
+begin
+  // dopo l'azione non resta nessuna riga spuntata: nell'elenco la selezione si somma a ogni clic, e una riga rimasta
+  // spuntata (anche la sola riga corrente) finirebbe nell'azione successiva insieme a quelle scelte dopo
+  view := GetView('Orientamento_Attivita_Partecipanti');
+
+  if Assigned(view) and not view.CardVisible then
+    view.ClearSelection;
+end;
+
+procedure TFormOrientamento.SegnaPresentiExecute(Sender: TObject);
+var
+  Contatti: TList<Int64>;
+begin
+  inherited;
+
+  Contatti := TList<Int64>.Create;
+  try
+    PartecipantiDaSegnare(Contatti);
+    Orientamento.SegnaPresenti(Contatti);
+  finally
+    FreeAndNil(Contatti);
+  end;
+
+  SelezionePartecipantiConclusa;
+end;
+
+procedure TFormOrientamento.SegnaAssentiExecute(Sender: TObject);
+var
+  Contatti: TList<Int64>;
+begin
+  inherited;
+
+  Contatti := TList<Int64>.Create;
+  try
+    PartecipantiDaSegnare(Contatti);
+    Orientamento.SegnaAssenti(Contatti);
+  finally
+    FreeAndNil(Contatti);
+  end;
+
+  SelezionePartecipantiConclusa;
+end;
+
+procedure TFormOrientamento.TuttiPresentiExecute(Sender: TObject);
+begin
+  inherited;
+  Orientamento.SegnaTuttiPresenti;
+  SelezionePartecipantiConclusa;
 end;
 
 end.

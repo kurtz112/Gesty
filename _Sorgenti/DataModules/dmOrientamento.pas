@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-11-29
+// Ultima modifica: 2026-11-30
 // ---------------------------------------------------------------------------
 unit dmOrientamento;
 
@@ -24,6 +24,8 @@ unit dmOrientamento;
 //   Orientamento_Comunicazioni_Destinatari -> procedura ORIENTAMENTO_COMUNICAZIONI_DESTINATARI
 //   Ente                                   -> ENTI (denominazione per il segnaposto {{ENTE}})
 //   Alumni_Elenco                          -> ALUMNI_ELENCO (diplomati, sola lettura)
+//   lkContattiDaAggiungere                 -> contatti dell'ente non ancora fra i partecipanti dell'attivita' (dataset di
+//                                             servizio della finestra di scelta di Aggiungi Partecipanti)
 
 interface
 
@@ -42,6 +44,7 @@ uses
   zFbDataSet,
   dbMaster,
   zDbCardDlg,
+  zDbViewDlg,
   SmartInspect.Vcl.SiAuto,
   SmartInspect.Vcl,
   Comunicazioni.Modelli;
@@ -49,9 +52,11 @@ uses
 type
   TOrientamento = class(TBaseDataModule)
     dlgInterazione: TzDbCardDlg;
+    dlgPartecipanti: TzDbViewDlg;
   private
     FIdAttivitaDestinatari: Int64;
     FDescrizioneDestinatari: string;
+    FAggiornamentoPartecipantiSospeso: boolean;
     procedure Orientamento_ContattiNewRecord(DataSet: TDataSet);
     procedure Orientamento_Contatti_RichiesteNewRecord(DataSet: TDataSet);
     procedure Orientamento_Contatti_InterazioniNewRecord(DataSet: TDataSet);
@@ -74,6 +79,8 @@ type
     function ValoriSegnaposto(Destinatari: TzFbDataSet): TComunicazioneValori;
     procedure RegistraEsitoInvio(const IdMessaggio: Int64; const Riuscito: boolean; const MessageId, Errore: string);
     function NomeComputer: string;
+    function PartecipantiAperti: TzFbDataSet;
+    procedure SegnaPartecipazione(Contatti: TList<Int64>; const Stato: string);
   protected
     procedure AfterCreateDataSet(const DataSetName: string; DataSet: TzFbDataSet); override;
   public
@@ -85,6 +92,11 @@ type
     procedure DestinatariStessoStato;
     procedure InviaComunicazioni;
     procedure AttivaPlacement;
+    // Mantis #356 - 2026-11-30: partecipanti del calendario, scelta multipla dai contatti e presenze stile registro
+    procedure AggiungiPartecipanti;
+    procedure SegnaPresenti(Contatti: TList<Int64>);
+    procedure SegnaAssenti(Contatti: TList<Int64>);
+    procedure SegnaTuttiPresenti;
 
     property DescrizioneDestinatari: string read FDescrizioneDestinatari;
   end;
@@ -112,6 +124,11 @@ const
   STATO_IMMATRICOLATO = 'IMM';
   SEZIONE_BES = 'BES';
   SEZIONE_CARRIERA_ALIAS = 'CARRIERA_ALIAS';
+  // Mantis #356 - 2026-11-30: valori del dominio ORIENTAMENTO_STATO_PARTECIPAZIONE usati dalle presenze
+  PARTECIPAZIONE_INVITATO = 'INV';
+  PARTECIPAZIONE_CONFERMATO = 'CON';
+  PARTECIPAZIONE_PRESENTE = 'PRE';
+  PARTECIPAZIONE_ASSENTE = 'ASS';
   // sportello di Servizi al Lavoro dei diplomati ITS (creato dallo script 04; la procedura lo crea se manca)
   SPORTELLO_PLACEMENT_ITS = 'Placement ITS';
 
@@ -500,6 +517,11 @@ procedure TOrientamento.PartecipanteModificato(DataSet: TDataSet);
 var
   Attivita: TzFbDataSet;
 begin
+  // Mantis #356 - 2026-11-30: Aggiungi Partecipanti e le presenze salvano piu' righe di seguito: gli elenchi
+  // collegati si rileggono una volta sola, alla fine, e non a ogni riga
+  if FAggiornamentoPartecipantiSospeso then
+    Exit;
+
   // i conteggi li calcola la vista ORIENTAMENTO_ATTIVITA_ELENCO: si rilegge la sola riga dell'attivita'
   Attivita := FindDataSet('Orientamento_Attivita');
 
@@ -947,6 +969,224 @@ begin
 
   ShowMessage(Format('Comunicazioni inviate: %d'#13#10'Saltate (non spedibili o non confermate): %d'#13#10'Errori di invio: %d%s',
     [Inviate, Saltate, Errori, IfThen(Interrotto, #13#10'Invio interrotto dall''operatore.', '')]));
+end;
+
+// --- partecipanti del calendario -----------------------------------------------------------------------------------------
+
+function TOrientamento.PartecipantiAperti: TzFbDataSet;
+var
+  Attivita: TzFbDataSet;
+begin
+  // Mantis #356 - 2026-11-30: i partecipanti dell'attivita' selezionata nel calendario, aperti e in consultazione;
+  // nil, dopo l'avviso, se nel calendario non c'e' un'attivita' salvata
+  Result := nil;
+
+  Attivita := GetDataSet('Orientamento_Attivita');
+
+  if not Attivita.Active or Attivita.IsEmpty then
+  begin
+    ConfirmOk('Nel calendario non c''e'' nessuna attivita'' selezionata.', mtWarning);
+    Exit;
+  end;
+
+  // un'attivita' in inserimento o in modifica si salva prima: i partecipanti si legano alla sua chiave
+  Attivita.CheckBrowseMode;
+
+  if Attivita.FieldByName('ID_ATTIVITA_ORIENTAMENTO').AsLargeInt <= 0 then
+  begin
+    ConfirmOk('Salvare l''attivita'' prima di lavorare sui partecipanti.', mtWarning);
+    Exit;
+  end;
+
+  Result := GetDataSet('Orientamento_Attivita_Partecipanti');
+
+  if not Result.Active then
+  begin
+    Result.ParamByName('ID_ATTIVITA_ORIENTAMENTO').AsLargeInt := Attivita.FieldByName('ID_ATTIVITA_ORIENTAMENTO').AsLargeInt;
+    Result.Open;
+  end;
+
+  Result.CheckBrowseMode;
+end;
+
+procedure TOrientamento.AggiungiPartecipanti;
+var
+  Attivita: TzFbDataSet;
+  Partecipanti: TzFbDataSet;
+  ContattiDaAggiungere: TzFbDataSet;
+  IdAttivita: Int64;
+  Aggiunti: Integer;
+begin
+  // Mantis #356 - 2026-11-30: prima i partecipanti si inserivano uno alla volta dalla scheda. Ora una finestra di
+  // scelta multipla elenca i contatti dell'ente dell'attivita' che non sono gia' fra i partecipanti (dataset di
+  // servizio lkContattiDaAggiungere), sul modello di TRiunioni.AggiungiPartecipanti. Lo stato dei contatti lo
+  // aggiorna il trigger ORIENTAMENTO_ATTIVITA_PARTECIPANTI_AIU0
+  Partecipanti := PartecipantiAperti;
+
+  if not Assigned(Partecipanti) then
+    Exit;
+
+  Attivita := GetDataSet('Orientamento_Attivita');
+  IdAttivita := Attivita.FieldByName('ID_ATTIVITA_ORIENTAMENTO').AsLargeInt;
+
+  ContattiDaAggiungere := GetDataSet('lkContattiDaAggiungere');
+  ContattiDaAggiungere.Close;
+  ContattiDaAggiungere.RevertSQL(False);
+  ContattiDaAggiungere.ParamByName('ID_ATTIVITA_ORIENTAMENTO').AsLargeInt := IdAttivita;
+  ContattiDaAggiungere.ParamByName('ID_ENTE').Value := Attivita.FieldByName('ID_ENTE').Value;
+  ContattiDaAggiungere.Open;
+
+  Aggiunti := 0;
+  FAggiornamentoPartecipantiSospeso := True;
+  try
+    dlgPartecipanti.DataSet := ContattiDaAggiungere;
+
+    dlgPartecipanti.Execute(
+      procedure
+      begin
+        Partecipanti.Append;
+        try
+          Partecipanti.FieldByName('ID_ATTIVITA_ORIENTAMENTO').AsLargeInt := IdAttivita;
+          Partecipanti.FieldByName('ID_CONTATTO_ORIENTAMENTO').AsLargeInt :=
+            ContattiDaAggiungere.FieldByName('ID_CONTATTO_ORIENTAMENTO').AsLargeInt;
+          Partecipanti.FieldByName('DATA_ISCRIZIONE').AsDateTime := Date;
+          Partecipanti.FieldByName('STATO_PARTECIPAZIONE').AsString := PARTECIPAZIONE_INVITATO;
+          Partecipanti.Post;
+        except
+          Partecipanti.Cancel;
+          raise;
+        end;
+
+        Inc(Aggiunti);
+      end);
+  finally
+    FAggiornamentoPartecipantiSospeso := False;
+    ContattiDaAggiungere.Close;
+  end;
+
+  if Aggiunti > 0 then
+  begin
+    // l'elenco torna in ordine di nominativo, poi si aggiornano conteggi, contatti, diario e scadenzario
+    ReopenDataSet('Orientamento_Attivita_Partecipanti');
+    PartecipanteModificato(Partecipanti);
+  end;
+end;
+
+procedure TOrientamento.SegnaPartecipazione(Contatti: TList<Int64>; const Stato: string);
+var
+  Partecipanti: TzFbDataSet;
+  IdContatto: Int64;
+  RigaCorrente: Variant;
+  Modificati: Integer;
+begin
+  // Mantis #356 - 2026-11-30: presenze stile registro. Porta allo stato indicato i partecipanti elencati, senza
+  // aprire la scheda di ognuno; le righe gia' in quello stato non si toccano
+  Partecipanti := PartecipantiAperti;
+
+  if not Assigned(Partecipanti) then
+    Exit;
+
+  if Partecipanti.IsEmpty or (Contatti.Count = 0) then
+  begin
+    ConfirmOk('Selezionare almeno un partecipante.', mtWarning);
+    Exit;
+  end;
+
+  RigaCorrente := Partecipanti.FieldByName('ID_CONTATTO_ORIENTAMENTO').Value;
+  Modificati := 0;
+
+  FAggiornamentoPartecipantiSospeso := True;
+  Partecipanti.DisableControls;
+  try
+    for IdContatto in Contatti do
+      if Partecipanti.LocateNonSQL('ID_CONTATTO_ORIENTAMENTO', IdContatto, []) and
+        (Partecipanti.FieldByName('STATO_PARTECIPAZIONE').AsString <> Stato) then
+      begin
+        Partecipanti.Edit;
+        try
+          Partecipanti.FieldByName('STATO_PARTECIPAZIONE').AsString := Stato;
+          Partecipanti.Post;
+        except
+          Partecipanti.Cancel;
+          raise;
+        end;
+
+        Inc(Modificati);
+      end;
+
+    Partecipanti.LocateNonSQL('ID_CONTATTO_ORIENTAMENTO', RigaCorrente, []);
+  finally
+    Partecipanti.EnableControls;
+    FAggiornamentoPartecipantiSospeso := False;
+  end;
+
+  // conteggi dell'attivita' ed elenchi collegati, una volta sola
+  if Modificati > 0 then
+    PartecipanteModificato(Partecipanti);
+end;
+
+procedure TOrientamento.SegnaPresenti(Contatti: TList<Int64>);
+begin
+  SegnaPartecipazione(Contatti, PARTECIPAZIONE_PRESENTE);
+end;
+
+procedure TOrientamento.SegnaAssenti(Contatti: TList<Int64>);
+begin
+  SegnaPartecipazione(Contatti, PARTECIPAZIONE_ASSENTE);
+end;
+
+procedure TOrientamento.SegnaTuttiPresenti;
+var
+  Partecipanti: TzFbDataSet;
+  Contatti: TList<Int64>;
+  RigaCorrente: Variant;
+  Stato: string;
+begin
+  // Mantis #356 - 2026-11-30: segna presenti tutti i partecipanti invitati o confermati dell'attivita'; assenti e
+  // annullati restano come sono
+  Partecipanti := PartecipantiAperti;
+
+  if not Assigned(Partecipanti) then
+    Exit;
+
+  Contatti := TList<Int64>.Create;
+  try
+    if not Partecipanti.IsEmpty then
+    begin
+      RigaCorrente := Partecipanti.FieldByName('ID_CONTATTO_ORIENTAMENTO').Value;
+
+      Partecipanti.DisableControls;
+      try
+        Partecipanti.First;
+        while not Partecipanti.Eof do
+        begin
+          Stato := Partecipanti.FieldByName('STATO_PARTECIPAZIONE').AsString;
+
+          if (Stato = PARTECIPAZIONE_INVITATO) or (Stato = PARTECIPAZIONE_CONFERMATO) then
+            Contatti.Add(Partecipanti.FieldByName('ID_CONTATTO_ORIENTAMENTO').AsLargeInt);
+
+          Partecipanti.Next;
+        end;
+
+        Partecipanti.LocateNonSQL('ID_CONTATTO_ORIENTAMENTO', RigaCorrente, []);
+      finally
+        Partecipanti.EnableControls;
+      end;
+    end;
+
+    if Contatti.Count = 0 then
+    begin
+      ConfirmOk('Non ci sono partecipanti invitati o confermati da segnare presenti.', mtWarning);
+      Exit;
+    end;
+
+    if not ConfirmYesNo(Format('Segnare presenti i %d partecipanti invitati o confermati?', [Contatti.Count]), mtConfirmation) then
+      Exit;
+
+    SegnaPartecipazione(Contatti, PARTECIPAZIONE_PRESENTE);
+  finally
+    FreeAndNil(Contatti);
+  end;
 end;
 
 // --- placement dei diplomati ---------------------------------------------------------------------------------------------

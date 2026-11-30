@@ -6,4 +6,11 @@ inherited Orientamento: TOrientamento
     Left = 128
     Top = 8
   end
+  object dlgPartecipanti: TzDbViewDlg
+    Caption = 'Aggiungi Partecipanti'
+    ToolActions = <>
+    Options = [ddAutoAppend, ddAutoPost, ddShowSelectBtns, ddRaiseOnError]
+    Left = 128
+    Top = 64
+  end
 end
