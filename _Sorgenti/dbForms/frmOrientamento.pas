@@ -25,6 +25,8 @@ uses
   Data.DB,
   zFbDataSet,
   zDbView,
+  zDbScheduler,
+  cxSchedulerStorage,
   BaseFrm,
   cxGraphics,
   cxControls,
@@ -69,9 +71,12 @@ type
   private
     procedure PartecipantiDaSegnare(Contatti: TList<Int64>);
     procedure SelezionePartecipantiConclusa;
+    // Mantis #356 - 2026-11-30: doppio clic su un evento del Calendario Scheduler
+    function ApriEventoAttivita(Event: TcxSchedulerEvent): Boolean;
   protected
     procedure CreateDataModule; override;
     procedure DestroyDataModule; override;
+    procedure SetupComponent(const DataSetName: String; Component: TComponent); override;
   public
     constructor Create(aOwner: TComponent); override;
   end;
@@ -96,6 +101,29 @@ procedure TFormOrientamento.DestroyDataModule;
 begin
   inherited;
   FreeAndNil(Orientamento);
+end;
+
+procedure TFormOrientamento.SetupComponent(const DataSetName: String; Component: TComponent);
+begin
+  inherited;
+
+  // Mantis #356 - 2026-11-30: il Calendario Scheduler e' in sola consultazione e in sola lettura il calendario non apre
+  // l'evento da solo: la form gli dice come aprirlo (scheda dell'attivita'). Nuovo e trascinamento restano disattivati
+  if Component is TzDbScheduler then
+    TzDbScheduler(Component).ApriEvento := ApriEventoAttivita;
+end;
+
+function TFormOrientamento.ApriEventoAttivita(Event: TcxSchedulerEvent): Boolean;
+var
+  IdAttivita: Int64;
+begin
+  Result := False;
+
+  if not Assigned(Event) or VarIsNull(Event.ID) or VarIsEmpty(Event.ID) then
+    Exit;
+
+  IdAttivita := StrToInt64Def(VarToStr(Event.ID), 0);
+  Result := Orientamento.ApriSchedaAttivita(IdAttivita);
 end;
 
 constructor TFormOrientamento.Create(aOwner: TComponent);

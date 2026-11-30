@@ -20,4 +20,10 @@ inherited Orientamento: TOrientamento
     Left = 128
     Top = 120
   end
+  object dlgAttivita: TzDbCardDlg
+    Caption = 'Attivit'#224
+    CardID = 'Orientamento.Orientamento_Attivita'
+    Left = 128
+    Top = 176
+  end
 end

@@ -109,6 +109,7 @@ type
     dlgInterazione: TzDbCardDlg;
     dlgPartecipanti: TzDbViewDlg;
     dlgProgetto: TzDbViewDlg;
+    dlgAttivita: TzDbCardDlg;
   private
     FIdAttivitaDestinatari: Int64;
     FDescrizioneDestinatari: string;
@@ -156,6 +157,9 @@ type
     procedure SegnaPresenti(Contatti: TList<Int64>);
     procedure SegnaAssenti(Contatti: TList<Int64>);
     procedure SegnaTuttiPresenti;
+    // Mantis #356 - 2026-11-30: doppio clic su un evento del Calendario Scheduler, apre la scheda dell'attivita'.
+    // True = la scheda e' stata confermata e il calendario va riletto
+    function ApriSchedaAttivita(const IdAttivita: Int64): boolean;
 
     property DescrizioneDestinatari: string read FDescrizioneDestinatari;
   end;
@@ -1375,6 +1379,71 @@ begin
   finally
     FreeAndNil(Contatti);
   end;
+end;
+
+// --- scheda dell'attivita' dal Calendario Scheduler -----------------------------------------------------------------------
+
+function TOrientamento.ApriSchedaAttivita(const IdAttivita: Int64): boolean;
+var
+  Attivita: TzFbDataSet;
+  Scheduler: TzFbDataSet;
+  EnteElenco: TFDParam;
+  EnteScheduler: TFDParam;
+
+  function ApriSulla(const IdEnte: Variant): boolean;
+  begin
+    // si riapre solo se serve: l'elenco del Calendario, se gia' aperto, resta com'e'
+    if Attivita.Active then
+      Attivita.Close;
+
+    EnteElenco := Attivita.Params.FindParam('ID_ENTE');
+
+    if Assigned(EnteElenco) then
+    begin
+      EnteElenco.DataType := ftInteger;
+
+      if VarIsNull(IdEnte) then
+        EnteElenco.Clear
+      else
+        EnteElenco.AsInteger := IdEnte;
+    end;
+
+    Attivita.Open;
+    Result := Attivita.LocateNonSQL('ID_ATTIVITA_ORIENTAMENTO', IdAttivita, []);
+  end;
+
+begin
+  // Mantis #356 - 2026-11-30: il Calendario Scheduler legge un dataset suo, di sola lettura; la scheda e' quella dell'elenco
+  // del Calendario (Orientamento_Attivita), posizionata sull'attivita' dell'evento. L'ente e' quello scelto nel filtro dello
+  // scheduler, cosi' l'attivita' e' sempre fra le righe; se l'elenco era gia' aperto con un altro ente, lo si rilegge
+  Result := False;
+
+  if IdAttivita <= 0 then
+    Exit;
+
+  Attivita := GetDataSet('Orientamento_Attivita');
+  Scheduler := FindDataSet('Orientamento_Attivita_Scheduler');
+  EnteScheduler := nil;
+
+  if Assigned(Scheduler) then
+    EnteScheduler := Scheduler.Params.FindParam('ID_ENTE');
+
+  if not (Attivita.Active and Attivita.LocateNonSQL('ID_ATTIVITA_ORIENTAMENTO', IdAttivita, [])) then
+  begin
+    if Assigned(EnteScheduler) and not EnteScheduler.IsNull then
+    begin
+      if not ApriSulla(EnteScheduler.AsInteger) then
+        ApriSulla(Null);
+    end
+    else
+      ApriSulla(Null);
+
+    if not Attivita.Active or not Attivita.LocateNonSQL('ID_ATTIVITA_ORIENTAMENTO', IdAttivita, []) then
+      raise Exception.Create('Attivita'' non trovata: potrebbe essere stata eliminata. Aggiornare il calendario.');
+  end;
+
+  dlgAttivita.DataSet := Attivita;
+  Result := dlgAttivita.Execute;
 end;
 
 // --- placement dei diplomati ---------------------------------------------------------------------------------------------
