@@ -18,11 +18,17 @@ inherited FormOrientamento: TFormOrientamento
       ImageIndex = 462
       OnExecute = RegistraInterazioneExecute
     end
-    object ConvertiInStudente: TAction
-      Caption = 'Immatricola'
-      Hint = 'Crea lo studente e l'#39'iscrizione al percorso di interesse; travasa le segnalazioni BES'
+    object CreaSchedaStudente: TAction
+      Caption = 'Crea Scheda Studente'
+      Hint = 'Crea la scheda dello studente (anche senza progetto), travasa le segnalazioni BES e porta il contatto a Immatricolato'
       ImageIndex = 1797
-      OnExecute = ConvertiInStudenteExecute
+      OnExecute = CreaSchedaStudenteExecute
+    end
+    object IscriviAlProgetto: TAction
+      Caption = 'Iscrivi Al Progetto'
+      Hint = 'Iscrive il contatto, che ha gia'#39' la scheda studente, a uno dei progetti del suo percorso di interesse'
+      ImageIndex = 1796
+      OnExecute = IscriviAlProgettoExecute
     end
     object DestinatariAttivita: TAction
       Caption = 'Destinatari: Attivit'#224' Selezionata'

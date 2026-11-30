@@ -26,6 +26,9 @@ unit dmOrientamento;
 //   Alumni_Elenco                          -> ALUMNI_ELENCO (diplomati, sola lettura)
 //   lkContattiDaAggiungere                 -> contatti dell'ente non ancora fra i partecipanti dell'attivita' (dataset di
 //                                             servizio della finestra di scelta di Aggiungi Partecipanti)
+//   Orientamento_Percorsi                  -> ORIENTAMENTO_PERCORSI (catalogo dei percorsi, con Progetti Collegati e Allegati)
+//   lkProgettiDaIscrivere                  -> progetti fra cui scegliere nel secondo passo dell'iscrizione (dataset di servizio
+//                                             della finestra di Iscrivi Al Progetto)
 
 interface
 
@@ -45,14 +48,67 @@ uses
   dbMaster,
   zDbCardDlg,
   zDbViewDlg,
+  zStoredProc,
+  zz.Nullable,
   SmartInspect.Vcl.SiAuto,
   SmartInspect.Vcl,
   Comunicazioni.Modelli;
 
 type
+  // Mantis #356 - 2026-11-30: involucri delle due procedure dell'iscrizione. Il file generato Gesty_StoredProcs.pas non le
+  // contiene finche' non lo rigenera zBuilder: qui sono dichiarate a mano, con lo stesso schema delle classi generate, cosi'
+  // il codice compila prima e dopo la rigenerazione (nomi diversi da TSP_*, per non andare in conflitto con quelle generate).
+  // Stanno nella sezione interface perche' le informazioni di tipo (attributi) servono alla classe base
+  [TStoredProcedure('ORIENTAMENTO_CONTATTO_CREA_STUDENTE')]
+  {$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+  TProceduraCreaSchedaStudente = class(TzStoredProc)
+  private
+    fIdContattoOrientamento: TNullableInt64;
+    fIdOperatore: TNullableInt64;
+    fIdStudente: TNullableInt64;
+  private
+    // il suffisso _internal e' il nome che la classe base cerca per scrivere i parametri di uscita
+    property IdStudente_internal: TNullableInt64 read fIdStudente write fIdStudente;
+  public
+    [TParamAttribute('ID_CONTATTO_ORIENTAMENTO', ptInput, False)]
+    property IdContattoOrientamento: TNullableInt64 read fIdContattoOrientamento write fIdContattoOrientamento;
+    [TParamAttribute('ID_OPERATORE', ptInput, False)]
+    property IdOperatore: TNullableInt64 read fIdOperatore write fIdOperatore;
+    [TParamAttribute('ID_STUDENTE', ptOutput, False)]
+    property IdStudente: TNullableInt64 read fIdStudente;
+  end;
+
+  [TStoredProcedure('ORIENTAMENTO_CONTATTO_ISCRIVI_PROGETTO')]
+  {$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+  TProceduraIscriviAlProgetto = class(TzStoredProc)
+  private
+    fIdContattoOrientamento: TNullableInt64;
+    fIdProgetto: TNullableInt64;
+    fIdCorso: TNullableInt64;
+    fDataIscrizione: TNullableDate;
+    fIdOperatore: TNullableInt64;
+    fIdStudenteProgetto: TNullableInt64;
+  private
+    property IdStudenteProgetto_internal: TNullableInt64 read fIdStudenteProgetto write fIdStudenteProgetto;
+  public
+    [TParamAttribute('ID_CONTATTO_ORIENTAMENTO', ptInput, False)]
+    property IdContattoOrientamento: TNullableInt64 read fIdContattoOrientamento write fIdContattoOrientamento;
+    [TParamAttribute('ID_PROGETTO', ptInput, False)]
+    property IdProgetto: TNullableInt64 read fIdProgetto write fIdProgetto;
+    [TParamAttribute('ID_CORSO', ptInput, False)]
+    property IdCorso: TNullableInt64 read fIdCorso write fIdCorso;
+    [TParamAttribute('DATA_ISCRIZIONE', ptInput, False)]
+    property DataIscrizione: TNullableDate read fDataIscrizione write fDataIscrizione;
+    [TParamAttribute('ID_OPERATORE', ptInput, False)]
+    property IdOperatore: TNullableInt64 read fIdOperatore write fIdOperatore;
+    [TParamAttribute('ID_STUDENTE_PROGETTO', ptOutput, False)]
+    property IdStudenteProgetto: TNullableInt64 read fIdStudenteProgetto;
+  end;
+
   TOrientamento = class(TBaseDataModule)
     dlgInterazione: TzDbCardDlg;
     dlgPartecipanti: TzDbViewDlg;
+    dlgProgetto: TzDbViewDlg;
   private
     FIdAttivitaDestinatari: Int64;
     FDescrizioneDestinatari: string;
@@ -61,6 +117,7 @@ type
     procedure Orientamento_Contatti_RichiesteNewRecord(DataSet: TDataSet);
     procedure Orientamento_Contatti_InterazioniNewRecord(DataSet: TDataSet);
     procedure Orientamento_AttivitaNewRecord(DataSet: TDataSet);
+    procedure Orientamento_PercorsiNewRecord(DataSet: TDataSet);
     procedure Orientamento_ScadenzeNewRecord(DataSet: TDataSet);
     procedure DettaglioContattoModificato(DataSet: TDataSet);
     procedure ContattoSalvato(DataSet: TDataSet);
@@ -70,7 +127,7 @@ type
     procedure SezioneBesAfterOpen(DataSet: TDataSet);
     procedure SezioneAliasAfterOpen(DataSet: TDataSet);
     procedure RegistraConsultazione(const Oid: Int64; const Sezione: string);
-    procedure PreparaDestinatari(const IdEnte: Integer; const Stato, TipoRichiesta: string; const IdProgetto, IdAttivita: Int64;
+    procedure PreparaDestinatari(const IdEnte: Integer; const Stato, TipoRichiesta: string; const IdPercorso, IdAttivita: Int64;
       const SoloScadenzeNonRispettate, Promozionale: boolean; const Descrizione: string);
     function EnteElencoContatti: Integer;
     procedure PartecipanteModificato(DataSet: TDataSet);
@@ -86,7 +143,9 @@ type
   public
     // azioni della form
     procedure RegistraInterazione;
-    procedure ConvertiInStudente;
+    // Mantis #356 - 2026-11-30: l'iscrizione e' in due passi, prima la scheda studente poi il progetto
+    procedure CreaSchedaStudente;
+    procedure IscriviAlProgetto;
     procedure DestinatariAttivitaSelezionata;
     procedure DestinatariScadenzeNonRispettate;
     procedure DestinatariStessoStato;
@@ -122,6 +181,8 @@ uses
 const
   STATO_NUOVO_CONTATTO = 'NUO';
   STATO_IMMATRICOLATO = 'IMM';
+  // Mantis #356 - 2026-11-30: iscritto a un progetto, dopo la scheda studente (IMM)
+  STATO_ISCRITTO = 'ISC';
   SEZIONE_BES = 'BES';
   SEZIONE_CARRIERA_ALIAS = 'CARRIERA_ALIAS';
   // Mantis #356 - 2026-11-30: valori del dominio ORIENTAMENTO_STATO_PARTECIPAZIONE usati dalle presenze
@@ -164,6 +225,9 @@ begin
   if SameText(DataSetName, 'Orientamento_Attivita') then
     DataSet.OnNewRecord := Orientamento_AttivitaNewRecord
   else
+  if SameText(DataSetName, 'Orientamento_Percorsi') then
+    DataSet.OnNewRecord := Orientamento_PercorsiNewRecord
+  else
   if SameText(DataSetName, 'Alumni_Rilevazioni_Occupazionali') then
   begin
     DataSet.AfterPost := RilevazioneModificata;
@@ -201,7 +265,8 @@ begin
     DataSet.ParamByName('ID_ENTE').AsInteger := Common.EnteDefault;
     DataSet.ParamByName('STATO').Clear;
     DataSet.ParamByName('TIPO_RICHIESTA').Clear;
-    DataSet.ParamByName('ID_PROGETTO').Clear;
+    // Mantis #356 - 2026-11-30: il filtro e' sul percorso, non piu' sul progetto
+    DataSet.ParamByName('ID_PERCORSO_ORIENTAMENTO').Clear;
     DataSet.ParamByName('ID_ATTIVITA_ORIENTAMENTO').AsLargeInt := -1;
     DataSet.ParamByName('SOLO_SCADENZE_NON_RISPETTATE').AsBoolean := False;
     DataSet.ParamByName('PROMOZIONALE').AsBoolean := False;
@@ -239,15 +304,16 @@ begin
   DataSet.FieldByName('DATA_RICHIESTA').AsDateTime := Date;
   DataSet.FieldByName('STATO_RICHIESTA').AsString := 'APE';
 
-  // il corso di interesse del contatto e' la proposta di partenza per la richiesta
+  // il percorso di interesse del contatto e' la proposta di partenza per la richiesta
   Contatti := GetDataSet('Orientamento_Contatti');
 
   // Mantis #356 - 2026-11-29: contatto assegnato in modo esplicito, come per le interazioni
   if Assigned(Contatti) and not Contatti.IsEmpty then
     DataSet.FieldByName('ID_CONTATTO_ORIENTAMENTO').AsLargeInt := Contatti.FieldByName('ID_CONTATTO_ORIENTAMENTO').AsLargeInt;
 
-  if Assigned(Contatti) and not Contatti.IsEmpty and not Contatti.FieldByName('ID_PROGETTO_INTERESSE').IsNull then
-    DataSet.FieldByName('ID_PROGETTO').Value := Contatti.FieldByName('ID_PROGETTO_INTERESSE').Value;
+  // Mantis #356 - 2026-11-30: percorso al posto del progetto
+  if Assigned(Contatti) and not Contatti.IsEmpty and not Contatti.FieldByName('ID_PERCORSO_INTERESSE').IsNull then
+    DataSet.FieldByName('ID_PERCORSO_ORIENTAMENTO').Value := Contatti.FieldByName('ID_PERCORSO_INTERESSE').Value;
 end;
 
 procedure TOrientamento.Orientamento_Contatti_InterazioniNewRecord(DataSet: TDataSet);
@@ -288,6 +354,30 @@ begin
 
   DataSet.FieldByName('GIORNI_PREAVVISO_PROMEMORIA').AsInteger := 3;
   DataSet.FieldByName('POSTI_DISPONIBILI').AsInteger := 0;
+end;
+
+procedure TOrientamento.Orientamento_PercorsiNewRecord(DataSet: TDataSet);
+var
+  EnteFiltro: TFDParam;
+  Contatti: TzFbDataSet;
+begin
+  // Mantis #356 - 2026-11-30: il percorso nuovo e' dell'ente scelto nel filtro Ente del modulo; senza filtro, dell'ente
+  // del contatto selezionato, e in mancanza anche di quello dell'ente predefinito dell'utente
+  EnteFiltro := (DataSet as TzFbDataSet).Params.FindParam('ID_ENTE');
+
+  if Assigned(EnteFiltro) and not EnteFiltro.IsNull then
+    DataSet.FieldByName('ID_ENTE').Value := EnteFiltro.Value
+  else
+  begin
+    Contatti := FindDataSet('Orientamento_Contatti');
+
+    if Assigned(Contatti) and Contatti.Active and not Contatti.IsEmpty then
+      DataSet.FieldByName('ID_ENTE').Value := Contatti.FieldByName('ID_ENTE').Value
+    else
+      DataSet.FieldByName('ID_ENTE').AsInteger := Common.EnteDefault;
+  end;
+
+  DataSet.FieldByName('ATTIVO').AsBoolean := True;
 end;
 
 procedure TOrientamento.Orientamento_ScadenzeNewRecord(DataSet: TDataSet);
@@ -457,44 +547,141 @@ begin
     Interazioni.Cancel;
 end;
 
-procedure TOrientamento.ConvertiInStudente;
+procedure TOrientamento.CreaSchedaStudente;
 var
   Contatti: TzFbDataSet;
-  sp: TSP_ORIENTAMENTO_CONTATTO_CONVERTI_STUDENTE;
-  IdStudenteProgetto: Int64;
+  Procedura: TProceduraCreaSchedaStudente;
 begin
+  // Mantis #356 - 2026-11-30: primo passo dell'iscrizione. Prima il pulsante Immatricola faceva tutto insieme e si
+  // rifiutava senza un progetto di interesse; ora crea solo la scheda studente (STUDENTI, BES, diario, richieste evase) e
+  // porta il contatto a IMM, anche quando i progetti non esistono ancora. L'iscrizione a un progetto e' il passo successivo
   Contatti := GetDataSet('Orientamento_Contatti');
 
   if Contatti.IsEmpty then
-    exit;
+    Exit;
 
-  if Contatti.FieldByName('STATO').AsString = STATO_IMMATRICOLATO then
-    raise Exception.Create('Il contatto risulta gia'' immatricolato.');
+  Contatti.CheckBrowseMode;
 
-  if Contatti.FieldByName('ID_PROGETTO_INTERESSE').IsNull then
-    raise Exception.Create('Indicare il percorso di interesse sulla scheda del contatto: e'' il percorso di immatricolazione.');
+  if not ConfirmYesNo(Format('Creare la scheda studente di %s?'#13#10#13#10 +
+    'Il contatto passa a Immatricolato; l''iscrizione a un progetto si fa dopo, con "Iscrivi Al Progetto".',
+    [Contatti.FieldByName('NOMINATIVO').AsString]), mtConfirmation) then
+    Exit;
 
-  if MessageDlg(Format('Immatricolare %s al percorso "%s"?', [Contatti.FieldByName('NOMINATIVO').AsString,
-    Contatti.FieldByName('DENOMINAZIONE_PROGETTO').AsString]), mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
-    exit;
-
-  sp := TSP_ORIENTAMENTO_CONTATTO_CONVERTI_STUDENTE.Create(WriteTrans);
+  Procedura := TProceduraCreaSchedaStudente.Create(WriteTrans);
   try
-    sp.ID_CONTATTO_ORIENTAMENTO := Contatti.FieldByName('ID_CONTATTO_ORIENTAMENTO').AsLargeInt;
-    sp.ID_PROGETTO := Contatti.FieldByName('ID_PROGETTO_INTERESSE').AsLargeInt;
-    sp.DATA_ISCRIZIONE := Date;
-    sp.ID_OPERATORE := Common.CurrentIdRisorsa;
-    sp.ExecuteAndCommit;
-    IdStudenteProgetto := sp.ID_STUDENTE_PROGETTO.Value;
+    Procedura.IdContattoOrientamento := Contatti.FieldByName('ID_CONTATTO_ORIENTAMENTO').AsLargeInt;
+
+    if Common.CurrentIdRisorsa > 0 then
+      Procedura.IdOperatore := Common.CurrentIdRisorsa;
+
+    Procedura.ExecuteAndCommit;
   finally
-    FreeAndNil(sp);
+    FreeAndNil(Procedura);
   end;
 
   RefreshRecord('Orientamento_Contatti', False);
   ReopenDataSet('Orientamento_Contatti_Interazioni');
   ReopenDataSet('Orientamento_Contatti_Richieste');
 
-  ShowMessage(Format('Immatricolazione registrata (iscrizione n. %d). La scheda dello studente e'' ora disponibile in Studenti.', [IdStudenteProgetto]));
+  ConfirmOk('Scheda studente creata: ora e'' disponibile in Studenti.'#13#10 +
+    'Per iscrivere il contatto a un progetto usare "Iscrivi Al Progetto".', mtInformation);
+end;
+
+procedure TOrientamento.IscriviAlProgetto;
+var
+  Contatti: TzFbDataSet;
+  ProgettiDaIscrivere: TzFbDataSet;
+  Procedura: TProceduraIscriviAlProgetto;
+  IdProgetto: Int64;
+  DenominazioneProgetto: string;
+  IdStudenteProgetto: Int64;
+begin
+  // Mantis #356 - 2026-11-30: secondo passo dell'iscrizione. La finestra elenca i progetti collegati al percorso di
+  // interesse del contatto, dello stesso ente e, se il contatto indica un anno formativo, di quell'anno; se al percorso non
+  // e' collegato nessun progetto elenca quelli dell'ente che non realizzano gia' un altro percorso, e il progetto scelto
+  // si collega al percorso (lo fa la procedura)
+  Contatti := GetDataSet('Orientamento_Contatti');
+
+  if Contatti.IsEmpty then
+    Exit;
+
+  Contatti.CheckBrowseMode;
+
+  if not Contatti.FieldByName('ID_STUDENTE_PROGETTO').IsNull then
+    raise Exception.Create('Il contatto risulta gia'' iscritto a un progetto.');
+
+  if Contatti.FieldByName('STATO').AsString <> STATO_IMMATRICOLATO then
+    raise Exception.Create('Prima va creata la scheda studente del contatto, con "Crea Scheda Studente".');
+
+  ProgettiDaIscrivere := GetDataSet('lkProgettiDaIscrivere');
+  ProgettiDaIscrivere.Close;
+  ProgettiDaIscrivere.RevertSQL(False);
+  ProgettiDaIscrivere.ParamByName('ID_ENTE').AsInteger := Contatti.FieldByName('ID_ENTE').AsInteger;
+
+  if Contatti.FieldByName('ID_PERCORSO_INTERESSE').IsNull then
+    ProgettiDaIscrivere.ParamByName('ID_PERCORSO_ORIENTAMENTO').Clear
+  else
+    ProgettiDaIscrivere.ParamByName('ID_PERCORSO_ORIENTAMENTO').AsLargeInt := Contatti.FieldByName('ID_PERCORSO_INTERESSE').AsLargeInt;
+
+  if Contatti.FieldByName('ANNO_FORMATIVO_INTERESSE').IsNull then
+    ProgettiDaIscrivere.ParamByName('ANNO_FORMATIVO').Clear
+  else
+    ProgettiDaIscrivere.ParamByName('ANNO_FORMATIVO').AsString := Contatti.FieldByName('ANNO_FORMATIVO_INTERESSE').AsString;
+
+  ProgettiDaIscrivere.Open;
+
+  // se nessun progetto e' dell'anno formativo indicato sul contatto (per esempio un contatto migrato dal vecchio progetto
+  // provvisorio), si elencano quelli del percorso di qualunque anno: l'anno e' un filtro di comodo, non un divieto
+  if ProgettiDaIscrivere.IsEmpty and not ProgettiDaIscrivere.ParamByName('ANNO_FORMATIVO').IsNull then
+  begin
+    ProgettiDaIscrivere.Close;
+    ProgettiDaIscrivere.ParamByName('ANNO_FORMATIVO').Clear;
+    ProgettiDaIscrivere.Open;
+  end;
+
+  try
+    if ProgettiDaIscrivere.IsEmpty then
+    begin
+      ConfirmOk('Non ci sono progetti a cui iscrivere il contatto.'#13#10 +
+        'Collegare i progetti al percorso (Orientamento > Tabelle > Percorsi > Progetti Collegati) oppure togliere ' +
+        'l''anno formativo dalla scheda del contatto.', mtWarning);
+      Exit;
+    end;
+
+    dlgProgetto.DataSet := ProgettiDaIscrivere;
+
+    if not dlgProgetto.Execute then
+      Exit;
+
+    IdProgetto := ProgettiDaIscrivere.FieldByName('ID_PROGETTO').AsLargeInt;
+    DenominazioneProgetto := ProgettiDaIscrivere.FieldByName('DENOMINAZIONE_PROGETTO').AsString;
+  finally
+    ProgettiDaIscrivere.Close;
+  end;
+
+  if not ConfirmYesNo(Format('Iscrivere %s al progetto "%s"?', [Contatti.FieldByName('NOMINATIVO').AsString,
+    DenominazioneProgetto]), mtConfirmation) then
+    Exit;
+
+  Procedura := TProceduraIscriviAlProgetto.Create(WriteTrans);
+  try
+    Procedura.IdContattoOrientamento := Contatti.FieldByName('ID_CONTATTO_ORIENTAMENTO').AsLargeInt;
+    Procedura.IdProgetto := IdProgetto;
+    Procedura.DataIscrizione := Date;
+
+    if Common.CurrentIdRisorsa > 0 then
+      Procedura.IdOperatore := Common.CurrentIdRisorsa;
+
+    Procedura.ExecuteAndCommit;
+    IdStudenteProgetto := Procedura.IdStudenteProgetto.Value;
+  finally
+    FreeAndNil(Procedura);
+  end;
+
+  RefreshRecord('Orientamento_Contatti', False);
+  ReopenDataSet('Orientamento_Contatti_Interazioni');
+
+  ConfirmOk(Format('Iscrizione registrata (iscrizione n. %d).', [IdStudenteProgetto]), mtInformation);
 end;
 
 procedure TOrientamento.RilevazioneModificata(DataSet: TDataSet);
@@ -557,7 +744,7 @@ begin
 end;
 
 procedure TOrientamento.PreparaDestinatari(const IdEnte: Integer; const Stato, TipoRichiesta: string;
-  const IdProgetto, IdAttivita: Int64; const SoloScadenzeNonRispettate, Promozionale: boolean; const Descrizione: string);
+  const IdPercorso, IdAttivita: Int64; const SoloScadenzeNonRispettate, Promozionale: boolean; const Descrizione: string);
 var
   Destinatari: TzFbDataSet;
 begin
@@ -577,10 +764,11 @@ begin
   else
     Destinatari.ParamByName('TIPO_RICHIESTA').AsString := TipoRichiesta;
 
-  if IdProgetto <= 0 then
-    Destinatari.ParamByName('ID_PROGETTO').Clear
+  // Mantis #356 - 2026-11-30: percorso al posto del progetto
+  if IdPercorso <= 0 then
+    Destinatari.ParamByName('ID_PERCORSO_ORIENTAMENTO').Clear
   else
-    Destinatari.ParamByName('ID_PROGETTO').AsLargeInt := IdProgetto;
+    Destinatari.ParamByName('ID_PERCORSO_ORIENTAMENTO').AsLargeInt := IdPercorso;
 
   if IdAttivita <= 0 then
     Destinatari.ParamByName('ID_ATTIVITA_ORIENTAMENTO').Clear
@@ -674,7 +862,7 @@ begin
   Result.Add(TComunicazioniSegnaposto.Nominativo, Destinatari.FieldByName('NOMINATIVO').AsString);
   Result.Add(TComunicazioniSegnaposto.Nome, Destinatari.FieldByName('NOME').AsString);
   Result.Add(TComunicazioniSegnaposto.Cognome, Destinatari.FieldByName('COGNOME').AsString);
-  Result.Add(TComunicazioniSegnaposto.Corso, Destinatari.FieldByName('DENOMINAZIONE_PROGETTO').AsString);
+  Result.Add(TComunicazioniSegnaposto.Corso, Destinatari.FieldByName('DENOMINAZIONE_PERCORSO').AsString);
   Result.Add(TComunicazioniSegnaposto.AnnoFormativo, Destinatari.FieldByName('ANNO_FORMATIVO').AsString);
   Result.Add(TComunicazioniSegnaposto.DataOggi, DateToStr(Date));
   Result.Add(TComunicazioniSegnaposto.Operatore, SMTPServerParams.From);

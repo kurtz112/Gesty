@@ -43,7 +43,8 @@ type
   TFormOrientamento = class(TBaseForm)
     ActionList: TActionList;
     RegistraInterazione: TAction;
-    ConvertiInStudente: TAction;
+    CreaSchedaStudente: TAction;
+    IscriviAlProgetto: TAction;
     DestinatariAttivita: TAction;
     DestinatariScadenze: TAction;
     DestinatariStato: TAction;
@@ -54,7 +55,8 @@ type
     SegnaAssenti: TAction;
     TuttiPresenti: TAction;
     procedure RegistraInterazioneExecute(Sender: TObject);
-    procedure ConvertiInStudenteExecute(Sender: TObject);
+    procedure CreaSchedaStudenteExecute(Sender: TObject);
+    procedure IscriviAlProgettoExecute(Sender: TObject);
     procedure DestinatariAttivitaExecute(Sender: TObject);
     procedure DestinatariScadenzeExecute(Sender: TObject);
     procedure DestinatariStatoExecute(Sender: TObject);
@@ -109,10 +111,18 @@ begin
   Orientamento.RegistraInterazione;
 end;
 
-procedure TFormOrientamento.ConvertiInStudenteExecute(Sender: TObject);
+// Mantis #356 - 2026-11-30: l'iscrizione e' in due passi, prima la scheda studente poi il progetto
+
+procedure TFormOrientamento.CreaSchedaStudenteExecute(Sender: TObject);
 begin
   inherited;
-  Orientamento.ConvertiInStudente;
+  Orientamento.CreaSchedaStudente;
+end;
+
+procedure TFormOrientamento.IscriviAlProgettoExecute(Sender: TObject);
+begin
+  inherited;
+  Orientamento.IscriviAlProgetto;
 end;
 
 procedure TFormOrientamento.DestinatariAttivitaExecute(Sender: TObject);

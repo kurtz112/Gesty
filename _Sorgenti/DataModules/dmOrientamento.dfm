@@ -13,4 +13,11 @@ inherited Orientamento: TOrientamento
     Left = 128
     Top = 64
   end
+  object dlgProgetto: TzDbViewDlg
+    Caption = 'Iscrivi Al Progetto'
+    ToolActions = <>
+    Options = []
+    Left = 128
+    Top = 120
+  end
 end
