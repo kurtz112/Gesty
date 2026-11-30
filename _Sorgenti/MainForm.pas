@@ -647,6 +647,7 @@ uses
   ConfigModule,
   zSystem,
   zSystem.Patcher,
+  zEtichettaConnessione,
   zMsg,
   Base_DataModule,
   zBaseLib,
@@ -1380,6 +1381,12 @@ begin
     BaseStatusBar.Panels[i].Width := 10 + BaseStatusBar.Canvas.TextWidth(BaseStatusBar.Panels[i].Text);
 
   BaseStatusBar.Panels[5].Visible := Config.zSystem.IsAdmin;
+
+  // ZC 30.11.2026: etichetta della connessione (produzione o prova) in
+  // evidenza: banda sotto i menu, prefisso del titolo, pannello della
+  // connessione
+  if Assigned(Config) then
+    TzEtichettaConnessione.Applica(Self, Config.zSystem.zSecurity, BaseStatusBar.Panels[4]);
 end;
 
 procedure TMain.AllegatiExecute(Sender: TObject);
