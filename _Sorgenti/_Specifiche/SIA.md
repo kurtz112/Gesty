@@ -1,8 +1,8 @@
 ---
 area: SIA
 progetto: Gesty
-aggiornato: 2026-11-28
-rilascio: OUT/20261106-macrogruppi-e-residui-sia-codebri/009
+aggiornato: 2026-11-30
+rilascio: Ticket_Gesty/372 - [EMAIL ESTERNA] Ticket 368/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -19,14 +19,14 @@ carattere_titoli: "Calibri Light"
 
 # SIA - Servizio Inclusione Adulti
 
-Questa specifica descrive i macrogruppi del modulo SIA, i filtri sulla barra di Interventi, Finanziamenti e Riepilogo fatture, il macrogruppo proposto dall'assistente sociale, la coerenza di macrogruppo fra intervento e coperture, i trasferimenti fra quote, il consuntivo delle coperture e il riepilogo dei residui per comune (modulo LZ `SIA_ServizioInclusioneAdulti`, form `TFormSIA_ServizioInclusioneAdulti`). Il resto del modulo (fatture, rendicontazione) si aggiunge quando un lavoro lo toccherà.
+Questa specifica descrive i macrogruppi del modulo SIA, i filtri sulla barra di Interventi, Finanziamenti e Riepilogo fatture, il macrogruppo proposto dall'assistente sociale, la coerenza di macrogruppo fra intervento e coperture, la scelta del finanziamento di una copertura e il colore dei macrogruppi, i trasferimenti fra quote, il consuntivo delle coperture e il riepilogo dei residui per comune (modulo LZ `SIA_ServizioInclusioneAdulti`, form `TFormSIA_ServizioInclusioneAdulti`). Il resto del modulo (fatture, rendicontazione) si aggiunge quando un lavoro lo toccherà.
 
 **Fuori da questa specifica:** la coerenza fra comune dell'intervento e comune del finanziamento non è un vincolo: la decisione aspetta la risposta del cliente sui voucher di gruppo, e intanto il riepilogo dei residui la segnala come anomalia (GESTY-SIA-019). Vedi `OUT\20261106-macrogruppi-e-residui-sia-codebri`.
 
-**Origine.** Scritta il 2026-11-06 per il rilascio dei macrogruppi, riconsegnata il 2026-11-08 con il rilascio 003, che riprende senza modifiche il 001 scartato perché prematuro. La migrazione è stata provata su una copia di produzione di CODEBRI. Il 2026-11-23, con il rilascio 006, si aggiungono i requisiti GESTY-SIA-008..013 sulla richiesta del cliente dello stesso giorno: ogni intervento è coperto solo dalla quota Comuni o solo dalla quota Equipe, e il macrogruppo si ricava dall'assistente sociale. Il 2026-11-28, con il rilascio 009 (che sostituisce il 008, mai sigillato), si aggiungono i requisiti GESTY-SIA-014..020 sulle risposte del cliente del 27/11 alla proposta dell'08/11: trasferimenti fra quote, consuntivo calcolato e bloccabile, residuo sul disponibile, riepilogo dei residui per comune e migrazione dei trasferimenti 2026 di CODEBRI.
+**Origine.** Scritta il 2026-11-06 per il rilascio dei macrogruppi, riconsegnata il 2026-11-08 con il rilascio 003, che riprende senza modifiche il 001 scartato perché prematuro. La migrazione è stata provata su una copia di produzione di CODEBRI. Il 2026-11-23, con il rilascio 006, si aggiungono i requisiti GESTY-SIA-008..013 sulla richiesta del cliente dello stesso giorno: ogni intervento è coperto solo dalla quota Comuni o solo dalla quota Equipe, e il macrogruppo si ricava dall'assistente sociale. Il 2026-11-28, con il rilascio 009 (che sostituisce il 008, mai sigillato), si aggiungono i requisiti GESTY-SIA-014..020 sulle risposte del cliente del 27/11 alla proposta dell'08/11: trasferimenti fra quote, consuntivo calcolato e bloccabile, residuo sul disponibile, riepilogo dei residui per comune e migrazione dei trasferimenti 2026 di CODEBRI. Il 2026-11-30, con il rilascio `Ticket_Gesty/372 - [EMAIL ESTERNA] Ticket 368/001` (🎫 #372), si aggiungono GESTY-SIA-021 e 022: la utente confondeva le quote Comuni con quelle Equipe, che hanno descrizioni quasi uguali.
 
 ## GESTY-SIA-001 I macrogruppi stanno in una tabella
-I macrogruppi sono le righe di `SIA_MACROGRUPPI`: codice, descrizione, quota percentuale (solo informativa, nessun calcolo la usa), ordine e note. Il cliente ne aggiunge altri dalla voce «Macrogruppi» di «Tabelle SIA», senza modifiche al programma. Le righe iniziali sono `EQUIPE` (30%) e `COMUNI` (70%).
+I macrogruppi sono le righe di `SIA_MACROGRUPPI`: codice, descrizione, quota percentuale (solo informativa, nessun calcolo la usa), ordine, predefinito, colore (GESTY-SIA-022) e note. Il cliente ne aggiunge altri dalla voce «Macrogruppi» di «Tabelle SIA», senza modifiche al programma. Le righe iniziali sono `EQUIPE` (30%) e `COMUNI` (70%).
 
 ## GESTY-SIA-002 Ogni finanziamento appartiene a un macrogruppo
 `SIA_FINANZIAMENTI.MACROGRUPPO_SIA` è obbligatorio: ogni quota appartiene a un solo gruppo.
@@ -176,3 +176,34 @@ Il riepilogo segnala, per gruppo e per copertura: residuo negativo; copertura su
 
 ## GESTY-SIA-020 Migrazione dei trasferimenti di Codebri (rilascio 009)
 Lo script dati per CODEBRI registra come righe i trasferimenti 2026 del 19/05 (3.000,00 € Equipe → Comune Limbiate), 17/07 (4.000,00 € Equipe → Comune Muggiò), 12/10 (218,56 € ciascuna dalle quote Equipe di Varedo, Muggiò e Desio a quella di Cesano), 14/10 (2.000,00 € Equipe → Comune Muggiò) e 18/11 (1.399,51 € Comune Varedo → Comune Nova Milanese). I trasferimenti dall'Equipe escono dalla quota CUP 2024. Dove gli importi contenevano già il trasferimento (19/05 e 17/07), sono riportati agli assegnati. Lo script si può rilanciare: un trasferimento già registrato non si duplica.
+
+## GESTY-SIA-021 La tendina del finanziamento propone solo il macrogruppo dell'intervento
+Nella scheda della copertura la tendina del finanziamento elenca solo le quote del macrogruppo dell'intervento, con le colonne Finanziamento, Macrogruppo, Comune, Residuo e validità; l'ordine è quello di prima, prima le quote con residuo positivo e poi per descrizione. Se l'intervento non ha macrogruppo elenca tutte le quote. Il macrogruppo si legge dall'intervento selezionato, non dalla copertura. La tendina non controlla il comune (vedi «Fuori da questa specifica»). Il controllo al salvataggio di GESTY-SIA-011 resta: la tendina evita l'errore, il controllo lo ferma se arriva per altre strade.
+
+### Scenario: copertura di un intervento Equipe
+- **Dato** un intervento di macrogruppo Equipe
+- **Quando** si aggiunge una copertura e si apre la tendina del finanziamento
+- **Allora** la tendina elenca solo le quote Equipe
+
+### Scenario: copertura di un intervento Comuni
+- **Dato** un intervento di macrogruppo Comuni
+- **Quando** si aggiunge una copertura e si apre la tendina del finanziamento
+- **Allora** la tendina elenca solo le quote Comuni
+
+### Scenario: intervento senza macrogruppo
+- **Dato** un intervento senza macrogruppo
+- **Quando** si aggiunge una copertura e si apre la tendina del finanziamento
+- **Allora** la tendina elenca le quote di tutti i macrogruppi, con la colonna Macrogruppo
+
+### Scenario: copertura esistente aperta in modifica
+- **Dato** una copertura già salvata
+- **Quando** la si apre in modifica
+- **Allora** il finanziamento compare per descrizione
+
+## GESTY-SIA-022 Colore del macrogruppo
+Ogni macrogruppo ha un colore (`SIA_MACROGRUPPI.COLORE`), scelto nella scheda della tabella Macrogruppi. Il colore compare come riquadro nella colonna Colore della griglia delle coperture dell'intervento, accanto al finanziamento, e dell'elenco dei finanziamenti; nelle coperture è quello del macrogruppo del finanziamento. Nella tendina del finanziamento il colore non compare: le tendine dei lookup non disegnano le colonne colore, e lì basta la colonna Macrogruppo. Lo script del rilascio del 🎫 #372 assegna MediumSeaGreen ai Comuni e DarkOrange all'Equipe, solo se il colore non è già scelto. Una copertura appena inserita mostra subito descrizione, macrogruppo e colore del finanziamento scelto.
+
+### Scenario: coperture miste
+- **Dato** l'intervento 98197 con una copertura sulla quota Comuni di Cesano e una sulla quota Equipe di Cesano Maderno
+- **Quando** si apre la linguetta Coperture
+- **Allora** la prima riga ha il riquadro verde e la seconda quello arancione
