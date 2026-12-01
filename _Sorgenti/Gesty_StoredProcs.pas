@@ -21331,7 +21331,7 @@ TSP_orientamento_Comunicazioni_Destinatari = class (TzStoredProc)
     fId_Ente: TNullableInt64;
     fStato: TNullableString;
     fTipo_Richiesta: TNullableString;
-    fId_Progetto: TNullableInt64;
+    fId_Percorso_Orientamento: TNullableInt64;
     fId_Attivita_Orientamento: TNullableInt64;
     fSolo_Scadenze_Non_Rispettate: TNullableBoolean;
     fPromozionale: TNullableBoolean;
@@ -21342,7 +21342,7 @@ TSP_orientamento_Comunicazioni_Destinatari = class (TzStoredProc)
     fCognome: TNullableString;
     fE_Mail: TNullableString;
     fStato_Contatto: TNullableString;
-    fDenominazione_Progetto: TNullableString;
+    fDenominazione_Percorso: TNullableString;
     fAnno_Formativo: TNullableString;
     fConsenso_Promozionale: TNullableBoolean;
     fScadenze_Non_Rispettate: TNullableInt64;
@@ -21356,7 +21356,7 @@ TSP_orientamento_Comunicazioni_Destinatari = class (TzStoredProc)
     property Cognome_internal: TNullableString read fCognome write fCognome;
     property E_Mail_internal: TNullableString read fE_Mail write fE_Mail;
     property Stato_Contatto_internal: TNullableString read fStato_Contatto write fStato_Contatto;
-    property Denominazione_Progetto_internal: TNullableString read fDenominazione_Progetto write fDenominazione_Progetto;
+    property Denominazione_Percorso_internal: TNullableString read fDenominazione_Percorso write fDenominazione_Percorso;
     property Anno_Formativo_internal: TNullableString read fAnno_Formativo write fAnno_Formativo;
     property Consenso_Promozionale_internal: TNullableBoolean read fConsenso_Promozionale write fConsenso_Promozionale;
     property Scadenze_Non_Rispettate_internal: TNullableInt64 read fScadenze_Non_Rispettate write fScadenze_Non_Rispettate;
@@ -21373,8 +21373,8 @@ TSP_orientamento_Comunicazioni_Destinatari = class (TzStoredProc)
     [TParamAttribute('TIPO_RICHIESTA', ptInput, False)]
     property Tipo_Richiesta: TNullableString read fTipo_Richiesta write fTipo_Richiesta;
     //
-    [TParamAttribute('ID_PROGETTO', ptInput, False)]
-    property Id_Progetto: TNullableInt64 read fId_Progetto write fId_Progetto;
+    [TParamAttribute('ID_PERCORSO_ORIENTAMENTO', ptInput, False)]
+    property Id_Percorso_Orientamento: TNullableInt64 read fId_Percorso_Orientamento write fId_Percorso_Orientamento;
     //
     [TParamAttribute('ID_ATTIVITA_ORIENTAMENTO', ptInput, False)]
     property Id_Attivita_Orientamento: TNullableInt64 read fId_Attivita_Orientamento write fId_Attivita_Orientamento;
@@ -21406,8 +21406,8 @@ TSP_orientamento_Comunicazioni_Destinatari = class (TzStoredProc)
     [TParamAttribute('STATO_CONTATTO', ptOutput, False)]
     property Stato_Contatto: TNullableString read fStato_Contatto;
     //
-    [TParamAttribute('DENOMINAZIONE_PROGETTO', ptOutput, False)]
-    property Denominazione_Progetto: TNullableString read fDenominazione_Progetto;
+    [TParamAttribute('DENOMINAZIONE_PERCORSO', ptOutput, False)]
+    property Denominazione_Percorso: TNullableString read fDenominazione_Percorso;
     //
     [TParamAttribute('ANNO_FORMATIVO', ptOutput, False)]
     property Anno_Formativo: TNullableString read fAnno_Formativo;
@@ -21453,9 +21453,30 @@ TSP_orientamento_Contatto_Cambia_Stato = class (TzStoredProc)
     property Note: TStringList read fNote write SetNote;
 end;
 
-[TStoredProcedure('ORIENTAMENTO_CONTATTO_CONVERTI_STUDENTE', True)]
+[TStoredProcedure('ORIENTAMENTO_CONTATTO_CREA_STUDENTE')]
 {$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
-TSP_orientamento_Contatto_Converti_Studente = class (TzStoredProc)
+TSP_orientamento_Contatto_Crea_Studente = class (TzStoredProc)
+  private
+    fId_Contatto_Orientamento: TNullableInt64;
+    fId_Operatore: TNullableInt64;
+    fId_Studente: TNullableInt64;
+  private
+    property Id_Studente_internal: TNullableInt64 read fId_Studente write fId_Studente;
+  public
+    //
+    [TParamAttribute('ID_CONTATTO_ORIENTAMENTO', ptInput, False)]
+    property Id_Contatto_Orientamento: TNullableInt64 read fId_Contatto_Orientamento write fId_Contatto_Orientamento;
+    //
+    [TParamAttribute('ID_OPERATORE', ptInput, False)]
+    property Id_Operatore: TNullableInt64 read fId_Operatore write fId_Operatore;
+    //
+    [TParamAttribute('ID_STUDENTE', ptOutput, False)]
+    property Id_Studente: TNullableInt64 read fId_Studente;
+end;
+
+[TStoredProcedure('ORIENTAMENTO_CONTATTO_ISCRIVI_PROGETTO')]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_orientamento_Contatto_Iscrivi_Progetto = class (TzStoredProc)
   private
     fId_Contatto_Orientamento: TNullableInt64;
     fId_Progetto: TNullableInt64;
