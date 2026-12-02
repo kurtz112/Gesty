@@ -204,8 +204,11 @@ type
 
   /// Classificazione best-effort dell'errore server (il messaggio leggibile
   /// resta la fonte di verità; questa enum serve solo per log/routing).
+  // Mantis #377 - 2026-12-02: setImportazioneInCorso, SIUF rifiuta un invio
+  // mentre ne sta ancora elaborando uno della stessa sezione. Resta prima di
+  // setAltro, che deve rimanere l'ultimo valore.
   TSiufErroreTipo = (setNessuno, setUserNonEsiste, setIntervalloDateTroppoAmpio, setSezioneInesistente, setStudenteNonCensito, setStudenteNonInLezione, setDocenteNonDelCorso, setDocenteNonInLezione, setLezioneNonTrovata, setDataFuoriIntervallo,
-    setMinutiNonCorrispondenti, setAssenzaGiustificataNonZero, setValidationError, setErroreTrasporto, setAltro);
+    setMinutiNonCorrispondenti, setAssenzaGiustificataNonZero, setValidationError, setErroreTrasporto, setImportazioneInCorso, setAltro);
 
   TSiufErroreTipoHelper = record helper for TSiufErroreTipo
   public
@@ -450,6 +453,8 @@ begin
       Result := 'Validation Error';
     setErroreTrasporto:
       Result := 'Errore Trasporto';
+    setImportazioneInCorso:
+      Result := 'Importazione In Corso'; // Mantis #377 - 2026-12-02: entra in TIPO_ERRORE (VARCHAR(50))
   else
     Result := 'Altro';
   end;

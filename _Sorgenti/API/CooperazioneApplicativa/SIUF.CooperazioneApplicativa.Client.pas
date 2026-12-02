@@ -16,11 +16,20 @@ type
   private
     FConfig: TSiufCoopConfig;
     function WrapBase64(const AInnerJson: string): string;
-    function ParseEsito(const AResponseBody: string; AStatus: Integer): TSiufEsito;
     function ClassificaErrore(const AMessaggio: string): TSiufErroreTipo;
     function ParseDettaglioErrore(const AMessaggio: string; ATipo: TSiufErroreTipo): TSiufDettaglioErrore;
   public
+    const
+      // Mantis #377 - 2026-12-02: attesa della risposta di SIUF. Con il valore
+      // predefinito del client HTTP (60 secondi) Gesty abbandonava invii che
+      // SIUF portava comunque a termine, e la ripetizione immediata veniva
+      // rifiutata con "e' gia' in corso un'importazione".
+      TEMPO_ATTESA_RISPOSTA_MS = 180000;
+      TEMPO_ATTESA_CONNESSIONE_MS = 10000;
+  public
     constructor Create(const AConfig: TSiufCoopConfig);
+    /// Interpreta la risposta di SIUF. Pubblica per i test (Mantis #377).
+    function ParseEsito(const AResponseBody: string; AStatus: Integer): TSiufEsito;
     /// Serializza, codifica, invia. Solleva ESiufCoopError su errore di trasporto.
     function Invia(APayload: TSiufPayload): TSiufEsito;
     /// Solo serializzazione+Base64, utile per debug/log senza inviare
@@ -193,7 +202,12 @@ begin
                       if Pos('assenze giustificate', M) > 0 then
                         Result := setAssenzaGiustificataNonZero
                       else
-                        Result := setAltro;
+                        // Mantis #377 - 2026-12-02: "Per la sezione N e' gia' in
+                        // corso un'importazione. Si prega di riprovare piu' tardi."
+                        if Pos('in corso un''importazione', M) > 0 then
+                          Result := setImportazioneInCorso
+                        else
+                          Result := setAltro;
 end;
 
 function TSiufCoopClient.ParseDettaglioErrore(const AMessaggio: string; ATipo: TSiufErroreTipo): TSiufDettaglioErrore;
@@ -206,6 +220,10 @@ begin
     setSezioneInesistente:
       begin
         Result.Sezione := ExtractBetween(AMessaggio, 'la sezione ', ' non risulta');
+      end;
+    setImportazioneInCorso:
+      begin
+        Result.Sezione := ExtractBetween(AMessaggio, 'per la sezione ', ' e''');
       end;
     setStudenteNonCensito:
       begin
@@ -315,8 +333,8 @@ begin
     Http.CustomHeaders['USERNAME'] := FConfig.Username;
     Http.CustomHeaders['CODE'] := FConfig.Code;
 
-    // per test
-    Http.ConnectionTimeout := 10000;
+    Http.ConnectionTimeout := TEMPO_ATTESA_CONNESSIONE_MS;
+    Http.ResponseTimeout := TEMPO_ATTESA_RISPOSTA_MS; // Mantis #377 - 2026-12-02
 
     Body := TStringStream.Create(BuildBody(APayload), TEncoding.UTF8);
     try

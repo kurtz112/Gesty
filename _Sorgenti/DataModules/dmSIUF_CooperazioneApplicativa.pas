@@ -545,7 +545,16 @@ begin
   end;
 
   if ErroreTrasporto <> '' then
+  begin
+    // Mantis #377 - 2026-12-02: dopo un timeout SIUF puo' aver ricevuto i dati
+    // e starli ancora elaborando; ripetere subito l'invio viene rifiutato con
+    // "e' gia' in corso un'importazione".
+    if Pos('timeout', LowerCase(ErroreTrasporto)) > 0 then
+      ErroreTrasporto := ErroreTrasporto + sLineBreak + sLineBreak +
+        'SIUF potrebbe aver ricevuto i dati e starli ancora elaborando: prima di ripetere l''invio ' +
+        'attendere qualche minuto e controllare sul portale SIUF se le presenze sono arrivate.';
     MessageDlg('Invio interrotto per un errore di comunicazione con SIUF:' + sLineBreak + sLineBreak + ErroreTrasporto, mtError, [mbOK], 0);
+  end;
 end;
 
 procedure TSIUF_CooperazioneApplicativa.MostraRiepilogo(const AEsito: TSiufExportEsito);
@@ -567,6 +576,13 @@ begin
         Sb.AppendLine('    OK - ' + C.Esito.MESSAGGIO) // testo puro: il simbolo Unicode '✓' e' arrivato a video corrotto ("âœ“")
       else
         Sb.AppendLine('    KO - ' + C.Esito.MESSAGGIO); // idem per '✗'
+
+      // Mantis #377 - 2026-12-02: il messaggio di SIUF non dice cosa fare.
+      if C.Esito.Tipo = setImportazioneInCorso then
+      begin
+        Sb.AppendLine('    SIUF sta ancora elaborando un invio precedente di questa sezione (di solito quello appena interrotto per timeout).');
+        Sb.AppendLine('    Riprovare fra qualche minuto; se il blocco dura piu'' di un''ora, segnalarlo all''assistenza SIUF.');
+      end;
 
       if C.ErroreLocale <> '' then
         Sb.AppendLine('    Errore locale: ' + C.ErroreLocale);

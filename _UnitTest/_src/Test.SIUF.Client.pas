@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-10-03
+// Ultima modifica: 2026-12-02
 // ---------------------------------------------------------------------------
 
 unit Test.SIUF.Client;
@@ -50,6 +50,15 @@ type
     procedure Body_PayloadBase64DelJsonInterno;
     [Test]
     procedure Body_CaratteriAccentati_InUtf8;
+    // Mantis #377 - 2026-12-02: risposta "importazione gia' in corso"
+    [Test]
+    procedure ParseEsito_ImportazioneInCorso_TipoDedicato;
+    // Mantis #377 - 2026-12-02: risposta di successo, nessun tipo di errore
+    [Test]
+    procedure ParseEsito_Successo_NessunErrore;
+    // Mantis #377 - 2026-12-02: un testo sconosciuto resta "Altro"
+    [Test]
+    procedure ParseEsito_MessaggioSconosciuto_Altro;
   end;
 
 implementation
@@ -235,6 +244,39 @@ begin
   finally
     Interno.Free;
   end;
+end;
+
+// Mantis #377 - 2026-12-02: SIUF rifiuta l'invio perche' ne sta ancora
+// elaborando uno della stessa sezione; testo copiato dal registro degli invii
+procedure TTestSiufClient.ParseEsito_ImportazioneInCorso_TipoDedicato;
+var
+  Esito: TSiufEsito;
+begin
+  Esito := FClient.ParseEsito('{"esitoCaricamento":false,"messaggio":"Per la sezione 196355 e'' gia'' in corso un''importazione. Si prega di riprovare piu'' tardi."}', 200);
+  Assert.IsFalse(Esito.EsitoCaricamento);
+  Assert.AreEqual(Ord(setImportazioneInCorso), Ord(Esito.Tipo));
+  Assert.AreEqual('196355', Esito.DettaglioErrore.Sezione);
+  Assert.AreEqual('Importazione In Corso', Esito.Tipo.ToString);
+end;
+
+// Mantis #377 - 2026-12-02: il tipo nuovo non deve toccare gli invii riusciti
+procedure TTestSiufClient.ParseEsito_Successo_NessunErrore;
+var
+  Esito: TSiufEsito;
+begin
+  Esito := FClient.ParseEsito('{"esitoCaricamento":true,"messaggio":"Importazione eseguita con successo"}', 200);
+  Assert.IsTrue(Esito.EsitoCaricamento);
+  Assert.AreEqual(Ord(setNessuno), Ord(Esito.Tipo));
+end;
+
+// Mantis #377 - 2026-12-02: il tipo nuovo non deve catturare altri testi
+procedure TTestSiufClient.ParseEsito_MessaggioSconosciuto_Altro;
+var
+  Esito: TSiufEsito;
+begin
+  Esito := FClient.ParseEsito('{"esitoCaricamento":false,"messaggio":"testo mai visto"}', 200);
+  Assert.IsFalse(Esito.EsitoCaricamento);
+  Assert.AreEqual(Ord(setAltro), Ord(Esito.Tipo));
 end;
 
 initialization

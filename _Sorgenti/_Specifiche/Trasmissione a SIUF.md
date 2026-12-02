@@ -1,8 +1,8 @@
 ---
 area: Trasmissione a SIUF
 progetto: Gesty
-aggiornato: 2026-11-17
-rilascio: OUT/20261030-specifiche-vive-dei-progetti/013
+aggiornato: 2026-12-02
+rilascio: Ticket_Gesty/377 - Problema con cooperazione/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -201,6 +201,8 @@ SIUF confronta materia e contenuti con il calendario della lezione. Prima dell'i
 ## GESTY-SIU-013 Blocchi di invio
 Le righe si raggruppano per progetto e sezione, si ordinano per data e si spezzano in blocchi che coprono al massimo tre giorni consecutivi a partire dal primo giorno con presenze, perché SIUF non accetta intervalli più lunghi. Ogni blocco è una chiamata a sé, con il proprio controllo preventivo: un errore in un blocco ferma tutto quel blocco (tutti gli studenti della sezione in quei giorni) ma non gli altri (ticket 110). Un errore di comunicazione con SIUF interrompe l'invio dei blocchi successivi; quelli già spediti restano. "Annulla" ferma l'invio dopo il blocco in corso. Il limite dei tre giorni si applica anche al tirocinio, per scelta prudente (ticket 100).
 
+Gesty aspetta la risposta di ogni blocco fino a tre minuti (ticket 377). Scaduto il tempo, il blocco è registrato come "Errore Trasporto", ma SIUF può averlo ricevuto e starlo ancora elaborando: dal novembre 2026 SIUF rifiuta un nuovo invio della stessa sezione finché il precedente non è finito, con "Per la sezione ... e' gia' in corso un'importazione. Si prega di riprovare piu' tardi.". Per questo il messaggio di interruzione per timeout invita ad aspettare e a controllare sul portale prima di ripetere, e il riepilogo spiega il rifiuto di SIUF. Un blocco che dura ore è un'importazione rimasta appesa su SIUF: la sblocca solo l'assistenza SIUF.
+
 ### Scenario: cinque giorni
 - **Dato** presenze di una sezione dal 21 al 25/09
 - **Quando** si invia
@@ -211,8 +213,13 @@ Le righe si raggruppano per progetto e sezione, si ordinano per data e si spezza
 - **Quando** si invia
 - **Allora** il primo è registrato con il suo esito, il secondo come "Errore Trasporto", il terzo non parte e compare "Invio interrotto per un errore di comunicazione con SIUF: ..."
 
+### Scenario: ripetizione subito dopo un timeout
+- **Dato** un blocco della sezione 196355 interrotto per timeout, che SIUF sta ancora elaborando
+- **Quando** l'operatrice ripete subito l'invio
+- **Allora** il messaggio di interruzione aveva già suggerito di attendere qualche minuto e di controllare il portale; SIUF rifiuta il nuovo invio, il registro lo classifica "Importazione In Corso" con la sezione 196355, e il riepilogo spiega di riprovare fra qualche minuto e di segnalare all'assistenza SIUF un blocco che dura più di un'ora
+
 ## GESTY-SIU-014 Registro degli invii
-Ogni blocco tentato lascia una riga in `SIUF_COOPERAZIONE_APPLICATIVA_INVII`: momento, ente, utente, sezione, periodo, numero di studenti, codici di tipologia contenuti (`TIPOLOGIE_INVIATE`, ticket 251), esito, stato HTTP, tipo di errore e messaggio. Anche un blocco fermato dal controllo preventivo è registrato, con esito negativo e tipo "Validation Error". Il tracciato spedito e la risposta di SIUF si conservano come allegati dell'invio. Il tipo di errore è ricavato dal testo della risposta di SIUF (utente inesistente, intervallo troppo ampio, sezione inesistente, studente non censito o non nella lezione, docente non del corso o non nella lezione, lezione non trovata, data fuori intervallo, minuti non corrispondenti, assenze giustificate); un testo non riconosciuto è "Altro". A fine invio compare il riepilogo per blocco, con esito, messaggio e percorso dei due file, su più righe.
+Ogni blocco tentato lascia una riga in `SIUF_COOPERAZIONE_APPLICATIVA_INVII`: momento, ente, utente, sezione, periodo, numero di studenti, codici di tipologia contenuti (`TIPOLOGIE_INVIATE`, ticket 251), esito, stato HTTP, tipo di errore e messaggio. Anche un blocco fermato dal controllo preventivo è registrato, con esito negativo e tipo "Validation Error". Il tracciato spedito e la risposta di SIUF si conservano come allegati dell'invio. Il tipo di errore è ricavato dal testo della risposta di SIUF (utente inesistente, intervallo troppo ampio, sezione inesistente, studente non censito o non nella lezione, docente non del corso o non nella lezione, lezione non trovata, data fuori intervallo, minuti non corrispondenti, assenze giustificate, importazione già in corso sulla sezione: ticket 377); un testo non riconosciuto è "Altro". A fine invio compare il riepilogo per blocco, con esito, messaggio e percorso dei due file, su più righe.
 
 ### Scenario: blocco rifiutato prima di partire
 - **Dato** un blocco con una tipologia non mappata
