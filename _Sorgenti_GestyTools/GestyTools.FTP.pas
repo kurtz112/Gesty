@@ -49,8 +49,14 @@ type
     SocketTls: TIdSSLIOHandlerSocketBase;
     FProgressCallback: TFtpProgressCallback;
     FWorkCountMax: Int64;
+    // byte del file scritti sul canale dati nell'invio in corso
+    FByteInviati: Int64;
     procedure FtpWorkBegin(ASender: TObject; AWorkMode: TWorkMode; AWorkCountMax: Int64);
     procedure FtpWork(ASender: TObject; AWorkMode: TWorkMode; AWorkCount: Int64);
+    procedure InviaFile(const SrcFileName, DestFileName: string; ProgressCallback: TFtpProgressCallback);
+    procedure ScollegaDopoErrore;
+    procedure Riconnetti(const CartellaRemota: string);
+    function FileRemotoCompleto(const CartellaRemota, DestFileName: string; const DimensioneLocale: Int64): boolean;
   public
     procedure Connect;
     procedure Disconnect;
@@ -80,12 +86,25 @@ var
 implementation
 
 uses
+  System.IOUtils,
+  System.Diagnostics,
+  IdException,
   IdReplyRFC,
   zWaitFrm,
+  GestyTools.Log,
   GestyTools.Config;
 
 {%CLASSGROUP 'Vcl.Controls.TControl'}
 {$R *.dfm}
+
+const
+  // Mantis #376 - 2026-12-02: mantenimento del canale di controllo durante i
+  // trasferimenti e nuovi tentativi dell'invio. Fissi nel codice e non nella
+  // configurazione: servono a reggere la rete, non a essere regolati cliente per cliente
+  MantenimentoAttesaIniziale = 30000;
+  MantenimentoIntervallo = 10000;
+  TentativiInvio = 3;
+  PausaFraTentativi = 5000;
 { TFtpParams }
 
 procedure TFtpParams.Init;
@@ -148,6 +167,16 @@ begin
     IdFTP.IOHandler := SocketTls;
     IdFTP.UseTLS := params.UseTLS;
     IdFTP.DataPortProtection := ftpdpsPrivate; // https://codeverge.com/embarcadero.delphi.tools/indy-10-ftp-over-tls/2031297
+
+    // Mantis #376 - 2026-12-02: pacchetti di mantenimento TCP sul canale di controllo
+    // per tutta la durata di ogni trasferimento (Indy li accende all'apertura del canale
+    // dati e li spegne alla chiusura). Mentre il file passa sul canale dati, quello di
+    // controllo resta muto per minuti: un router o un firewall lo chiudeva in silenzio,
+    // la conferma finale del server (226) non arrivava piu' e Put finiva in
+    // "Read timed out" dopo 60 secondi, a file gia' inviato (Codebri #376, CAPAC #339)
+    IdFTP.NATKeepAlive.UseKeepAlive := True;
+    IdFTP.NATKeepAlive.IdleTimeMS := MantenimentoAttesaIniziale;
+    IdFTP.NATKeepAlive.IntervalMS := MantenimentoIntervallo;
 
     IdFTP.Connect;
 
@@ -283,6 +312,9 @@ end;
 
 procedure TFTP.FtpWork(ASender: TObject; AWorkMode: TWorkMode; AWorkCount: Int64);
 begin
+  // AWorkCount e' la posizione cumulata del trasferimento
+  if AWorkMode = wmWrite then
+    FByteInviati := AWorkCount;
 
   if Assigned(FProgressCallback) then
     FProgressCallback(AWorkCount, FWorkCountMax);
@@ -330,32 +362,135 @@ begin
 end;
 
 procedure TFTP.Upload(const SrcFileName, DestFileName: string; ProgressCallback: TFtpProgressCallback);
+var
+  DimensioneLocale: Int64;
+  CartellaRemota: string;
+  Tentativo: integer;
+  Cronometro: TStopwatch;
 begin
   Connect;
 
-  if Assigned(ProgressCallback) then
-  begin
-    FProgressCallback := ProgressCallback;
-    FWorkCountMax := 0; // per l'upload OnWorkBegin fornisce la dimensione del file locale
+  DimensioneLocale := TFile.GetSize(SrcFileName);
 
-    IdFTP.OnWorkBegin := FtpWorkBegin;
-    IdFTP.OnWork := FtpWork;
-    try
-      IdFTP.Put(SrcFileName, DestFileName, false);
-    finally
-      IdFTP.OnWorkBegin := nil;
-      IdFTP.OnWork := nil;
-      FProgressCallback := nil;
+  // la cartella in cui lo script ha portato la connessione: una riconnessione
+  // riparte dalla cartella predefinita e la deve ritrovare
+  try
+    CartellaRemota := IdFTP.RetrieveCurrentDir;
+  except
+    on E: EIdException do
+    begin
+      CartellaRemota := '';
+      Log.ToScreen('Cartella corrente del server FTP non letta: ' + E.Message);
     end;
-  end
-  else
+  end;
+
+  // Mantis #376 - 2026-12-02: fino a tre tentativi. Dopo un errore, se il file era
+  // stato scritto tutto sul canale dati e sul server ha la stessa dimensione di quello
+  // locale, l'invio e' riuscito e si e' persa solo la conferma finale: non si ripete
+  for Tentativo := 1 to TentativiInvio do
   begin
-    StartWait('Invio del file...', true);
+    Log.ToScreen(Format('Invio FTP di %s, %d byte (tentativo %d di %d)', [ExtractFileName(SrcFileName), DimensioneLocale, Tentativo,
+      TentativiInvio]));
+    Cronometro := TStopwatch.StartNew;
+    FByteInviati := 0;
     try
-      IdFTP.Put(SrcFileName, DestFileName, false);
-    finally
-      StopWait;
+      if Tentativo > 1 then
+        Riconnetti(CartellaRemota);
+
+      InviaFile(SrcFileName, DestFileName, ProgressCallback);
+
+      Log.ToScreen(Format('Invio FTP riuscito in %d secondi: %s', [Cronometro.ElapsedMilliseconds div 1000, UltimaRisposta]));
+      Exit;
+    except
+      // errori di Indy (rete, tempo scaduto, risposte del server): possono essere
+      // passeggeri, si riprova. Gli altri salgono subito
+      on E: EIdException do
+      begin
+        Log.ToScreen(Format('Invio FTP interrotto dopo %d secondi, %d di %d byte inviati: %s: %s', [Cronometro.ElapsedMilliseconds div 1000,
+          FByteInviati, DimensioneLocale, E.ClassName, E.Message]));
+
+        ScollegaDopoErrore;
+
+        // solo se il file e' uscito per intero in questo tentativo: un file omonimo
+        // rimasto sul server da un invio precedente non deve passare per riuscito
+        if (FByteInviati >= DimensioneLocale) and FileRemotoCompleto(CartellaRemota, DestFileName, DimensioneLocale) then
+        begin
+          Log.ToScreen('Il file sul server ha la stessa dimensione di quello locale: invio riuscito, mancava solo la conferma del server');
+          Exit;
+        end;
+
+        if Tentativo = TentativiInvio then
+          Exception.RaiseOuterException(Exception.CreateFmt('Invio FTP di %s non riuscito dopo %d tentativi: %s: %s',
+            [ExtractFileName(SrcFileName), TentativiInvio, E.ClassName, E.Message]));
+
+        Sleep(PausaFraTentativi);
+      end;
     end;
+  end;
+end;
+
+procedure TFTP.InviaFile(const SrcFileName, DestFileName: string; ProgressCallback: TFtpProgressCallback);
+begin
+  // gli eventi di avanzamento sono agganciati sempre, anche senza callback:
+  // FtpWork conta i byte inviati, che servono a Upload dopo un errore
+  FProgressCallback := ProgressCallback;
+  FWorkCountMax := 0; // per l'upload OnWorkBegin fornisce la dimensione del file locale
+
+  IdFTP.OnWorkBegin := FtpWorkBegin;
+  IdFTP.OnWork := FtpWork;
+
+  if not Assigned(ProgressCallback) then
+    StartWait('Invio del file...', true);
+  try
+    IdFTP.Put(SrcFileName, DestFileName, false);
+  finally
+    if not Assigned(ProgressCallback) then
+      StopWait;
+
+    IdFTP.OnWorkBegin := nil;
+    IdFTP.OnWork := nil;
+    FProgressCallback := nil;
+  end;
+end;
+
+procedure TFTP.ScollegaDopoErrore;
+begin
+  // senza QUIT (Disconnect(False)): dopo un tempo scaduto il canale di controllo puo'
+  // essere gia' stato chiuso dal router, e il QUIT solleverebbe un altro errore.
+  // Un errore anche qui non deve coprire quello dell'invio: si scrive e si prosegue
+  try
+    IdFTP.Disconnect(False);
+  except
+    on E: EIdException do
+      Log.ToScreen('Chiusura della connessione FTP: ' + E.Message);
+  end;
+end;
+
+procedure TFTP.Riconnetti(const CartellaRemota: string);
+begin
+  Connect;
+
+  if not CartellaRemota.IsEmpty then
+    IdFTP.ChangeDir(CartellaRemota);
+end;
+
+function TFTP.FileRemotoCompleto(const CartellaRemota, DestFileName: string; const DimensioneLocale: Int64): boolean;
+var
+  DimensioneRemota: Int64;
+begin
+  Result := false;
+  try
+    Riconnetti(CartellaRemota);
+
+    // -1 se il file non c'e' o il server non conosce SIZE
+    DimensioneRemota := IdFTP.Size(DestFileName);
+    Log.ToScreen(Format('Dimensione di %s sul server: %d byte, in locale: %d byte', [DestFileName, DimensioneRemota, DimensioneLocale]));
+
+    Result := DimensioneRemota = DimensioneLocale;
+  except
+    // il controllo non deve sostituire l'errore dell'invio: si ritenta l'invio
+    on E: EIdException do
+      Log.ToScreen('Controllo del file sul server non riuscito: ' + E.Message);
   end;
 end;
 
