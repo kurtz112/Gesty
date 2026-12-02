@@ -1,8 +1,8 @@
 ---
 area: Firma dei contratti
 progetto: Gesty
-aggiornato: 2026-11-23
-rilascio: Ticket_Gesty/361 - [Gesty.exe - PAOLO] Documento non valido nessuna firma trova/001
+aggiornato: 2026-12-02
+rilascio: Ticket_Gesty/378 - allegati a contratti/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -25,7 +25,7 @@ Le regole stanno in tre posti. Nel database: procedure `OBJ_FILES_FIRMA_REGISTRA
 
 **Fuori da quest'area**, con una specifica propria quando un lavoro le toccherà: protocollo e conservazione dei documenti (`OBJ_FILES` in generale), invio PEC, fatture, firma delle convenzioni e dei contratti di fornitura (stesso motore, regole non verificate qui), il vecchio circuito di firma `OBJ_FIRME_ELETTRONICHE` (citato solo dove pesa ancora).
 
-**Origine.** Ricavata il 2026-10-30 dai metadati del database master (`GESTY`, fotografia del 2026-10-30 13:19), dalle restrizioni del database `CAPAC` (fotografia del 2026-10-24), dal codice in `D:\AI\SRC\Gesty_Group\_Sorgenti` e `D:\AI\SRC\zPack`, dalle preanalisi dei ticket 61, 66, 84, 87, 90, 92, 107, 111, 130, 185, 194, 222, 227, 232, 254, 289. Le regole non rilette sul codice citano il ticket da cui vengono.
+**Origine.** Ricavata il 2026-10-30 dai metadati del database master (`GESTY`, fotografia del 2026-10-30 13:19), dalle restrizioni del database `CAPAC` (fotografia del 2026-10-24), dal codice in `D:\AI\SRC\Gesty_Group\_Sorgenti` e `D:\AI\SRC\zPack`, dalle preanalisi dei ticket 61, 66, 84, 87, 90, 92, 107, 111, 130, 185, 194, 222, 227, 232, 254, 289; aggiornata con il ticket 378. Le regole non rilette sul codice citano il ticket da cui vengono.
 
 ## Stati di una pratica di firma
 
@@ -268,10 +268,12 @@ Negli elenchi degli allegati, un documento è firmato se è la versione firmata 
 - **Allora** solo il 32103 risulta firmato (ticket 130)
 
 ## GESTY-FIR-016 Dove si consultano i contratti firmati
-I contratti firmati si consultano in tre punti, che mostrano solo gli allegati firmati (GESTY-FIR-015):
+I contratti firmati si consultano in tre punti, che dei documenti prodotti dal flusso di firma mostrano solo quelli firmati (GESTY-FIR-015):
 - scheda Risorse, allegati dell'incarico (`Risorse.Incarichi_Allegati`);
 - scheda Progetti, allegati degli incarichi dei docenti (`Progetti.Docenti_Incarichi_Allegati`);
 - scheda Progetti, "Contratti Firmati Digitalmente": gli incarichi del progetto con una pratica `F` e versione firmata (`Progetti.RiepilogoContrattiFirmatiDigitalmente`), con i loro PDF firmati.
+
+Nei primi due, oltre al contratto firmato, compaiono gli **allegati aggiunti a mano** all'incarico (curriculum, incarichi firmati fuori da Gesty, altri documenti), con o senza tipo. Restano nascosti solo i documenti del flusso di firma non firmati, cioè gli allegati di tipo `Contratto`, `Audit Contratto` o `Contratto Firmato` che non risultano firmati: il PDF originale e il verbale del fornitore. Sono gli stessi tre tipi che l'eliminazione dell'incarico tratta come documenti del flusso (GESTY-FIR-019). Prima del ticket 378 i due elenchi mostravano solo gli allegati firmati: un file importato a mano veniva registrato ma non compariva, e l'utente lo credeva rifiutato.
 
 I tre punti e il pulsante "Esporta PDF" sono componenti riservati (`USR_APPS_FORMS_COMPONENTS`): chi ha l'accesso predefinito `X` li vede solo se una sua policy li apre. Su CAPAC li apre la policy `Visualizzazione Contratti Firmati` (gruppo omonimo), oltre a policy di responsabili e amministratori. Le restrizioni si rileggono alla successiva apertura di Gesty. Un contratto non ancora firmato non compare in nessuno dei tre.
 
@@ -284,6 +286,11 @@ I tre punti e il pulsante "Esporta PDF" sono componenti riservati (`USR_APPS_FOR
 - **Dato** lo stesso utente aggiunto al gruppo `Visualizzazione Contratti Firmati`
 - **Quando** riapre Gesty
 - **Allora** vede gli allegati firmati in Risorse e il riepilogo con l'esportazione in Progetti (ticket 289)
+
+### Scenario: allegato aggiunto a mano a un incarico firmato
+- **Dato** un incarico con il contratto firmato col circuito attuale (originale, firmato, verbale)
+- **Quando** l'utente importa un curriculum in Allegati della designazione, nella scheda Risorse
+- **Allora** il curriculum compare subito, selezionato, accanto al contratto firmato; l'originale e il verbale restano nascosti (ticket 378)
 
 ## GESTY-FIR-017 Esportazione dei PDF firmati
 "Esporta PDF" del riepilogo "Contratti Firmati Digitalmente" chiede una cartella e vi copia i PDF firmati di tutti gli incarichi del riepilogo, sovrascrivendo i file con lo stesso nome, poi apre la cartella. Un file che non si trova sul disco viene saltato senza avviso. Il pulsante sta nella barra del riepilogo, dichiarato nel dizionario LZ (ticket 111).
