@@ -1,8 +1,8 @@
 ---
 area: Stampe e allegati
 progetto: Gesty
-aggiornato: 2026-11-18
-rilascio: OUT/20261118-stampe-automatiche-dataset-mancante/001
+aggiornato: 2026-12-03
+rilascio: Ticket_Gesty/379 - RICERCA PER CV/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -19,7 +19,7 @@ carattere_titoli: "Calibri Light"
 
 # Stampe e allegati
 
-Questa specifica descrive come Gesty produce e mostra i documenti: la finestra **Reports** che elenca i modelli di una videata, l'anteprima e la stampa dei modelli FastReport (`.fr3`), Word (`.docx`) ed Excel (`.xlsx`), l'unione dei dati nei modelli Word, la stampa automatica del contratto e della designazione d'incarico, la stampa multipla degli incarichi, i modelli del progetto formativo, del verbale e degli attestati, e il visualizzatore degli allegati con i suoi pulsanti Stampa e Anteprima. Descrive il comportamento atteso, non il codice. Le regole stanno quasi tutte nel programma: `TzReportsManager` e `TzFastReportEngine` (zPack, cartella `zOffice`), `TzReportsForm`, `TMailMergeEngine`, i frame del visualizzatore (`zOffice.Pdf.Frame`, `.Word.Frame`, `.Excel.Frame`, `.Mail.Frame`), `TBaseDataModule.Print` e le sue ridefinizioni in `dmTirocini`, `dmRiunioni`; nel database stanno `CURRENT_USER_STAMPA_AUTOMATICA_CONTRATTO` e `_INCARICO`, `OBJ_FILES_GENERAZIONI` e le viste dei dati stampati (`PROGETTI_ASR_SICUREZZA_ELENCO`, `INCARICHI_ELENCO`).
+Questa specifica descrive come Gesty produce e mostra i documenti: la finestra **Reports** che elenca i modelli di una videata, l'anteprima e la stampa dei modelli FastReport (`.fr3`), Word (`.docx`) ed Excel (`.xlsx`), l'unione dei dati nei modelli Word, la stampa automatica del contratto e della designazione d'incarico, la stampa multipla degli incarichi, i modelli del progetto formativo, del verbale e degli attestati, il visualizzatore degli allegati con i suoi pulsanti Stampa e Anteprima, e gli elenchi di controllo dei documenti delle risorse (documenti in scadenza, situazione dei curriculum). Descrive il comportamento atteso, non il codice. Le regole stanno quasi tutte nel programma: `TzReportsManager` e `TzFastReportEngine` (zPack, cartella `zOffice`), `TzReportsForm`, `TMailMergeEngine`, i frame del visualizzatore (`zOffice.Pdf.Frame`, `.Word.Frame`, `.Excel.Frame`, `.Mail.Frame`), `TBaseDataModule.Print` e le sue ridefinizioni in `dmTirocini`, `dmRiunioni`; nel database stanno `CURRENT_USER_STAMPA_AUTOMATICA_CONTRATTO` e `_INCARICO`, `OBJ_FILES_GENERAZIONI`, le viste dei dati stampati (`PROGETTI_ASR_SICUREZZA_ELENCO`, `INCARICHI_ELENCO`) e quelle degli elenchi di controllo (`RISORSE_DOCUMENTI_SCADENZA_ELENCO`, `RISORSE_CURRICULUM_ELENCO`).
 
 **Fuori da quest'area**, con una specifica propria: il rilevamento ore e i timesheet (`Rilevamento ore.md`; qui solo il fatto che sono modelli come gli altri), la firma dei contratti dal gruppo Documento dell'anteprima (`Firma dei contratti.md`, codici GESTY-FIR-NNN; qui solo il punto di innesto, STA-016), il contenuto del documento di autorizzazione al pagamento e il ciclo dell'autorizzazione (`Autorizzazione incarichi.md`), il registro stage e la convenzione dei tirocini (`Tirocini.md`; qui solo la scelta della cartella dei modelli, STA-009), protocollo, invio PEC e conservazione dei documenti generati (nessuna specifica ancora).
 
@@ -283,6 +283,29 @@ La procedura `CRON_VERIFICA_DOCUMENTI_IN_SCADENZA`, richiamata da `CRON`, manda 
 - **Quando** apre Risorse > Controlli > Documenti In Scadenza
 - **Allora** vede la risorsa con la carta, la data di scadenza e lo stato "Scaduto"; con la carta valida per oltre 30 giorni la risorsa non compare
 
+## GESTY-STA-025 Situazione dei curriculum delle risorse
+Risorse > Controlli > **Situazione Curriculum** (dataset `Risorse.SituazioneCurriculum`, vista `RISORSE_CURRICULUM_ELENCO`, sola lettura) mostra una riga per **anno formativo, ente e persona** (`TIPO_RISORSA = 'P'`) con almeno un incarico non respinto che inizia in quell'anno formativo in un progetto di quell'ente; la persona con incarichi in due enti nello stesso anno compare due volte. I filtri della barra **Anno Formativo** ed **Ente** partono dall'anno formativo corrente e dall'ente predefinito; vuoti, mostrano tutti gli anni o tutti gli enti. Per ogni riga: numero e tipi degli incarichi (elenco dei tipi distinti), se fra questi c'è un contratto da dipendente, l'e-mail della persona, la data e l'anno formativo dell'**ultimo curriculum** caricato e se esiste un curriculum **dell'anno formativo della riga**. Il curriculum è un allegato della risorsa di tipo `CURRICULUM VITAE`, non annullato né eliminato; l'ultimo è il più recente caricato; "dell'anno" segue la regola della procedura guidata dell'incarico (`ESISTE_CV`): anno formativo della data di inserimento. L'elenco parte da chi non ha mai caricato un curriculum e prosegue dal curriculum più vecchio; il visualizzatore accanto alla griglia apre l'ultimo curriculum della riga. Il curriculum si carica dalla risorsa, negli allegati: dall'elenco non si modifica niente. La voce si assegna alle policy che vedono già le altre voci del gruppo Controlli (script del rilascio del ticket 379). Ticket 379.
+
+### Scenario: curriculum vecchio
+- **Dato** una persona con incarichi nel 2026/2027 in un progetto dell'ente CAPAC e l'ultimo curriculum caricato il 2024-09-10
+- **Quando** si apre Situazione Curriculum con anno 2026/2027 ed ente CAPAC
+- **Allora** la persona compare con ultimo CV del 10/09/2024, anno formativo del CV 2024/2025 e "CV dell'anno" spento
+
+### Scenario: curriculum mai caricato
+- **Dato** una persona con incarichi nel 2026/2027 e nessun curriculum
+- **Quando** si apre la stessa voce con gli stessi filtri
+- **Allora** la persona compare in testa all'elenco, senza data
+
+### Scenario: altro ente
+- **Dato** una persona con incarichi nel 2026/2027 solo in progetti di ITS InnovaProfessioni
+- **Quando** il filtro Ente è CAPAC
+- **Allora** la persona non compare; con il filtro Ente vuoto compare con l'ente InnovaProfessioni
+
+### Scenario: incarico respinto
+- **Dato** una persona il cui unico incarico del 2026/2027 è stato respinto
+- **Quando** si apre la voce con anno 2026/2027
+- **Allora** la persona non compare
+
 ## Divergenze note
 
 Punti in cui il codice di oggi non mantiene ciò che i requisiti dicono, o in cui un modello o un dato non è coerente con la regola. Divergenze raccolte in R-189 (voce R-189); con la correzione il requisito si aggiorna e questa sezione si accorcia. "Provata" indica che l'ho riscontrata nel codice o sul master il 2026-10-30; "dedotta" che deriva dalla lettura del codice o di un ticket e non è stata provata in esecuzione.
@@ -298,3 +321,5 @@ Punti in cui il codice di oggi non mantiene ciò che i requisiti dicono, o in cu
 | DIV-STA-9 | **Provata.** Il file `Verbale_Verifica_ASR.docx.json` dichiara `"id": "Progetto_Formativo_ASR"` (CAPAC e Codebri), cioè l'identificatore del modello del progetto formativo | L'identificativo del modello non corrisponde al nome del file. L'effetto (`TzReportJsonConfigContext.ReportId`) non è stato verificato: può essere innocuo, ma nei registri e nelle azioni documentali il verbale risulterebbe un altro documento |
 | DIV-STA-10 | **Provata sul sorgente, da confermare con l'utente.** Il filtro Anno Formativo dell'elenco "Designazioni d'incarico" (`Risorse.Risorse_Incarichi`) è predefinito sull'anno formativo corrente (`ivDefault` → `CURRENT_ANNO_FORMATIVO_DESC()`), che cambia il 1° settembre | A settembre l'elenco, e le stampe fatte da lì, appaiono vuote finché non si azzera il filtro (ticket 101, segnalazione senza dettagli, in attesa di conferma) |
 | DIV-STA-11 | **Provata.** `Documentazione.ReportActionsController.pas` in `SRC` comincia con il commento "PROPOSTA - Mantis #90 ... non sostituisce il file sorgente (di sola lettura)" | Intestazione di una proposta di preanalisi rimasta nel file integrato: non dice se il codice sia quello definitivo. Va tolta con la prossima modifica |
+| DIV-STA-12 | **Provata sulla vista** (2026-12-03, ticket 379). La voce Allegati > "Risorse Senza CV" (`Allegati.Risorse_Senza_Cv`) ha il filtro Anno Formativo, ma la vista `RISORSE_SENZA_CV` calcola l'anno formativo da oggi (`ANNO_FORMATIVO_DESC(CURRENT_DATE)`) e cerca solo gli incarichi dell'anno corrente | Scegliendo un anno diverso da quello corrente l'elenco è vuoto. Per gli anni passati si usa Situazione Curriculum (STA-025) con "CV dell'anno" spento |
+| DIV-STA-13 | **Provata sul sorgente.** `ESISTE_CV`, che decide l'avviso "Curriculum vitae non trovato per l'anno formativo" della procedura guidata dell'incarico, conta anche i curriculum **eliminati** (filtra solo `ANNULLATO`); Situazione Curriculum (STA-025) li esclude | Per una persona con il solo curriculum dell'anno eliminato la procedura guidata non avvisa, mentre Situazione Curriculum la mostra senza CV dell'anno |
