@@ -67,6 +67,10 @@ type
     // la memoria
     // Mantis #254 - 2026-10-26: memoria dell'esito con TzMemoriaConScadenza
     FMemoriaFirma: TzMemoriaConScadenza;
+    // R-254 - 2026-12-03: memoria a parte per l'esito di IncaricoGiaIniziato
+    // (la memoria precedente tiene una sola chiave e le due letture si
+    // alternerebbero a ogni idle)
+    FMemoriaInizioIncarico: TzMemoriaConScadenza;
   private
     FFirmaElettronicaController: TDocumentazioneReportActionsController;
     FDocumentAzioniController: TDocumentazioneReportActionsController;
@@ -79,6 +83,12 @@ type
     // Il valore letto resta in memoria per pochi secondi, per pratica e tipo
     // documento, poi viene riletto dal database.
     function FirmaElettronicaAmmessa(Oid: Int64; const TipoDocumento: string): Boolean;
+
+    // R-254 - 2026-12-03: l'incarico del contratto e' gia' iniziato? In quel caso
+    // il database rifiuta la Firma (OBJ_FILES_FIRMA_REGISTRAZIONE_ADD, Mantis #341)
+    // e l'allegato salvato poco prima resterebbe senza registrazione di firma.
+    // Stessa memoria breve di FirmaElettronicaAmmessa.
+    function IncaricoGiaIniziato(Oid: Int64; const TipoDocumento: string): Boolean;
   public
     destructor Destroy; override;
 
@@ -169,11 +179,14 @@ begin
   inherited;
   // Mantis #254 - 2026-10-26: memoria dell'esito con TzMemoriaConScadenza
   FMemoriaFirma := TzMemoriaConScadenza.Create(DurataMemoriaFirmaMillisecondi);
+  // R-254 - 2026-12-03
+  FMemoriaInizioIncarico := TzMemoriaConScadenza.Create(DurataMemoriaFirmaMillisecondi);
 end;
 
 destructor TCommon.Destroy;
 begin
   FreeAndNil(FMemoriaFirma);
+  FreeAndNil(FMemoriaInizioIncarico);
   inherited;
 end;
 
@@ -565,7 +578,22 @@ begin
         begin
           Motivo := 'Questa risorsa richiede il contratto cartaceo';
           result := false;
+          exit;
         end;
+
+        // R-254 - 2026-12-03: documento non ancora salvato e incarico gia'
+        // iniziato: il database rifiuterebbe la Firma dopo che il PDF e' stato
+        // salvato come allegato (riga OBJ_FILES e file senza registrazione). Il
+        // bottone resta disabilitato, col motivo, e il salvataggio non parte.
+        // Con il documento gia' salvato non si controlla: il bottone deve poter
+        // mostrare lo stato di una firma gia' registrata, e un eventuale rifiuto
+        // non lascia nulla di nuovo.
+        if Contesto.IdObjectFile = 0 then
+          if IncaricoGiaIniziato(Contesto.Oid, FFirmaElettronicaController.TipoDocumentoRisolto(Contesto)) then
+          begin
+            Motivo := 'L''incarico e'' gia'' iniziato: il contratto doveva essere firmato entro la data di inizio e non si puo'' piu'' inviare a firma.';
+            result := false;
+          end;
       end;
   end;
 
@@ -594,6 +622,23 @@ begin
       finally
         FreeAndNil(sp);
       end;
+    end);
+end;
+
+function TCommon.IncaricoGiaIniziato(Oid: Int64; const TipoDocumento: string): Boolean;
+begin
+  // la regola e' quella di OBJ_FILES_FIRMA_REGISTRAZIONE_ADD (Mantis #341): vale
+  // solo per i contratti ('CON'), l'OID e' l'incarico e l'inizio e' confrontato
+  // con la data del database
+  if (Oid = 0) or not SameText(TipoDocumento, 'CON') then
+    exit(false);
+
+  // come FirmaElettronicaAmmessa: il controller interroga a ogni idle, il
+  // database si legge solo a memoria scaduta
+  result := FMemoriaInizioIncarico.Ottieni(Oid, TipoDocumento,
+    function: Boolean
+    begin
+      result := Integer(Config.Database.ExecSQLScalar('SELECT COUNT(*) FROM INCARICHI WHERE INCARICHI.ID_INCARICO = :ID_INCARICO AND INCARICHI.DATA_INIZIO_INCARICO < CURRENT_DATE', [Oid])) > 0;
     end);
 end;
 
