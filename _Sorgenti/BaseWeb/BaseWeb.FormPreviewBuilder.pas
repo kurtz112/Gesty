@@ -696,7 +696,10 @@ begin
       E.Required := False;
       E.ReadOnly := False;
       E.BtnAction := FB.BtnAction;
-      E.Caption := FB.ButtonName;
+      // ZC 03.12.2026 - R-240: il nome interno sovrascriveva sempre il testo del pulsante (BtnText);
+      // ora serve solo quando il testo e' vuoto
+      if E.Caption = '' then
+        E.Caption := FB.ButtonName;
 
       Entries.Add(E);
     end;

@@ -130,6 +130,8 @@ var
   s: String;
 begin
   s := Parser.GetUCWord;
+  // ZC 03.12.2026 - R-240: Result non era mai assegnato e il valore restituito era casuale
+  Result := True;
 end;
 
 procedure TzFBExpertEngine.DataModuleDestroy(Sender: TObject);
@@ -396,7 +398,8 @@ begin
       begin
         sequence := Metadata.Generators.Get(elementName, false);
 
-        if assigned(trigger) then
+        // ZC 03.12.2026 - R-240: si controllava trigger, non inizializzata in questo ramo, invece di sequence
+        if assigned(sequence) then
           Result := TScriptGenerator.sequence(sequence)
         else
           Result := 'Generator non trovata: ' + elementName;

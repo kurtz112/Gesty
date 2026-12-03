@@ -121,7 +121,8 @@ type
 
 function TGridSelectionCheckboxEditor.EnumValues: string;
 begin
-  Result := 'onClick,always';
+  // ZC 03.12.2026 - R-240: aggiunti onLongTap e none, ammessi dal dominio BASE_WEB_GRID_SELECTION_CHECKBOX
+  Result := 'onClick,always,onLongTap,none';
 end;
 
 { --------------------------------------------------------- }
@@ -154,12 +155,24 @@ type
   TGridExportFormatsEditor = class(TBaseWebEnumEditor)
   protected
     function EnumValues: string; override;
+  public
+    procedure GetValues(Proc: TGetStrProc); override;
   end;
 
 function TGridExportFormatsEditor.EnumValues: string;
 begin
-  // Valori singoli + combinazioni comuni
-  Result := 'xlsx,csv,pdf,xlsx csv,xlsx pdf,xlsx csv pdf';
+  // ZC 03.12.2026 - R-240: i valori del dominio BASE_WEB_GRID_EXPORT_FORMATS sono 'xlsx', 'pdf' e 'xlsx,pdf'
+  // (una sola stringa con la virgola dentro). Prima l'elenco proponeva 'csv' e combinazioni con lo spazio,
+  // che il dominio non ammette, e la virgola del terzo valore lo spezzava in due
+  Result := 'xlsx,pdf,xlsx,pdf';
+end;
+
+procedure TGridExportFormatsEditor.GetValues(Proc: TGetStrProc);
+begin
+  // Il terzo valore contiene la virgola: non si puo' passare da CommaText, si elencano i tre valori uno per uno
+  Proc('xlsx');
+  Proc('pdf');
+  Proc('xlsx,pdf');
 end;
 
 { --------------------------------------------------------- }
@@ -214,7 +227,9 @@ type
 function TEditorTypeEditor.EnumValues: string;
 begin
   Result := 'dxTextBox,' + 'dxNumberBox,' + 'dxDateBox,' + 'dxDateRangeBox,' + 'dxCheckBox,' + 'dxSelectBox,' + 'dxTagBox,' + 'dxTextArea,' + 'dxHtmlEditor,' + 'dxColorBox,' + 'dxSlider,' + 'dxRangeSlider,' + 'dxSwitch,' + 'dxRadioGroup,' +
-    'dxAutocomplete,' + 'dxLookup,' + 'dxFileUploader';
+    'dxAutocomplete,' + 'dxLookup,' + 'dxCalendar,' + 'dxDropDownBox';
+  // ZC 03.12.2026 - R-240: tolto dxFileUploader, che il dominio BASE_WEB_EDITOR_TYPE non ammette (e dxForm di
+  // DevExtreme non conosce come editorType); aggiunti dxCalendar e dxDropDownBox, che il dominio ammette
 end;
 
 { --------------------------------------------------------- }
@@ -237,7 +252,8 @@ type
 function TAlignmentEditor.EnumValues: string;
 begin
   // S=Left, D=Right, C=Center — mostriamo il codice usato nel DB
-  Result := 'S,D,C';
+  // ZC 03.12.2026 - R-240: tolto 'C': il dominio BASE_WEB_ALIGN ammette solo S e D, con 'C' il salvataggio violava il CHECK
+  Result := 'S,D';
 end;
 
 type
@@ -248,8 +264,10 @@ type
 
 function TFixedEditor.EnumValues: string;
 begin
-  // Fixed accetta solo S (sinistra) o D (destra)
-  Result := 'S,D';
+  // ZC 03.12.2026 - R-240: questo editor e' ora agganciato a FixedPosition (dominio BASE_WEB_FIXED_POSITION):
+  // L (left), R (right), S (sticky). Prima era agganciato a Fixed, che e' un booleano,
+  // e proponeva 'S,D', valori che il dominio non ammette
+  Result := 'L,R,S';
 end;
 
 { --------------------------------------------------------- }
@@ -378,7 +396,8 @@ type
 
 function TTabbedStylingModeEditor.EnumValues: string;
 begin
-  Result := 'primary,secondary,text';
+  // ZC 03.12.2026 - R-240: tolto 'text', che il dominio BASE_WEB_TABS_STYLING non ammette
+  Result := 'primary,secondary';
 end;
 
 { --------------------------------------------------------- }
@@ -754,22 +773,17 @@ end;
 { --------------------------------------------------------- }
 
 type
-  TContainerTypeEditor = class(TNullableStringEditor)
-  public
-    function GetAttributes: TcxPropertyAttributes; override;
-    procedure GetValues(Proc: TGetStrProc); override;
+  // ZC 03.12.2026 - R-240: le proprieta' ContainerType e ParentContainerType sono string, non TNullableString:
+  // l'editor derivava da TNullableStringEditor ed era registrato su TNullableString, quindi non si agganciava
+  // mai e il progettista mostrava un testo libero. Ora e' un editor a elenco su string, come gli altri
+  TContainerTypeEditor = class(TBaseWebEnumEditor)
+  protected
+    function EnumValues: string; override;
   end;
 
-function TContainerTypeEditor.GetAttributes: TcxPropertyAttributes;
+function TContainerTypeEditor.EnumValues: string;
 begin
-  Result := [ipaValueList, ipaSortList, ipaMultiSelect];
-end;
-
-procedure TContainerTypeEditor.GetValues(Proc: TGetStrProc);
-begin
-  Proc('group');
-  Proc('tab');
-  Proc('tabbed');
+  Result := 'group,tab,tabbed';
 end;
 
 { --------------------------------------------------------- }
@@ -801,7 +815,8 @@ begin
 
   // --- TBaseWebGridColumn ---
   cxRegisterPropertyEditor(TypeInfo(string), TBaseWebGridColumn, 'Alignment', TAlignmentEditor);
-  cxRegisterPropertyEditor(TypeInfo(string), TBaseWebGridColumn, 'Fixed', TFixedEditor);
+  // ZC 03.12.2026 - R-240: la posizione e' FixedPosition (string); Fixed e' un booleano e non vuole un elenco
+  cxRegisterPropertyEditor(TypeInfo(string), TBaseWebGridColumn, 'FixedPosition', TFixedEditor);
   cxRegisterPropertyEditor(TypeInfo(string), TBaseWebGridColumn, 'SummaryType', TSummaryTypeEditor);
 
   // --- TBaseWebLookupColumn ---
@@ -813,11 +828,16 @@ begin
   cxRegisterPropertyEditor(TypeInfo(string), TBaseWebFormTabbed, 'IconPosition', TIconPositionEditor);
 
   // --- ContainerType (TNullableString → combo GROUP/TAB/TABBED) ---
-  cxRegisterPropertyEditor(TypeInfo(TNullableString), TBaseWebFormField, 'ContainerType', TContainerTypeEditor);
-  cxRegisterPropertyEditor(TypeInfo(TNullableString), TBaseWebFormGroup, 'ContainerType', TContainerTypeEditor);
-  cxRegisterPropertyEditor(TypeInfo(TNullableString), TBaseWebFormButton, 'ContainerType', TContainerTypeEditor);
-  cxRegisterPropertyEditor(TypeInfo(TNullableString), TBaseWebFormEmpty, 'ContainerType', TContainerTypeEditor);
-  cxRegisterPropertyEditor(TypeInfo(TNullableString), TBaseWebFormTab, 'ContainerType', TContainerTypeEditor);
+  // ZC 03.12.2026 - R-240: registrazione su string, solo dove la proprieta' esiste (Group e Tab non hanno
+  // ContainerType, hanno ParentContainerType)
+  cxRegisterPropertyEditor(TypeInfo(string), TBaseWebFormContainer, 'ContainerType', TContainerTypeEditor);
+  cxRegisterPropertyEditor(TypeInfo(string), TBaseWebFormField, 'ContainerType', TContainerTypeEditor);
+  cxRegisterPropertyEditor(TypeInfo(string), TBaseWebFormButton, 'ContainerType', TContainerTypeEditor);
+  cxRegisterPropertyEditor(TypeInfo(string), TBaseWebFormEmpty, 'ContainerType', TContainerTypeEditor);
+  cxRegisterPropertyEditor(TypeInfo(string), TBaseWebFormContainer, 'ParentContainerType', TContainerTypeEditor);
+  cxRegisterPropertyEditor(TypeInfo(string), TBaseWebFormGroup, 'ParentContainerType', TContainerTypeEditor);
+  cxRegisterPropertyEditor(TypeInfo(string), TBaseWebFormTabbed, 'ParentContainerType', TContainerTypeEditor);
+  cxRegisterPropertyEditor(TypeInfo(string), TBaseWebFormTab, 'ParentContainerType', TContainerTypeEditor);
 
   cxRegisterPropertyEditor(TypeInfo(TNullableString), nil, '', TNullableStringEditor);
   cxRegisterPropertyEditor(TypeInfo(TNullableInteger), nil, '', TNullableIntegerEditor);

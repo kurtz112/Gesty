@@ -1215,7 +1215,9 @@ begin
 
         if MC.Fixed then
         begin
-          if SameText(MC.FixedPosition, 'right') then
+          // ZC 03.12.2026 - R-240: FIXED_POSITION nel database vale 'R' (dominio BASE_WEB_FIXED_POSITION),
+          // non 'right': le colonne fissate a destra comparivano a sinistra nell'anteprima
+          if SameText(MC.FixedPosition, 'R') or SameText(MC.FixedPosition, 'right') then
             GC.FixedKind := fkRight
           else
             GC.FixedKind := fkLeft;
@@ -1597,7 +1599,8 @@ begin
   MC.Modified := True;
   if MC.Fixed then
   begin
-    if SameText(MC.FixedPosition, 'right') then
+    // ZC 03.12.2026 - R-240: FIXED_POSITION nel database vale 'R', non 'right'
+    if SameText(MC.FixedPosition, 'R') or SameText(MC.FixedPosition, 'right') then
       GC.FixedKind := fkRight
     else
       GC.FixedKind := fkLeft;
@@ -2489,9 +2492,18 @@ begin
   NewGroup := CreateGroup(GroupName, Caption, FStruct.FormGroups.Count * 10);
 
   { Imposta il contenitore in base al contesto del tree }
-  NodeData := NodeDataOf(TreeList.FocusedNode);
-  if Assigned(NodeData) and (NodeData.Kind = nkFormTab) and Assigned(TreeList.FocusedNode.Parent) then
-    NodeData := NodeDataOf(TreeList.FocusedNode.Parent);
+  // ZC 03.12.2026 - R-240: prima, se il nodo selezionato era una scheda, si passava al suo padre
+  // (il contenitore delle schede), quindi il controllo successivo su nkFormTab era sempre
+  // falso e il gruppo nasceva fuori dalla scheda. Ora si risale solo dai campi, pulsanti,
+  // spazi vuoti e gruppi, fino alla scheda che li contiene
+  var NodoContesto := TreeList.FocusedNode;
+  NodeData := NodeDataOf(NodoContesto);
+  while Assigned(NodeData) and (NodeData.Kind in [nkFormField, nkFormButton, nkFormEmpty, nkFormGroup]) and
+    Assigned(NodoContesto.Parent) do
+  begin
+    NodoContesto := NodoContesto.Parent;
+    NodeData := NodeDataOf(NodoContesto);
+  end;
 
   if Assigned(NodeData) and (NodeData.Kind = nkFormTab) then
   begin
@@ -3177,7 +3189,9 @@ procedure TBaseWebDesignerFrame.VisitGroupForSync(ALayoutGroup: TdxLayoutGroup; 
           var
           FieldName := FFormPreviewBuilder.GetFieldNameFromItem(TdxLayoutItem(Child));
           if FieldName <> '' then
-            AssignItem(FieldName, G.GroupName, 'GROUP', ChildSortOrder);
+            // ZC 03.12.2026 - R-240: 'group' minuscolo, come vuole il dominio BASE_WEB_CONTAINER_TYPE
+            // (con 'GROUP' il salvataggio violava il CHECK)
+            AssignItem(FieldName, G.GroupName, 'group', ChildSortOrder);
         end;
     end;
   end;
@@ -3356,7 +3370,8 @@ procedure TBaseWebDesignerFrame.VisitGroupForSync(ALayoutGroup: TdxLayoutGroup; 
           var
           FieldName := FFormPreviewBuilder.GetFieldNameFromItem(TdxLayoutItem(Child));
           if FieldName <> '' then
-            AssignItem(FieldName, NewGroupName, 'GROUP', ChildSortOrder);
+            // ZC 03.12.2026 - R-240: 'group' minuscolo, come vuole il dominio BASE_WEB_CONTAINER_TYPE
+            AssignItem(FieldName, NewGroupName, 'group', ChildSortOrder);
         end;
     end;
   end;
