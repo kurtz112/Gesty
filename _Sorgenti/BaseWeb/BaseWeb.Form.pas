@@ -162,12 +162,10 @@ begin
 end;
 
 procedure TFormBaseWeb.FormShow(Sender: TObject);
-var
-  view: TzDbView;
 begin
   inherited;
-  view := GetView('Base_Web_Datasets');
-  view.AddFilterCondition('DATASET', foEqual, 'Risorsa.Incarichi');
+  // ZC 03.12.2026 - R-240: tolto il filtro fisso DATASET = 'Risorsa.Incarichi', residuo di una prova:
+  // la maschera mostrava un solo dataset su tutti quelli di BaseWeb
 end;
 
 procedure TFormBaseWeb.EditorExecute(Sender: TObject);
