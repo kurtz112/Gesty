@@ -38,8 +38,12 @@ type
     /// Mantis #100 - 2026-09-11: conversione verso il canale ordinamentale,
     /// dove il codice del dominio Gesty coincide con quello atteso da SIUF.
     class function TipologiaOrdinamentaleToId(const ATipologia: string): Integer; static;
-    /// Applica la conversione corretta per il canale indicato.
-    class function TipologiaPerCanale(const ATipologia: string; ACanale: TSiufCanale): Integer; static;
+    /// Mantis #382 - 2026-12-03: controllo dei percorsi IFTS e ITS, che hanno
+    /// una tabella propria e ristretta (art. 15 c.3 del decreto GRS n. 10848).
+    class function TipologiaItsIftsToId(const ATipologia: string): Integer; static;
+    /// Applica la conversione corretta per il canale indicato (e, sul canale
+    /// ordinamentale, per i percorsi IFTS/ITS).
+    class function TipologiaPerCanale(const ATipologia: string; ACanale: TSiufCanale; AItsIfts: Boolean): Integer; static;
     class function FieldDate(AField: TField): TDate; static;
     /// Valore di un campo che può non esistere nel dataset ('' se assente o NULL).
     class function FieldOpt(ADataset: TDataSet; const AName: string): string; static;
@@ -388,11 +392,45 @@ begin
   Result := Codice;
 end;
 
-class function TSiufPayloadBuilder.TipologiaPerCanale(const ATipologia: string; ACanale: TSiufCanale): Integer;
+// Mantis #382 - 2026-12-03: i percorsi IFTS e ITS hanno una tabella propria,
+// identica per i due, molto più corta di quella IeFP: aula e laboratorio
+// 3 Evento, 5 Formazione esterna, 19 Moduli aggiuntivi di recupero, 28 Aula in
+// FAD sincrona, 29 Aula in presenza; contesto lavorativo 4 Formazione interna,
+// 30 Tirocinio in presenza, 31 Tirocinio in smart working. SIUF rifiuta gli
+// altri codici ("La tipologia 12 non è valida nel canale formativo...", sezione
+// ITS 196673 il 23/11/2026).
+//
+// Qui non si converte: la conversione dai codici IeFP (1 → 29, 2 → 30 o 31,
+// 12 → 28) la fa il database in GET_TIPOLOGIA_FORMAZIONE, anche sulla
+// tipologia forzata sulla presenza. Qui si ferma prima dell'invio ciò che non
+// è stato convertito o non ha un codice IFTS/ITS (per esempio la FAD
+// asincrona 13), così l'operatrice legge quale riga sistemare invece del
+// rifiuto di SIUF.
+class function TSiufPayloadBuilder.TipologiaItsIftsToId(const ATipologia: string): Integer;
+const
+  TIPOLOGIE_ITS_IFTS: array [0 .. 7] of Integer = (3, 4, 5, 19, 28, 29, 30, 31);
+var
+  Codice: Integer;
+  Ammessa: Integer;
+begin
+  Codice := StrToIntDef(Trim(ATipologia), 0);
+
+  for Ammessa in TIPOLOGIE_ITS_IFTS do
+    if Codice = Ammessa then
+      Exit(Codice);
+
+  Result := TIPOLOGIA_SIUF_NON_MAPPATA;
+end;
+
+class function TSiufPayloadBuilder.TipologiaPerCanale(const ATipologia: string; ACanale: TSiufCanale; AItsIfts: Boolean): Integer;
 begin
   case ACanale of
     scOrdinamentale:
-      Result := TipologiaOrdinamentaleToId(ATipologia);
+      // Mantis #382 - 2026-12-03: sugli IFTS/ITS vale la loro tabella
+      if AItsIfts then
+        Result := TipologiaItsIftsToId(ATipologia)
+      else
+        Result := TipologiaOrdinamentaleToId(ATipologia);
   else
     Result := TipologiaToId(ATipologia);
   end;
@@ -456,7 +494,7 @@ begin
     // se la conversione non trova corrispondenza il messaggio di errore può
     // dire quale tipologia di Gesty va decisa con AT SIUF.
     P.TipologiaGesty := Trim(F('TIPOLOGIA').AsString);
-    P.Tipologia := TipologiaPerCanale(P.TipologiaGesty, ACanale);
+    P.Tipologia := TipologiaPerCanale(P.TipologiaGesty, ACanale, AItsIfts); // Mantis #382 - 2026-12-03
     P.CodiceFiscaleCoDocente := F('CODICE_FISCALE_CODOCENTE').AsString;
 
     // Mantis #100 - 2026-09-11: campi del solo tracciato ordinamentale. La

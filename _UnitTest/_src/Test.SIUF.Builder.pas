@@ -63,12 +63,13 @@ type
     FChunk: TObjectList<TSiufPayload>;
     FCanale: TSiufCanale;
     FChiamateResolver: Integer;
+    FItsIfts: Boolean; // Mantis #382 - 2026-12-03: progetto IFTS/ITS restituito dal resolver
     procedure CreaDataset(AConCampiOrdinamentali: Boolean = True);
     function RigaBase(AGiorno: Integer = 3; const AOraInizio: string = '09:00'; const AOraFine: string = '10:00'): TRigaGrs;
     procedure Aggiungi(const ARiga: TRigaGrs);
     procedure Costruisci(AConResolver: Boolean = True);
     function Presenza(AChunk, AIndice: Integer): TSiufPresenza;
-    function TipologiaInviata(const ATipologia: string; ACanale: TSiufCanale): Integer;
+    function TipologiaInviata(const ATipologia: string; ACanale: TSiufCanale; AItsIfts: Boolean = False): Integer;
   public
     [Setup]
     procedure Setup;
@@ -130,7 +131,28 @@ type
     [TestCase('Esercitazione', 'ES,0')]
     [TestCase('FuoriTabella', '35,0')]
     [TestCase('Zero', '0,0')]
+    // Mantis #382 - 2026-12-03: sull'IeFP la FAD sincrona resta 12
+    [TestCase('FadSincronaIefp', '12,12')]
     procedure TipologiaOrdinamentale(const ATipologia: string; AAtteso: Integer);
+
+    // --- Mantis #382: tipologia sui percorsi IFTS e ITS (tabella propria) ---
+    [Test]
+    [TestCase('Evento', '3,3')]
+    [TestCase('FormazioneInterna', '4,4')]
+    [TestCase('FormazioneEsterna', '5,5')]
+    [TestCase('ModuliRecupero', '19,19')]
+    [TestCase('AulaFadSincrona', '28,28')]
+    [TestCase('AulaInPresenza', '29,29')]
+    [TestCase('TirocinioInPresenza', '30,30')]
+    [TestCase('TirocinioSmartWorking', '31,31')]
+    [TestCase('FadSincronaIefpNonConvertita', '12,0')]
+    [TestCase('FadAsincrona', '13,0')]
+    [TestCase('CollettivaNonConvertita', '1,0')]
+    [TestCase('TirocinioNonConvertito', '2,0')]
+    [TestCase('AlternanzaProtetta', '16,0')]
+    [TestCase('SostegnoTirocinio', '32,0')]
+    [TestCase('Esercitazione', 'ES,0')]
+    procedure TipologiaItsIfts(const ATipologia: string; AAtteso: Integer);
 
     // --- Mantis #100: caratteri tipografici in materia e contenuti ---
     [Test]
@@ -183,6 +205,7 @@ begin
   FChunk := nil;
   FCanale := scExtraObbligo;
   FChiamateResolver := 0;
+  FItsIfts := False;
 end;
 
 procedure TTestSiufBuilder.TearDown;
@@ -299,6 +322,11 @@ begin
       begin
         Inc(FChiamateResolver);
         Result := FCanale;
+      end,
+      // Mantis #382 - 2026-12-03: il flag IFTS/ITS del progetto
+      function(AIdProgetto: Integer): Boolean
+      begin
+        Result := FItsIfts;
       end)
   else
     FChunk := TSiufPayloadBuilder.BuildChunks(FDati, 'RSSMRA80A01H501U');
@@ -309,11 +337,12 @@ begin
   Result := FChunk[AChunk].ListaStudenti[AIndice];
 end;
 
-function TTestSiufBuilder.TipologiaInviata(const ATipologia: string; ACanale: TSiufCanale): Integer;
+function TTestSiufBuilder.TipologiaInviata(const ATipologia: string; ACanale: TSiufCanale; AItsIfts: Boolean): Integer;
 var
   Riga: TRigaGrs;
 begin
   FCanale := ACanale;
+  FItsIfts := AItsIfts;
   Riga := RigaBase;
   Riga.Tipologia := ATipologia;
   Aggiungi(Riga);
@@ -494,6 +523,17 @@ end;
 procedure TTestSiufBuilder.TipologiaOrdinamentale(const ATipologia: string; AAtteso: Integer);
 begin
   Assert.AreEqual(AAtteso, TipologiaInviata(ATipologia, scOrdinamentale), ATipologia);
+end;
+
+// Mantis #382 - 2026-12-03: sugli IFTS/ITS passano solo i codici della loro
+// tabella; il 12 (FAD sincrona IeFP) deve arrivare già convertito in 28 dal
+// database, e la FAD asincrona (13) non ha un codice
+procedure TTestSiufBuilder.TipologiaItsIfts(const ATipologia: string; AAtteso: Integer);
+begin
+  Assert.AreEqual(AAtteso, TipologiaInviata(ATipologia, scOrdinamentale, True), ATipologia);
+  // Il codice di partenza resta, per il messaggio del validatore
+  Assert.AreEqual(ATipologia, Presenza(0, 0).TipologiaGesty);
+  Assert.IsTrue(Presenza(0, 0).ItsIfts);
 end;
 
 procedure TTestSiufBuilder.Materia_ApostrofoCurvoNormalizzato;

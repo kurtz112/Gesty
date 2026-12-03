@@ -95,6 +95,9 @@ type
     procedure Ordinamentale_TipologiaNonMappata_Viola;
     [Test]
     procedure Ordinamentale_TipologiaOltreQuattro_Ok;
+    // Mantis #382 - 2026-12-03: FAD sincrona IeFP (12) su un percorso ITS
+    [Test]
+    procedure ItsIfts_TipologiaNonMappata_MessaggioTabellaItsIfts;
     [Test]
     procedure Ordinamentale_SedeObbligatoria;
     [Test]
@@ -424,6 +427,37 @@ begin
   CostruisciValidoOrdinamentale;
   FPayload.ListaStudenti[0].Tipologia := 20;
   Assert.IsFalse(Viola('tipologia'));
+end;
+
+// Mantis #382 - 2026-12-03: il 12 arrivato non convertito su un progetto ITS
+// si ferma, e il messaggio elenca la tabella IFTS/ITS (28 per la FAD sincrona)
+// invece di quella IeFP, dove il 12 sarebbe valido
+procedure TTestSiufValidator.ItsIfts_TipologiaNonMappata_MessaggioTabellaItsIfts;
+var
+  V: TList<TSiufViolazione>;
+  Trovata: Boolean;
+  x: TSiufViolazione;
+begin
+  CostruisciValidoOrdinamentale;
+  FPayload.ListaStudenti[0].ItsIfts := True;
+  FPayload.ListaStudenti[0].TipologiaGesty := '12';
+  FPayload.ListaStudenti[0].Tipologia := TIPOLOGIA_SIUF_NON_MAPPATA;
+
+  Trovata := False;
+  V := TSiufValidator.Valida(FPayload);
+  try
+    for x in V do
+      if x.Campo = 'tipologia' then
+      begin
+        Trovata := True;
+        Assert.Contains(x.Messaggio, 'IFTS e ITS');
+        Assert.Contains(x.Messaggio, '28 Aula in FAD sincrona');
+      end;
+  finally
+    V.Free;
+  end;
+
+  Assert.IsTrue(Trovata, 'Nessuna violazione sulla tipologia');
 end;
 
 procedure TTestSiufValidator.Ordinamentale_SedeObbligatoria;

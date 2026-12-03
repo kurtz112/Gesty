@@ -2,7 +2,7 @@
 area: Trasmissione a SIUF
 progetto: Gesty
 aggiornato: 2026-12-03
-rilascio: OUT/20261203-riorganizzazione-api-http-gesty/003
+rilascio: Ticket_Gesty/382 - codici attività/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -25,7 +25,7 @@ Le regole stanno in due posti. La scelta delle righe da trasmettere è nel datab
 
 **Fuori da quest'area**, con una specifica propria: le presenze degli allievi in sé (stati, minuti, registro, blocco del registro firmato, generazione delle presenze d'ufficio), nella bozza in corso *Presenze allievi e registro*. Qui compare solo ciò che decide se una presenza parte, come parte e quando non si può più toccare. Fuori anche le importazioni GRS da ClasseViva, Untis e OmniaTime (qui compare solo l'importazione del registro SIUF, che usa lo stesso percorso di elaborazione), il rilevamento ore dei docenti (`Rilevamento ore.md`) e l'esportazione in foglio elettronico verso il GRS. Le presenze di tirocinio già trasmesse sono già descritte in GESTY-TIR-020 di `Tirocini.md`: qui si richiama la regola, non si ripete.
 
-**Origine.** Ricavata il 2026-10-30 dal database master `GESTY` (fotografia dei metadati dello stesso giorno), dai sorgenti in `SRC\Gesty_Group\_Sorgenti` e dal dizionario LZ in `SRC\Gesty_Group\LZ`, e dalle preanalisi dei ticket 56, 81, 93, 98, 100, 110, 126, 152, 179, 186, 189, 191, 228, 230, 251. Dove una regola viene solo da un ticket o dalla risposta di AT SIUF e non è verificabile sul codice, il requisito cita il ticket.
+**Origine.** Ricavata il 2026-10-30 dal database master `GESTY` (fotografia dei metadati dello stesso giorno), dai sorgenti in `SRC\Gesty_Group\_Sorgenti` e dal dizionario LZ in `SRC\Gesty_Group\LZ`, e dalle preanalisi dei ticket 56, 81, 93, 98, 100, 110, 126, 152, 179, 186, 189, 191, 228, 230, 251; aggiornata il 2026-12-03 con il ticket 382 e l'allegato A del decreto GRS n. 10848. Dove una regola viene solo da un ticket o dalla risposta di AT SIUF e non è verificabile sul codice, il requisito cita il ticket.
 
 ## GESTY-SIU-001 Chi invia e che cosa parte
 Il comando "Invia SIUF" della sezione GRS è visibile e utilizzabile solo da chi ha l'autorizzazione "SIUF - Cooperazione Applicativa" (`Gesty_Authorizations.SIUF_COOPERAZIONE_APPLICATIVA`). Parte l'intero contenuto della vista su cui si preme il comando, nel periodo e con i filtri di progetto, corso e studente impostati: non le sole righe selezionate. Prima di partire Gesty chiede conferma indicando ambiente (Test o Produzione), ente e periodo "dal ... al ..." del filtro. Le viste da cui si invia sono "Export Completo" (`GRS.ExportGRS`, tutti i rami insieme) e le viste di aula, PIP e sostegno (ticket 251); il tirocinio parte solo da "Export Completo".
@@ -64,7 +64,7 @@ Ogni ente ha la propria configurazione (`SIUF_COOPERAZIONE_APPLICATIVA_CONFIG`):
 - **Allora** quella di test risulta disattivata
 
 ## GESTY-SIU-003 Canale della sezione
-Ogni progetto trasmesso a SIUF appartiene a un canale (`PROGETTI.CANALE_SIUF`): ordinamentale (`ORD`: IeFP, IFTS, ITS, apprendistato) o Extra Obbligo (`EOB`). Su un progetto GRS senza canale Gesty lo propone dall'area di riferimento: `IeFP 2° ciclo`, `Superiore` e `Apprendistato` diventano `ORD`, tutte le altre `EOB`; il valore resta correggibile a mano finché la sezione non ha invii riusciti. Un progetto senza canale viene trasmesso come Extra Obbligo. Il canale decide codifica della tipologia (GESTY-SIU-009), campi del tracciato (sede e chiusure solo sull'ordinamentale), trattamento delle assenze giustificate (GESTY-SIU-008) e ricomposizione delle ore (GESTY-SIU-007); indirizzo e credenziali sono gli stessi per i due canali. Il flag ITS/IFTS del progetto arriva al tracciato ma oggi non cambia nulla (ticket 186).
+Ogni progetto trasmesso a SIUF appartiene a un canale (`PROGETTI.CANALE_SIUF`): ordinamentale (`ORD`: IeFP, IFTS, ITS, apprendistato) o Extra Obbligo (`EOB`). Su un progetto GRS senza canale Gesty lo propone dall'area di riferimento: `IeFP 2° ciclo`, `Superiore` e `Apprendistato` diventano `ORD`, tutte le altre `EOB`; il valore resta correggibile a mano finché la sezione non ha invii riusciti. Un progetto senza canale viene trasmesso come Extra Obbligo. Il canale decide codifica della tipologia (GESTY-SIU-009), campi del tracciato (sede e chiusure solo sull'ordinamentale), trattamento delle assenze giustificate (GESTY-SIU-008) e ricomposizione delle ore (GESTY-SIU-007); indirizzo e credenziali sono gli stessi per i due canali. Sull'ordinamentale il flag ITS/IFTS del progetto (`PROGETTI.ITS_IFTS`) restringe le tipologie ammesse alla tabella IFTS/ITS (GESTY-SIU-009, ticket 382).
 
 ### Scenario: canale proposto
 - **Dato** un progetto GRS con area `Superiore` e canale vuoto
@@ -155,9 +155,25 @@ Le ore si scrivono come intero quando i minuti sono zero (`"1"`, `"0"`) e come o
 ## GESTY-SIU-009 Tipologia della lezione
 La tipologia trasmessa dipende dal canale.
 - **Extra Obbligo**: solo quattro valori (1 Aula, 2 Stage, 3 Esercitazione, 4 FAD). Collettiva e aula in presenza (1, 29) vanno in Aula; tirocinio, alternanza scuola-lavoro protetta, tirocinio in presenza e in smart working (2, 16, 30, 31) in Stage; le FAD (9, 12, 13, 18) in FAD; `ES` "Esercitazione Extra Obbligo" in Esercitazione (ticket 126). Ogni altro codice non ha corrispondenza.
-- **Ordinamentale**: il codice di Gesty si trasmette com'è (compreso il 32 "Sostegno tirocinio/formazione interna"), perché coincide con la tabella del canale; non sono ammessi `ES`, 6, 9 e i codici fuori da 1-34.
+- **Ordinamentale**, IeFP e apprendistato: il codice di Gesty si trasmette com'è (compreso il 32 "Sostegno tirocinio/formazione interna"), perché coincide con la tabella del canale; non sono ammessi `ES`, 6, 9 e i codici fuori da 1-34. Il 12 è la FAD sincrona, il 13 la FAD asincrona.
+- **Ordinamentale, progetti IFTS e ITS** (`PROGETTI.ITS_IFTS`): la tabella del decreto GRS n. 10848, art. 15 c. 3, ammette solo 3 Evento, 4 Formazione interna, 5 Formazione esterna, 19 Moduli aggiuntivi di recupero, 28 Aula in FAD sincrona, 29 Aula in presenza, 30 Tirocinio in presenza, 31 Tirocinio in smart working (ticket 382). Al momento dell'invio la tipologia della lezione d'aula si converte: 1 → 29, 2 → 30 o 31 (smart working), 12 → 28. La conversione vale anche per la tipologia forzata sulla singola presenza, compresa la spunta FAD del registro, che scrive 12. La FAD asincrona (13) non è prevista per questi percorsi e non si converte: ferma il blocco come ogni codice fuori tabella.
 
-Un codice senza corrispondenza ferma l'invio del blocco prima di partire, indicando riga, studente, data e codice interno: non viene mai ricondotto d'ufficio all'aula (ticket 93). Sui progetti ITS/IFTS la tipologia della lezione d'aula si ricalcola al momento dell'invio (1 → 29, 2 → 30 o 31, 13 → 28); una tipologia forzata sulla singola presenza prevale.
+Un codice senza corrispondenza ferma l'invio del blocco prima di partire, indicando riga, studente, data e codice interno: non viene mai ricondotto d'ufficio all'aula (ticket 93). Sui progetti IFTS e ITS il messaggio elenca la tabella IFTS/ITS.
+
+### Scenario: ora in FAD su un progetto ITS
+- **Dato** un'ora d'aula segnata in FAD nel registro (tipologia forzata 12) su un progetto `ORD` con ITS/IFTS
+- **Quando** si invia
+- **Allora** la riga parte con tipologia 28 "Aula in FAD sincrona" (ticket 382: prima partiva con 12 e SIUF la rifiutava)
+
+### Scenario: FAD asincrona su un progetto ITS
+- **Dato** una lezione con tipologia 13 "FAD asincrona" su un progetto `ORD` con ITS/IFTS
+- **Quando** si invia
+- **Allora** il blocco si ferma con "... non è fra quelle accettate per i percorsi IFTS e ITS (3 Evento, ..., 28 Aula in FAD sincrona, ...)"
+
+### Scenario: FAD sincrona su un progetto IeFP
+- **Dato** una lezione con tipologia 12 su un progetto `ORD` senza ITS/IFTS
+- **Quando** si invia
+- **Allora** la riga parte con 12
 
 ### Scenario: formazione esterna su Extra Obbligo
 - **Dato** una lezione con tipologia 5 "Formazione esterna" su un progetto `EOB`

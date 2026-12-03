@@ -225,7 +225,15 @@ begin
       // codice nella lista accettata dal servizio.
       if P.Tipologia = TIPOLOGIA_SIUF_NON_MAPPATA then
       begin
-        if APayload.Canale = scOrdinamentale then
+        // Mantis #382 - 2026-12-03: IFTS e ITS hanno una tabella propria; il
+        // messaggio la elenca, perché il codice IeFP equivalente (12 FAD
+        // sincrona, 13 FAD asincrona) qui non vale.
+        if (APayload.Canale = scOrdinamentale) and P.ItsIfts then
+          V.Add(TSiufViolazione.Create(i, 'tipologia', Format('Riga %d: la tipologia di lezione %s dello studente %s in data %s non è fra quelle accettate per i percorsi IFTS e ITS ' +
+            '(3 Evento, 4 Formazione interna, 5 Formazione esterna, 19 Moduli aggiuntivi di recupero, 28 Aula in FAD sincrona, 29 Aula in presenza, ' +
+            '30 Tirocinio in presenza, 31 Tirocinio in smart working: art. 15 c.3 del decreto GRS). La FAD asincrona non è prevista per questi percorsi.',
+            [i, P.TipologiaGesty, Trim(P.CodiceFiscale), P.Data])))
+        else if APayload.Canale = scOrdinamentale then
           V.Add(TSiufViolazione.Create(i, 'tipologia', Format('Riga %d: la tipologia di lezione %s dello studente %s in data %s non è fra quelle accettate dal canale ordinamentale ' +
             '(codici da %d a %d della tabella dell''art. 15 c.3 del decreto GRS, esclusi il 6 e il 9 che il servizio SIUF non contempla).',
             [i, P.TipologiaGesty, Trim(P.CodiceFiscale), P.Data, TIPOLOGIA_ORD_MIN, TIPOLOGIA_ORD_MAX])))
