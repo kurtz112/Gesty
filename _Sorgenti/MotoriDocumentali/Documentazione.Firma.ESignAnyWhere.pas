@@ -1,9 +1,12 @@
 unit Documentazione.Firma.ESignAnyWhere;
 
 // Provider di firma eSignAnyWhere (busta/envelope) per Gesty.
-// Avvolge il transport esistente TeSignAnyWhereEngine (eSignAnyWhere.pas),
-// che NON viene modificato, dietro il contratto IzFirmaProvider di
-// zDocumentale. Il provider non tocca mai il database: le versioni
+// Avvolge il transport TeSignAnyWhereEngine (eSignAnyWhere.pas) dietro il
+// contratto IzFirmaProvider di zDocumentale. Dal 2026-12-03 il transport
+// passa dalla base comune Api.Http: stato e corpo dell'ultima risposta si
+// leggono da UltimoStatoHttp e UltimoContenuto (prima dalla TRESTResponse
+// condivisa), e un esito HTTP fuori da 2xx solleva EeSignAnyWhereHttp.
+// Il provider non tocca mai il database: le versioni
 // FIR/RIC nascono dalla callback OnCreaVersione (agganciata da Documentazione.Bridge.Firma a
 // OBJ_FILES_VERSIONE_ADD) e il log passa da OnLogRequest/OnLogResponse.
 //
@@ -195,11 +198,11 @@ begin
   except
     on E: Exception do
     begin
-      LogResponse(IdLogRequest, 0, eSignAnyWhereEngine.RESTResponse.Content, E.Message);
+      LogResponse(IdLogRequest, eSignAnyWhereEngine.UltimoStatoHttp, eSignAnyWhereEngine.UltimoContenuto, E.Message);
       raise;
     end;
   end;
-  LogResponse(IdLogRequest, eSignAnyWhereEngine.RESTResponse.StatusCode, eSignAnyWhereEngine.RESTResponse.Content, '');
+  LogResponse(IdLogRequest, eSignAnyWhereEngine.UltimoStatoHttp, eSignAnyWhereEngine.UltimoContenuto, '');
 
   result.Ok := True;
   result.Stato := FIRMA_STATO_IN_FIRMA; // 'D': busta inviata, in attesa dei firmatari
@@ -240,11 +243,11 @@ begin
   except
     on E: Exception do
     begin
-      LogResponse(IdLogRequest, 0, eSignAnyWhereEngine.RESTResponse.Content, E.Message);
+      LogResponse(IdLogRequest, eSignAnyWhereEngine.UltimoStatoHttp, eSignAnyWhereEngine.UltimoContenuto, E.Message);
       raise;
     end;
   end;
-  LogResponse(IdLogRequest, eSignAnyWhereEngine.RESTResponse.StatusCode, '', '');
+  LogResponse(IdLogRequest, eSignAnyWhereEngine.UltimoStatoHttp, '', '');
 
   result.Ok := True;
   result.IdDocumentoEsterno := IdDocumentoEsterno;
@@ -265,11 +268,11 @@ begin
   except
     on E: Exception do
     begin
-      LogResponse(IdLogRequest, 0, eSignAnyWhereEngine.RESTResponse.Content, E.Message);
+      LogResponse(IdLogRequest, eSignAnyWhereEngine.UltimoStatoHttp, eSignAnyWhereEngine.UltimoContenuto, E.Message);
       raise;
     end;
   end;
-  LogResponse(IdLogRequest, eSignAnyWhereEngine.RESTResponse.StatusCode, '', '');
+  LogResponse(IdLogRequest, eSignAnyWhereEngine.UltimoStatoHttp, '', '');
 
   result.IdObjectFileFirmato := VersioneFirmata.IdObjectFile;
   result.IdObjectFileAudit := VersioneAudit.IdObjectFile;

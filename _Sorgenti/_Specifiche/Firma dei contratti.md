@@ -1,8 +1,8 @@
 ---
 area: Firma dei contratti
 progetto: Gesty
-aggiornato: 2026-12-02
-rilascio: Ticket_Gesty/378 - allegati a contratti/001
+aggiornato: 2026-12-03
+rilascio: OUT/20261203-riorganizzazione-api-http-gesty/006
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -177,7 +177,7 @@ Nella coda "da inviare" (stato `A`) l'azione "Annulla Contratto" porta le pratic
 - **Allora** passa in `R` e un nuovo invio in firma dello stesso contratto è ammesso (GESTY-FIR-007)
 
 ## GESTY-FIR-010 Invio al fornitore
-La coda "da inviare" elenca le pratiche in stato `A`. All'invio i firmatari si ricalcolano sui dati di quel momento, nell'ordine: Direttore dell'ente in carica alla data (obbligatorio, firma remota), Legale Rappresentante in carica (se c'è, firma remota), la risorsa del contratto come "Docente" (firma con codice OTP). Si invia solo una pratica approvata. Se l'invio riesce la pratica passa in `D`, conserva l'identificativo della busta e conta un tentativo in più; se il fornitore rifiuta, il messaggio d'errore resta sulla pratica, il tentativo si conta e lo stato non cambia.
+La coda "da inviare" elenca le pratiche in stato `A`. All'invio i firmatari si ricalcolano sui dati di quel momento, nell'ordine: Direttore dell'ente in carica alla data (obbligatorio, firma remota), Legale Rappresentante in carica (se c'è, firma remota), la risorsa del contratto come "Docente" (firma con codice OTP). Si invia solo una pratica approvata. Se l'invio riesce la pratica passa in `D`, conserva l'identificativo della busta e conta un tentativo in più; se il fornitore rifiuta, il messaggio d'errore resta sulla pratica, il tentativo si conta e lo stato non cambia. Un invio che il fornitore accetta senza restituire l'identificativo della busta è un rifiuto: la pratica non passa in `D` (GESTY-FIR-014).
 
 **Scadenza della busta (ticket 341).** Per un contratto (`CON`) il docente deve firmare entro l'inizio dell'incarico: la busta scade alle 23:59:59 del giorno di `INCARICHI.DATA_INIZIO_INCARICO`, contate sull'orologio del database dal momento dell'invio. Il tetto è la scadenza configurata nei parametri del fornitore (`EXPIRATION_IN_SECONDS_AFTER_SENDING`, 14 giorni su CAPAC): se l'incarico inizia fra più giorni, vale il tetto. L'incarico di massima (`CDM`) non ha questo limite e usa sempre la scadenza configurata. Con una scadenza più breve di `BEFORE_EXPIRATION_IN_DAYS` + 1 giorni i promemoria del fornitore vengono spenti, perché Namirial altrimenti rifiuta la busta con l'errore ERR0176.
 
@@ -238,6 +238,13 @@ Una pratica che non è in `D` non viene interrogata. Un errore del fornitore res
 ## GESTY-FIR-012 Versione firmata e verbale
 Quando la busta risulta completata, nella catena del documento originale nascono due versioni nuove: la versione firmata (`FIR`, nome `<originale>_firmato.pdf`) e, come sua figlia, il verbale del fornitore (`RIC`, `<originale>_audit.pdf`). Le versioni ereditano oggetto, tipo allegato, tipologia e profilo documentale del documento originale. La cartella del file si crea se non esiste. La pratica passa in `F` e conserva i due documenti (`ID_OBJECT_FILE_FIRMATO`, `ID_OBJECT_FILE_AUDIT`).
 
+I due PDF si scrivono solo quando sono arrivati entrambi con una risposta riuscita del fornitore. Una risposta d'errore (accesso negato, file non trovato) o vuota non diventa mai un PDF firmato: lo scaricamento si ferma con un errore che riporta il codice HTTP e il messaggio del fornitore, e la pratica resta in `D` (vedi DIV-FIR-9 per le versioni già registrate).
+
+### Scenario: scaricamento rifiutato dal fornitore
+- **Dato** una busta completata e il fornitore che risponde 401 o 404 allo scaricamento del firmato
+- **Quando** si preme Aggiorna Stato
+- **Allora** nessun file firmato viene scritto, la pratica resta in `D` e l'errore con il codice HTTP resta sulla pratica e nel registro
+
 ### Scenario: prima firma completata di un documento
 - **Dato** una busta completata il cui documento non ha mai avuto versioni
 - **Quando** si preme Aggiorna Stato
@@ -253,6 +260,10 @@ Cognome, nome, e-mail e telefono dei firmatari non contengono spazi ai bordi né
 
 ## GESTY-FIR-014 Registro delle chiamate al fornitore
 Ogni chiamata al fornitore (invio `FIRMA`, verifica `STATO`, scaricamento `DOWNLOAD`) lascia una richiesta in `OBJ_FILES_FIRMA_LOG_REQUEST`, scritta prima della chiamata, e la sua risposta in `OBJ_FILES_FIRMA_LOG_RESPONSE`, con codice HTTP ed eventuale errore. Le chiamate fuori da una pratica (prova di connessione) restano senza pratica.
+
+Ogni risposta del fornitore fuori dall'esito riuscito (2xx) è un errore, in ogni passo dell'invio e della verifica: caricamento del PDF, preparazione, invio della busta, stato della busta, elenco e scaricamento dei file. Lo è anche una risposta riuscita senza il dato atteso: un caricamento senza identificativo del file, un invio senza identificativo della busta. Se il fornitore non risponde (rete, tempo scaduto) il codice registrato è 0.
+
+Oltre al registro sul database, ogni chiamata passa dal registro comune su disco (`RegistroApi.ini` accanto al programma, sezione `[ESIGN]`), con richiesta, risposta e tempi; per i contratti si tengono le sole chiamate fallite, pochi giorni. Il token di accesso vi compare mascherato. Il contenuto delle risposte non finisce più nel registro diagnostico del programma.
 
 ### Scenario: verifica di una busta in firma
 - **Dato** una pratica in `D`

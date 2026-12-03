@@ -1,4 +1,23 @@
-﻿unit eSignAnyWhere;
+﻿unit eSignAnyWhere;
+
+// Client delle API di eSignAnyWhere (Namirial) per Gesty desktop.
+//
+// 2026-12-03: il trasporto passa dalla base comune Api.Http (servizio ESIGN nel registro delle
+// chiamate, RegistroApi.ini accanto all'eseguibile), sulla traccia della copia di zServer
+// (zServer\_src\Products\Gesty\Firma\eSignAnyWhere.pas). Prima c'erano un TRESTClient e undici
+// TRESTRequest nel dfm con una sola TRESTResponse condivisa, e:
+// - lo stato HTTP non era controllato (salvo l'ErrorId nel corpo dell'invio): una risposta 401 o
+//   404 dello scaricamento veniva salvata come PDF firmato, un caricamento rifiutato lasciava il
+//   FileId del documento precedente, una busta senza EnvelopeId risultava inviata;
+// - ogni risposta finiva per intero in SmartInspect (Content), con nomi, indirizzi e telefoni
+//   dei firmatari.
+// Ora ogni chiamata controlla lo stato e, fuori da 2xx o senza i dati attesi, solleva
+// EeSignAnyWhereHttp con lo stato e il messaggio del fornitore; un errore di rete diventa la
+// stessa eccezione con StatoHttp 0. Validate restituisce davvero l'esito.
+//
+// La costruzione della busta (InitEnvelope, attivita' OTP e firme remote, conversione delle
+// firme preparate) e il registro facoltativo in eSignAnyWhere_Log (parametro LOG_RESPONSE) sono
+// rimasti quelli di prima, riga per riga.
 
 interface
 
@@ -6,20 +25,11 @@ uses
   System.SysUtils,
   System.Classes,
   System.JSON,
-  System.Generics.Collections,
-  System.NetEncoding,
   System.IOUtils,
-  System.UITypes,
-  Vcl.Forms,
-  Vcl.Dialogs,
-  REST.JSON,
-  REST.Types,
-  REST.Authenticator.OAuth.WebForm.Win,
-  REST.Client,
-  REST.Authenticator.OAuth,
-  Data.Bind.Components,
-  Data.Bind.ObjectScope,
+  System.Net.URLClient,
+  System.Net.Mime,
   zz.JSON.DTO,
+  Api.Http,
 
   eSignAnyWhere.Classes.Prepare,
   eSignAnyWhere.Classes.PrepareResponse,
@@ -28,32 +38,27 @@ uses
   eSignAnyWhere.Classes.EnvelopeFiles,
   eSignAnyWhere.Classes.Envelope,
   eSignAnyWhere.Params,
-  eSignAnyWhere.Utils,
-
-  SmartInspect.Vcl.SiAuto,
-  SmartInspect.Vcl;
+  eSignAnyWhere.Utils;
 
 type
+  // Risposta del fornitore con stato HTTP fuori da 2xx, o senza i dati attesi. StatoHttp e' 0 se
+  // la chiamata non e' arrivata al fornitore (rete, tempo scaduto, certificato)
+  EeSignAnyWhereHttp = class(Exception)
+  private
+    FStatoHttp: Integer;
+  public
+    constructor CreateStato(const Operazione: string; const StatoHttp: Integer; const Dettaglio: string);
+    property StatoHttp: Integer read FStatoHttp;
+  end;
+
   TeSignAnyWhereEngine = class(TDataModule)
-    OAuth2Authenticator: TOAuth2Authenticator;
-    RESTResponse: TRESTResponse;
-    restClient: TRESTClient;
-    reqValidate: TRESTRequest;
-    reqVersion: TRESTRequest;
-    reqWhoAmI: TRESTRequest;
-    reqAutomaticProfile: TRESTRequest;
-    reqUpload: TRESTRequest;
-    reqSend: TRESTRequest;
-    restPrepare: TRESTRequest;
-    reqEnvelope: TRESTRequest;
-    reqFind: TRESTRequest;
-    reqFile: TRESTRequest;
-    reqEnvelopeFile: TRESTRequest;
-    procedure RESTRequestAfterExecute(Sender: TCustomRESTRequest);
   private
     FAuthToken: string;
     FBaseUrl: string;
     FParams: TeSignAnyWhereParams;
+    FClient: TApiClient;
+    FUltimoStatoHttp: Integer;
+    FUltimoContenuto: string;
   private
     procedure SetParams(const Value: TeSignAnyWhereParams);
   private
@@ -66,15 +71,23 @@ type
     function ConvertPreparedRemoteSignature(VisibleSignature: eSignAnyWhere.Classes.PrepareResponse.TVisibleSignatures): TVisibleSignatures;
     procedure SetAuthToken(const Value: string);
     procedure SetBaseUrl(const Value: string);
+  private
+    // Spedisce, annota stato e corpo dell'ultima risposta e solleva EeSignAnyWhereHttp se lo
+    // stato non e' 2xx. Binaria: il corpo di una risposta riuscita non si annota (PDF)
+    function Esegui(const Richiesta: TApiRichiesta; const Descrizione: string; const Binaria: Boolean = False): TApiRisposta;
+    function EseguiJson(const Operazione, Metodo, Percorso, Descrizione: string; Corpo: TJsonDTO): TApiRisposta;
+    function Scarica(const FileId: string): TBytes;
+    // Esito senza eccezioni, per Validate e le altre interrogazioni del servizio
+    function Interroga(const Operazione, Percorso: string): boolean;
+    procedure AzzeraUltimaRisposta;
   public
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
   public
     function Validate: boolean;
     function WhoAmI: boolean;
     function Version: boolean;
     function AutomaticProfile: boolean;
-  private
-    procedure CheckForResponseError();
   public
     function Upload(const FileName: string): string;
     function Prepare: TPrepareResponse;
@@ -85,6 +98,8 @@ type
     function EnvelopeCompleted(): boolean;
     function EnvelopeStatus(): string;
 
+    // I due file si scrivono solo dopo che entrambi sono arrivati: uno scaricamento a meta' non
+    // lascia un firmato senza verbale, e una risposta d'errore non diventa mai un PDF
     function DownloadFiles(const FileNameSigned, FileNameAudit: string): string;
 
     function Find(): string;
@@ -93,6 +108,11 @@ type
     property AuthToken: string read FAuthToken write SetAuthToken;
 
     property Params: TeSignAnyWhereParams read FParams write SetParams;
+
+    // Stato HTTP e corpo dell'ultima risposta, per OBJ_FILES_FIRMA_LOG_RESPONSE. StatoHttp 0 se
+    // il fornitore non ha risposto; il corpo e' vuoto per gli scaricamenti riusciti dei PDF
+    property UltimoStatoHttp: Integer read FUltimoStatoHttp;
+    property UltimoContenuto: string read FUltimoContenuto;
   end;
 
 var
@@ -102,13 +122,86 @@ implementation
 
 {%CLASSGROUP 'Vcl.Controls.TControl'}
 {$R *.dfm}
-{ TOpenApi }
+
+const
+  SERVIZIO_ESIGN = 'ESIGN';
+  // Come TRESTClient prima: la preparazione e l'invio di una busta possono richiedere decine di
+  // secondi presso il fornitore
+  TIMEOUT_CONNESSIONE_MS = 30000;
+  TIMEOUT_RISPOSTA_MS = 120000;
+  // Le intestazioni che il dfm metteva su ogni richiesta
+  ACCETTA_PREDEFINITO = 'application/json, text/plain; q=0.9, text/html;q=0.8,';
+  ACCETTA_CARATTERI = 'utf-8, *;q=0.8';
+  // Oltre questa lunghezza il corpo della risposta non entra nel messaggio dell'eccezione, che
+  // finisce in MESSAGGIO della pratica
+  LUNGHEZZA_DETTAGLIO = 300;
+
+{ EeSignAnyWhereHttp }
+
+constructor EeSignAnyWhereHttp.CreateStato(const Operazione: string; const StatoHttp: Integer; const Dettaglio: string);
+begin
+  FStatoHttp := StatoHttp;
+
+  if StatoHttp = 0 then
+    inherited CreateFmt('eSignAnyWhere, %s: il servizio non ha risposto: %s', [Operazione, Dettaglio])
+  else
+    if Dettaglio.IsEmpty then
+      inherited CreateFmt('eSignAnyWhere, %s: risposta HTTP %d', [Operazione, StatoHttp])
+    else
+      inherited CreateFmt('eSignAnyWhere, %s: risposta HTTP %d: %s', [Operazione, StatoHttp, Dettaglio]);
+end;
+
+// Il messaggio d'errore del fornitore, se la risposta e' JSON e lo porta; altrimenti l'inizio
+// del corpo
+function DettaglioErrore(const Contenuto: string): string;
+var
+  Valore: TJSONValue;
+  Messaggio: string;
+begin
+  Result := '';
+
+  Valore := TJSONObject.ParseJSONValue(Contenuto);
+  try
+    if (Valore is TJSONObject) and TJSONObject(Valore).TryGetValue<string>('Message', Messaggio) then
+      Result := Messaggio;
+  finally
+    FreeAndNil(Valore);
+  end;
+
+  if Result.IsEmpty then
+    Result := Contenuto;
+
+  if Result.Length > LUNGHEZZA_DETTAGLIO then
+    Result := Result.Substring(0, LUNGHEZZA_DETTAGLIO) + '...';
+end;
+
+// Valore di primo livello di una risposta JSON (prima: TRESTResponse.GetSimpleValue)
+function ValoreSemplice(const Contenuto, Nome: string; out Valore: string): boolean;
+var
+  Radice: TJSONValue;
+begin
+  Valore := '';
+
+  Radice := TJSONObject.ParseJSONValue(Contenuto);
+  try
+    Result := (Radice is TJSONObject) and TJSONObject(Radice).TryGetValue<string>(Nome, Valore);
+  finally
+    FreeAndNil(Radice);
+  end;
+end;
+
+{ TeSignAnyWhereEngine }
 
 constructor TeSignAnyWhereEngine.Create(AOwner: TComponent);
-var
-  comp: TComponent;
 begin
   inherited;
+
+  FClient := TApiClient.Create(SERVIZIO_ESIGN);
+  FClient.Autenticazione := aaBearer;
+  FClient.TimeoutConnessioneMs := TIMEOUT_CONNESSIONE_MS;
+  FClient.TimeoutRispostaMs := TIMEOUT_RISPOSTA_MS;
+  FClient.IntestazioniFisse := [TNetHeader.Create('Accept', ACCETTA_PREDEFINITO), TNetHeader.Create('Accept-Charset', ACCETTA_CARATTERI)];
+
   // Indirizzo e token arrivano dalla configurazione di firma dell'ente
   // (OBJ_FILES_FIRMA_CONFIGURAZIONE.URL_BASE, parametro AUTH_TOKEN):
   // qui niente valori di prova, che resterebbero leggibili nel sorgente
@@ -116,32 +209,14 @@ begin
   AuthToken := '';
 
   Params.Init;
-  restClient.BaseUrl := BaseUrl;
-  OAuth2Authenticator.AccessToken := AuthToken;
-
-  for comp in self do
-    if comp is TRESTRequest then
-      TRESTRequest(comp).OnAfterExecute := RESTRequestAfterExecute;
 
   ForceDirectories(JsonFolder);
 end;
 
-procedure TeSignAnyWhereEngine.RESTRequestAfterExecute(Sender: TCustomRESTRequest);
+destructor TeSignAnyWhereEngine.Destroy;
 begin
-  SiMain.LogSeparator;
-  SiMain.LogColored(TColors.Lightseagreen, 'Chiamata REST');
-  SiMain.LogString('FullRequestURI', RESTResponse.FullRequestURI);
-  SiMain.LogString('RootElement', RESTResponse.RootElement);
-
-  SiMain.LogString('StatusText', RESTResponse.StatusText);
-  SiMain.LogInteger('StatusCode', RESTResponse.StatusCode);
-  SiMain.LogString('Content', RESTResponse.Content);
-
-  if not RESTResponse.JSONText.IsEmpty then
-    SiMain.LogString('JSONText', RESTResponse.JSONText);
-
-  if not RESTResponse.ErrorMessage.IsEmpty then
-    SiMain.LogString('ErrorMessage', RESTResponse.ErrorMessage);
+  FreeAndNil(FClient);
+  inherited;
 end;
 
 procedure TeSignAnyWhereEngine.SetParams(const Value: TeSignAnyWhereParams);
@@ -149,26 +224,82 @@ begin
   FParams.Assign(Value);
 end;
 
+procedure TeSignAnyWhereEngine.AzzeraUltimaRisposta;
+begin
+  FUltimoStatoHttp := 0;
+  FUltimoContenuto := '';
+end;
+
+function TeSignAnyWhereEngine.Esegui(const Richiesta: TApiRichiesta; const Descrizione: string; const Binaria: Boolean): TApiRisposta;
+begin
+  AzzeraUltimaRisposta;
+
+  Result := FClient.Esegui(Richiesta);
+
+  FUltimoStatoHttp := Result.Stato;
+
+  if Result.Stato = 0 then
+  begin
+    FUltimoContenuto := Result.Errore;
+    raise EeSignAnyWhereHttp.CreateStato(Descrizione, 0, Result.Errore);
+  end;
+
+  if not Binaria or not Result.Riuscita then
+    FUltimoContenuto := Result.Testo;
+
+  if not Result.Riuscita then
+    raise EeSignAnyWhereHttp.CreateStato(Descrizione, Result.Stato, DettaglioErrore(Result.Testo));
+end;
+
+function TeSignAnyWhereEngine.EseguiJson(const Operazione, Metodo, Percorso, Descrizione: string; Corpo: TJsonDTO): TApiRisposta;
+var
+  Richiesta: TApiRichiesta;
+begin
+  Richiesta := TApiRichiesta.Nuova(Operazione, Metodo, Percorso);
+
+  // Stessa serializzazione di TRESTRequest.AddBody (date in UTC e ISO 8601)
+  if Corpo <> nil then
+    Richiesta.ImpostaCorpoTesto(Corpo.AsJson);
+
+  Result := Esegui(Richiesta, Descrizione);
+end;
+
+function TeSignAnyWhereEngine.Interroga(const Operazione, Percorso: string): boolean;
+var
+  Risposta: TApiRisposta;
+begin
+  Risposta := FClient.Get(Operazione, Percorso);
+
+  FUltimoStatoHttp := Risposta.Stato;
+  if Risposta.Stato = 0 then
+    FUltimoContenuto := Risposta.Errore
+  else
+    FUltimoContenuto := Risposta.Testo;
+
+  Result := Risposta.Riuscita;
+end;
+
 /// ////////////////////////////////////////////////////////////////////////////
 
 function TeSignAnyWhereEngine.Validate: boolean;
 begin
-  reqValidate.Execute;
+  Result := Interroga('Validate', 'authorization/validate');
 end;
 
 function TeSignAnyWhereEngine.WhoAmI: boolean;
 begin
-  reqWhoAmI.Execute;
+  Result := Interroga('WhoAmI', 'authorization/whoami');
 end;
 
 function TeSignAnyWhereEngine.Version: boolean;
 begin
-  reqVersion.Execute;
+  Result := Interroga('Version', 'system/version');
 end;
 
 function TeSignAnyWhereEngine.AutomaticProfile: boolean;
 begin
-  reqAutomaticProfile.Execute;
+  // Come prima: la richiesta nel dfm puntava a system/version
+  Result := Interroga('AutomaticProfile', 'system/version');
 end;
 
 function TeSignAnyWhereEngine.ConvertPreparedRemoteSignature(VisibleSignature: eSignAnyWhere.Classes.PrepareResponse.TVisibleSignatures): TVisibleSignatures;
@@ -194,7 +325,16 @@ begin
 end;
 
 function TeSignAnyWhereEngine.Upload(const FileName: string): string;
+var
+  Modulo: TMultipartFormData;
+  Richiesta: TApiRichiesta;
+  Risposta: TApiRisposta;
+  Corpo: TBytes;
 begin
+  // Nessuno stato della chiamata precedente nel registro della pratica, se questa si ferma
+  // prima di arrivare al fornitore
+  AzzeraUltimaRisposta;
+
   Result := '';
 
   if FileName.IsEmpty then
@@ -203,18 +343,39 @@ begin
   if not TFile.Exists(FileName) then
     raise Exception.Create('File non trovato: ' + FileName);
 
-  //
-  reqUpload.Params.ParameterByName('File').Value := FileName;
-  reqUpload.Execute;
+  // Il FileId del documento precedente non deve sopravvivere a un caricamento fallito
+  Params.FileId := '';
 
-  if RESTResponse.GetSimpleValue('FileId', Result) then
-    Params.FileId := Result;
+  // Lo stesso modulo che TRESTRequest componeva dal parametro File del dfm
+  Modulo := TMultipartFormData.Create;
+  try
+    Modulo.AddFile('File', FileName, 'application/pdf');
+
+    SetLength(Corpo, Modulo.Stream.Size);
+    Modulo.Stream.Position := 0;
+    if Length(Corpo) > 0 then
+      Modulo.Stream.ReadBuffer(Corpo[0], Length(Corpo));
+
+    Richiesta := TApiRichiesta.Nuova('CaricaFile', 'POST', 'file/upload');
+    Richiesta.Corpo := Corpo;
+    Richiesta.TipoContenuto := Modulo.MimeTypeHeader;
+  finally
+    FreeAndNil(Modulo);
+  end;
+
+  Risposta := Esegui(Richiesta, 'caricamento del PDF');
+
+  if not ValoreSemplice(Risposta.Testo, 'FileId', Result) or Result.IsEmpty then
+    raise EeSignAnyWhereHttp.CreateStato('caricamento del PDF, FileId assente', Risposta.Stato, DettaglioErrore(Risposta.Testo));
+
+  Params.FileId := Result;
 end;
 
 function TeSignAnyWhereEngine.Prepare: TPrepareResponse;
 var
   PrepareRequest: TPrepareRequest;
   SigStringConfiguration: TSigStringConfigurations;
+  Risposta: TApiRisposta;
 begin
   Result := nil;
 
@@ -234,17 +395,16 @@ begin
     //
     __JSONLog(Params, 'Prepare.Request', PrepareRequest.AsJson);
     //
-    restPrepare.AddBody(PrepareRequest);
-    restPrepare.Execute;
+    Risposta := EseguiJson('PreparaFile', 'POST', 'file/prepare', 'preparazione del PDF', PrepareRequest);
   finally
     FreeAndNil(PrepareRequest);
   end;
 
-  __JSONLog(Params, 'Prepare.Response', RESTResponse.Content);
+  __JSONLog(Params, 'Prepare.Response', Risposta.Testo);
 
   Result := TPrepareResponse.Create;
   try
-    Result.AsJson := RESTResponse.Content;
+    Result.AsJson := Risposta.Testo;
 
     // Mantis #361 - 2026-11-23: messaggio che dice all'utente cosa controllare
     // (il segnaposto {{sig}} nasce dalle variabili Docente_ del modello di stampa)
@@ -417,10 +577,9 @@ var
   Envelope: TEnvelope;
   doc: TDocuments;
   Activity: TActivities;
-
-  Action: TAction;
-  VisibilityOption: TVisibilityOptions;
-  preparedSignatures: eSignAnyWhere.Classes.PrepareResponse.TSignatures;
+  Risposta: TApiRisposta;
+  ErrorId: string;
+  ErrorMsg: string;
 begin
   Result := '';
 
@@ -454,15 +613,25 @@ begin
 
       __JSONLog(Params, 'Envelope_Sent.Request', Envelope.AsJson);
 
-      reqSend.AddBody(Envelope);
-      reqSend.Execute;
+      Risposta := EseguiJson('InviaBusta', 'POST', 'envelope/send', 'invio della busta', Envelope);
 
-      __JSONLog(Params, 'Envelope_Sent.Response', RESTResponse.Content);
+      __JSONLog(Params, 'Envelope_Sent.Response', Risposta.Testo);
 
-      CheckForResponseError();
+      // Il fornitore puo' rispondere 200 con l'errore nel corpo: messaggio come prima
+      if ValoreSemplice(Risposta.Testo, 'ErrorId', ErrorId) then
+      begin
+        if not ValoreSemplice(Risposta.Testo, 'Message', ErrorMsg) then
+          ErrorMsg := 'Errore generico: ' + Risposta.Stato.ToString();
 
-      if RESTResponse.GetSimpleValue('EnvelopeId', Result) then
-        Params.EnvelopeId := Result;
+        raise Exception.Create(ErrorMsg);
+      end;
+
+      // Senza identificativo la busta non si potrebbe mai verificare: prima la pratica passava
+      // comunque in firma con l'identificativo vuoto
+      if not ValoreSemplice(Risposta.Testo, 'EnvelopeId', Result) or Result.IsEmpty then
+        raise EeSignAnyWhereHttp.CreateStato('invio della busta, EnvelopeId assente', Risposta.Stato, DettaglioErrore(Risposta.Testo));
+
+      Params.EnvelopeId := Result;
     finally
       FreeAndNil(Envelope);
     end;
@@ -471,37 +640,25 @@ begin
   end;
 end;
 
-procedure TeSignAnyWhereEngine.CheckForResponseError;
-var
-  ErrorId, ErrorMsg: string;
-begin
-
-  if RESTResponse.GetSimpleValue('ErrorId', ErrorId) then
-  begin
-    if not RESTResponse.GetSimpleValue('Message', ErrorMsg) then
-      ErrorMsg := 'Errore generico: ' + RESTResponse.StatusCode.ToString();
-
-    raise Exception.Create(ErrorMsg);
-  end;
-end;
-
 function TeSignAnyWhereEngine.Envelope: TEnvelopeResponse;
+var
+  Risposta: TApiRisposta;
 begin
+  // Nessuno stato della chiamata precedente nel registro della pratica, se questa si ferma
+  // prima di arrivare al fornitore
+  AzzeraUltimaRisposta;
+
   Result := nil;
 
   Params.CheckEnvelopeId;
-  reqEnvelope.Params.ParameterByName('EnvelopeId').Value := Params.EnvelopeId;
 
-  // reqEnvelope.Params.ParameterByName('EnvelopeId').Value := '05c94411-23c7-4225-a7cc-91424173e69a';
+  Risposta := Esegui(TApiRichiesta.Nuova('StatoBusta', 'GET', 'envelope/' + Params.EnvelopeId), 'stato della busta');
 
-  reqEnvelope.Execute;
-
-  __JSONLog(Params, 'Envelope.Response', RESTResponse.Content);
+  __JSONLog(Params, 'Envelope.Response', Risposta.Testo);
 
   Result := TEnvelopeResponse.Create;
   try
-    // Result := RESTResponse.Content;
-    Result.AsJson := RESTResponse.Content;
+    Result.AsJson := Risposta.Testo;
   except
     on e: Exception do
     begin
@@ -530,39 +687,53 @@ begin
   Result := SameText(EnvelopeStatus, 'Completed');
 end;
 
+function TeSignAnyWhereEngine.Scarica(const FileId: string): TBytes;
+var
+  Richiesta: TApiRichiesta;
+  Risposta: TApiRisposta;
+begin
+  if FileId.IsEmpty then
+    raise Exception.Create('eSignAnyWhere: identificativo del file da scaricare assente.');
+
+  Richiesta := TApiRichiesta.Nuova('ScaricaFile', 'GET', 'file/' + FileId);
+  Richiesta.AggiungiIntestazione('Accept', 'application/pdf');
+
+  Risposta := Esegui(Richiesta, 'scaricamento del file', True);
+
+  Result := Risposta.Corpo;
+
+  if Length(Result) = 0 then
+    raise EeSignAnyWhereHttp.CreateStato('scaricamento del file, risposta vuota', Risposta.Stato, '');
+end;
+
 function TeSignAnyWhereEngine.DownloadFiles(const FileNameSigned, FileNameAudit: string): string;
 var
   EnvelopeFilesResponse: TEnvelopeFilesResponse;
+  Risposta: TApiRisposta;
   FileSignedId: string;
   FileAuditId: string;
-
-  procedure SaveBytesToFile(const Data: TBytes; const FileName: string);
-  var
-    Stream: TFileStream;
-  begin
-    Stream := TFileStream.Create(FileName, fmCreate);
-    try
-      if Data <> nil then
-        Stream.WriteBuffer(Data[0], Length(Data));
-    finally
-      Stream.Free;
-    end;
-  end;
-
+  Firmato: TBytes;
+  Audit: TBytes;
 begin
+  // Nessuno stato della chiamata precedente nel registro della pratica, se questa si ferma
+  // prima di arrivare al fornitore
+  AzzeraUltimaRisposta;
+
   Result := '';
 
   Params.CheckEnvelopeId;
 
-  reqEnvelopeFile.Params.ParameterByName('EnvelopeId').Value := Params.EnvelopeId;
-  reqEnvelopeFile.Execute;
+  Risposta := Esegui(TApiRichiesta.Nuova('FileBusta', 'GET', 'envelope/' + Params.EnvelopeId + '/files'), 'elenco dei file della busta');
 
-  __JSONLog(Params, 'EnvelopeFiles.Response', RESTResponse.Content);
+  __JSONLog(Params, 'EnvelopeFiles.Response', Risposta.Testo);
 
   // ottenimento dello storedFileId
   EnvelopeFilesResponse := TEnvelopeFilesResponse.Create;
   try
-    EnvelopeFilesResponse.AsJson := RESTResponse.Content;
+    EnvelopeFilesResponse.AsJson := Risposta.Testo;
+
+    if EnvelopeFilesResponse.Documents.Count = 0 then
+      raise EeSignAnyWhereHttp.CreateStato('elenco dei file della busta, nessun documento', Risposta.Stato, '');
 
     FileSignedId := EnvelopeFilesResponse.Documents[0].FileId;
     FileAuditId := EnvelopeFilesResponse.AuditTrail.FileId;
@@ -571,19 +742,18 @@ begin
     FreeAndNil(EnvelopeFilesResponse);
   end;
 
-  // download
-  reqFile.Params.ParameterByName('fileId').Value := FileSignedId;
-  reqFile.Execute;
-  SaveBytesToFile(RESTResponse.RawBytes, FileNameSigned);
+  // download: prima tutti e due, poi la scrittura
+  Firmato := Scarica(FileSignedId);
+  Audit := Scarica(FileAuditId);
 
-  reqFile.Params.ParameterByName('fileId').Value := FileAuditId;
-  reqFile.Execute;
-  SaveBytesToFile(RESTResponse.RawBytes, FileNameAudit);
+  TFile.WriteAllBytes(FileNameSigned, Firmato);
+  TFile.WriteAllBytes(FileNameAudit, Audit);
 end;
 
 function TeSignAnyWhereEngine.Find: string;
 var
   FindRequest: TFindRequest;
+  Risposta: TApiRisposta;
 begin
   Result := '';
 
@@ -608,25 +778,24 @@ begin
     // FindRequest.WaitingForRecipientWithEmail": "string",
     // FindRequest.EnvelopeBulkParentId": "stringstringstringstringstringstr
 
-    reqFind.AddBody(FindRequest);
-    reqFind.Execute;
+    Risposta := EseguiJson('CercaBuste', 'POST', 'envelope/find', 'ricerca delle buste', FindRequest);
   finally
     FreeAndNil(FindRequest);
   end;
 
-  Result := RESTResponse.Content;
+  Result := Risposta.Testo;
 end;
 
 procedure TeSignAnyWhereEngine.SetBaseUrl(const Value: string);
 begin
   FBaseUrl := Value;
-  restClient.BaseUrl := BaseUrl;
+  FClient.IndirizzoBase := Value.Trim;
 end;
 
 procedure TeSignAnyWhereEngine.SetAuthToken(const Value: string);
 begin
   FAuthToken := Value;
-  OAuth2Authenticator.AccessToken := AuthToken;
+  FClient.Token := Value.Trim;
 end;
 
 end.
