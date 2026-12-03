@@ -94,5 +94,11 @@ inherited FormGestioneUtenti: TFormGestioneUtenti
       ImageIndex = 1244
       OnExecute = InizializzaNotificheExecute
     end
+    object LogsApi_Inizializza: TAction
+      Caption = 'Inizializza'
+      Hint = 'Aggiunge le righe dei servizi che mancano'
+      ImageIndex = 1244
+      OnExecute = LogsApi_InizializzaExecute
+    end
   end
 end

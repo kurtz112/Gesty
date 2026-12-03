@@ -48,6 +48,8 @@ type
     procedure InizializzaAutorizzazioni;
     procedure InizializzaHyperLinks;
     procedure InizializzaNotifiche;
+    // ZC 03.12.2026: inserisce le righe mancanti di CONFIG_LOGS_API (CONFIG_LOGS_API_INIT) e rilegge l'elenco
+    procedure LogsApi_Inizializza;
   public
     procedure CreaUtenteDominio;
   end;
@@ -150,6 +152,48 @@ begin
   RefreshDataSets;
 
   ConfirmOk('Tabella usr_Authorizations inizializzata.');
+end;
+
+procedure TGestioneUtenti.LogsApi_Inizializza;
+var
+  Procedura: TFDQuery;
+  RigheInserite: Integer;
+  DataSet: TzFbDataSet;
+begin
+  // salva la riga in modifica: l'inizializzazione rilegge l'elenco e la perderebbe
+  DataSet := FindDataSet('Config_Logs_Api');
+  if Assigned(DataSet) and (DataSet.State in [dsEdit, dsInsert]) then
+    DataSet.Post;
+
+  // Chiamata diretta e non col wrapper TSP_: Gesty_StoredProcs.pas non ha ancora CONFIG_LOGS_API_INIT; dopo la
+  // rigenerazione dei wrapper potra' passare a TSP_CONFIG_LOGS_API_INIT. La procedura e' eseguibile (niente
+  // SUSPEND): EXECUTE PROCEDURE restituisce la sua riga di RETURNS
+  RigheInserite := 0;
+  try
+    Procedura := TFDQuery.Create(nil);
+    try
+      Procedura.Connection := Config.Database;
+      Procedura.Transaction := WriteTrans;
+      Procedura.SQL.Text := 'EXECUTE PROCEDURE CONFIG_LOGS_API_INIT';
+      Procedura.Open;
+      RigheInserite := Procedura.FieldByName('RIGHE_INSERITE').AsInteger;
+      Procedura.Close;
+    finally
+      FreeAndNil(Procedura);
+    end;
+
+    Commit;
+  except
+    Rollback(True);
+    raise;
+  end;
+
+  ReopenDataSet('Config_Logs_Api');
+
+  if RigheInserite = 0 then
+    ConfirmOk('Nessuna riga da aggiungere: i servizi sono gia'' tutti presenti.')
+  else
+    ConfirmOk(Format('Aggiunte %d righe.', [RigheInserite]));
 end;
 
 procedure TGestioneUtenti.InizializzaSettings;

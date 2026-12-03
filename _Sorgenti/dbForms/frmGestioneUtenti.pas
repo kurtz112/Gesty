@@ -57,6 +57,7 @@ type
     InizializzaNotifiche: TAction;
     CreaUtenteDominio: TAction;
     AzzeraAppAutenticazione: TAction;
+    LogsApi_Inizializza: TAction;
     procedure AggiungiUtentiExecute(Sender: TObject);
     procedure AzzeraAppAutenticazioneExecute(Sender: TObject);
     procedure BroadcastMessageExecute(Sender: TObject);
@@ -68,6 +69,7 @@ type
     procedure InizializzaHyperLinksExecute(Sender: TObject);
     procedure InizializzaNotificheExecute(Sender: TObject);
     procedure InizializzaSettingsExecute(Sender: TObject);
+    procedure LogsApi_InizializzaExecute(Sender: TObject);
     procedure RicaricaImpostazioniUtenteExecute(Sender: TObject);
     procedure ShutdownExecute(Sender: TObject);
   private
@@ -328,6 +330,13 @@ procedure TFormGestioneUtenti.InizializzaNotificheExecute(Sender: TObject);
 begin
   inherited;
   GestioneUtenti.InizializzaNotifiche
+end;
+
+// ZC 03.12.2026: comando della griglia del registro delle chiamate API (gruppo Varie)
+procedure TFormGestioneUtenti.LogsApi_InizializzaExecute(Sender: TObject);
+begin
+  inherited;
+  GestioneUtenti.LogsApi_Inizializza;
 end;
 
 end.

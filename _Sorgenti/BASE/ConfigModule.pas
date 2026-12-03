@@ -326,7 +326,10 @@ uses
   zExceptions.Mantis,
   Mantis.Api,
   Mantis.Segnalazioni.Store,
-  zMantis.TicketAssistenza.form;
+  zMantis.TicketAssistenza.form,
+  System.SyncObjs,
+  System.DateUtils,
+  Registro.Chiamate;
 
 const
   //
@@ -338,6 +341,103 @@ const
   ALERT_TAG_SHUTDOWN = -999;
 
 {$R *.DFM}
+
+var
+  // ZC 03.12.2026: parametri del registro delle chiamate (CONFIG_LOGS_API, come in WT), letti tutti
+  // insieme e tenuti in memoria per qualche secondo: il registro li chiede a ogni chiamata
+  ImpostazioniRegistroApi: TDictionary<string, string>;
+  ImpostazioniRegistroApiLettaIl: TDateTime = 0;
+  // ZC 03.12.2026: il registro puo' chiamare il lettore da thread diversi (calendari, SIUF):
+  // il dizionario si legge e si sostituisce solo con questo blocco preso
+  ImpostazioniRegistroApiBlocco: TCriticalSection;
+
+const
+  SecondiValiditaImpostazioniRegistroApi = 30;
+
+// ZC 03.12.2026: legge CONFIG_LOGS_API in un dizionario nuovo e, se la lettura riesce, lo mette al posto del
+// vecchio. Va chiamata con il blocco preso. Il vecchio dizionario non si svuota mai prima di avere quello
+// nuovo: chi chiede durante la rilettura non vede una cache vuota (che farebbe usare i valori predefiniti,
+// cioe' registrare tutto senza le chiavi da mascherare del servizio). Se la lettura fallisce (tabella assente,
+// connessione non disponibile) resta il dizionario precedente, o nessuno se e' la prima volta: il registro usa
+// i valori predefiniti. Non solleva mai, perche' un problema qui non deve fermare la chiamata al servizio.
+procedure RileggiImpostazioniRegistroApi;
+var
+  Lettura: TFDQuery;
+  Nuove: TDictionary<string, string>;
+  Servizio: string;
+
+  procedure Aggiungi(const Nome, Valore: string);
+  begin
+    if Trim(Valore) <> '' then
+      Nuove.AddOrSetValue(UpperCase(Servizio) + '|' + UpperCase(Nome), Trim(Valore));
+  end;
+
+begin
+  // anche se la lettura fallisce si aspetta il prossimo intervallo, senza insistere a ogni chiamata
+  ImpostazioniRegistroApiLettaIl := Now;
+  Nuove := TDictionary<string, string>.Create;
+  try
+    try
+      if not Assigned(Config) or not Config.Database.Connected then
+        Exit;
+
+      Lettura := TFDQuery.Create(nil);
+      try
+        Lettura.Connection := Config.Database;
+        Lettura.Transaction := Config.DefaultReadTrans;
+        Lettura.SQL.Text :=
+          'SELECT CONFIG_LOGS_API.SERVIZIO, CONFIG_LOGS_API.LIVELLO, CONFIG_LOGS_API.RADICE, ' +
+          'CONFIG_LOGS_API.GIORNI_CONSERVAZIONE, CONFIG_LOGS_API.DIMENSIONE_MASSIMA_CORPO_KB, ' +
+          'CONFIG_LOGS_API.CHIAVI_DA_MASCHERARE ' +
+          'FROM CONFIG_LOGS_API WHERE CONFIG_LOGS_API.ATTIVO = TRUE';
+        Lettura.Open;
+
+        while not Lettura.Eof do
+        begin
+          Servizio := Trim(Lettura.FieldByName('SERVIZIO').AsString);
+          Aggiungi('Livello', Lettura.FieldByName('LIVELLO').AsString);
+          Aggiungi('Radice', Lettura.FieldByName('RADICE').AsString);
+          Aggiungi('GiorniConservazione', Lettura.FieldByName('GIORNI_CONSERVAZIONE').AsString);
+          Aggiungi('DimensioneMassimaCorpoKB', Lettura.FieldByName('DIMENSIONE_MASSIMA_CORPO_KB').AsString);
+          Aggiungi('ChiaviDaMascherare', Lettura.FieldByName('CHIAVI_DA_MASCHERARE').AsString);
+          Lettura.Next;
+        end;
+
+        Lettura.Close;
+      finally
+        FreeAndNil(Lettura);
+      end;
+
+      // lettura riuscita: il dizionario nuovo prende il posto del vecchio
+      FreeAndNil(ImpostazioniRegistroApi);
+      ImpostazioniRegistroApi := Nuove;
+      Nuove := nil;
+    except
+      // lettura fallita: resta il dizionario precedente
+    end;
+  finally
+    Nuove.Free;
+  end;
+end;
+
+// ZC 03.12.2026: lettore registrato in TRegistroChiamateApi.LettoreImpostazioni: voce vuota o assente = non
+// trovata (il registro passa alla riga '*' e poi ai valori predefiniti). Tutto il lavoro, compresa la rilettura
+// ogni 30 secondi, avviene con il blocco preso: un solo thread alla volta tocca il dizionario e la connessione.
+function LeggiImpostazioneRegistroApi(const Servizio, Nome: string; out Valore: string): Boolean;
+begin
+  Valore := '';
+  ImpostazioniRegistroApiBlocco.Enter;
+  try
+    if (ImpostazioniRegistroApiLettaIl = 0) or
+       (SecondsBetween(Now, ImpostazioniRegistroApiLettaIl) >= SecondiValiditaImpostazioniRegistroApi) then
+      RileggiImpostazioniRegistroApi;
+
+    Result := Assigned(ImpostazioniRegistroApi) and
+      ImpostazioniRegistroApi.TryGetValue(UpperCase(Servizio) + '|' + UpperCase(Nome), Valore);
+  finally
+    ImpostazioniRegistroApiBlocco.Leave;
+  end;
+end;
 
 procedure InitStoredProc(zStoredProc: zStoredProc.TzStoredProc);
 begin
@@ -487,6 +587,10 @@ begin
 
     LoadModuli;
     Load_GMAPS_API_KEY;
+
+    // ZC 03.12.2026: i parametri del registro delle chiamate stanno nel database (CONFIG_LOGS_API, come in WT),
+    // non piu' in RegistroApi.ini accanto all'eseguibile
+    TRegistroChiamateApi.LettoreImpostazioni := LeggiImpostazioneRegistroApi;
 
     InitAFK;
     InitAccessibilita;
@@ -2785,5 +2889,14 @@ begin
   // testo/icona/bottoni vengono comunque disegnati sopra normalmente
   ADone := true;
 end;
+
+// ZC 03.12.2026: blocco e cache dei parametri del registro delle chiamate (CONFIG_LOGS_API)
+initialization
+  ImpostazioniRegistroApiBlocco := TCriticalSection.Create;
+
+finalization
+  TRegistroChiamateApi.LettoreImpostazioni := nil;
+  FreeAndNil(ImpostazioniRegistroApi);
+  FreeAndNil(ImpostazioniRegistroApiBlocco);
 
 end.
