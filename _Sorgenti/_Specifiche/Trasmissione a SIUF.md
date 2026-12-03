@@ -1,8 +1,8 @@
 ---
 area: Trasmissione a SIUF
 progetto: Gesty
-aggiornato: 2026-12-02
-rilascio: Ticket_Gesty/377 - Problema con cooperazione/001
+aggiornato: 2026-12-03
+rilascio: OUT/20261203-riorganizzazione-api-http-gesty/003
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -303,6 +303,33 @@ Il controllo non modifica lezioni e non invia nulla. Ogni difformità trovata la
 - **Dato** una riga del registro dei controlli
 - **Quando** si prova a modificarla o cancellarla
 - **Allora** l'operazione si ferma con "Il registro dei controlli SIUF non si modifica e non si cancella: ogni cambiamento è una riga nuova."
+
+## GESTY-SIU-021 Registro su disco delle chiamate a SIUF
+Ogni blocco spedito a SIUF lascia una traccia su disco nella cartella `<eseguibile>\logs\api\SIUF\<aaaa-mm-gg>\`, sia che SIUF lo accetti sia che lo rifiuti, e anche quando SIUF non risponde (rete, tempo scaduto). Per ogni blocco ci sono tre file, con l'ora, l'operazione `ImportaPresenze` e l'esito nel nome:
+
+- la richiesta, scritta come JSON leggibile e non nel Base64 che parte davvero;
+- la risposta di SIUF;
+- la diagnostica: indirizzo, intestazioni, esito, eventuale errore di rete e i tempi (invio, prima risposta, totale).
+
+Il codice di accesso dell'ente (intestazione `CODE`) non compare mai nei file: lo sostituisce `***` la sezione `[SIUF]` di `RegistroApi.ini` accanto all'eseguibile, che regola anche il livello del registro (`Completo`, `SoloErrori`, `Nessuno`) e i giorni di conservazione; senza il file si registra tutto per 30 giorni e `CODE` resta in chiaro. Poiché il tracciato contiene nome, cognome e codice fiscale degli allievi, il livello consigliato in esercizio è `Livello=SoloErrori`.
+
+Il registro su disco si aggiunge a quello che c'era: la riga in `SIUF_COOPERAZIONE_APPLICATIVA_INVII` e i file allegati all'invio (GESTY-SIU-014) restano come sono. Non cambia nient'altro dell'invio: tempi di attesa (GESTY-SIU-013), nessuna ripetizione automatica di un blocco scaduto, lettura dell'esito dal testo di SIUF anche quando la risposta è un errore HTTP, messaggio "Errore di trasporto verso SIUF: ..." quando SIUF non risponde.
+
+### Scenario: blocco rifiutato da SIUF
+- **Dato** `RegistroApi.ini` con `Livello=SoloErrori` nella sezione `[SIUF]`
+- **Quando** SIUF rifiuta un blocco con "non sono state trovate lezioni ..."
+- **Allora** nella cartella del giorno compaiono la richiesta in JSON leggibile, la risposta con il messaggio di SIUF e la diagnostica, con `ERRORE` nel nome
+- **E** il valore di `CODE` nella diagnostica è `***`
+
+### Scenario: blocco accettato
+- **Dato** `Livello=SoloErrori`
+- **Quando** SIUF accetta il blocco
+- **Allora** nella cartella del giorno non compare niente
+
+### Scenario: SIUF non risponde
+- **Dato** la rete che cade durante l'invio
+- **Quando** si invia
+- **Allora** nella cartella del giorno compaiono richiesta e diagnostica con `RETE` nel nome e il motivo dell'errore, e l'invio si interrompe come in GESTY-SIU-013
 
 ## Divergenze note
 

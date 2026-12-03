@@ -7,8 +7,8 @@ uses
   System.Classes,
   System.JSON,
   System.NetEncoding,
-  System.Net.HttpClient,
   System.Net.URLClient,
+  Api.Http,
   SIUF.CooperazioneApplicativa.Types;
 
 type
@@ -26,6 +26,10 @@ type
       // rifiutata con "e' gia' in corso un'importazione".
       TEMPO_ATTESA_RISPOSTA_MS = 180000;
       TEMPO_ATTESA_CONNESSIONE_MS = 10000;
+      // Nome della cartella del registro delle chiamate (logs\api\SIUF) e della sezione
+      // [SIUF] di RegistroApi.ini, e nome dell'operazione nei file del registro
+      SERVIZIO_REGISTRO = 'SIUF';
+      OPERAZIONE_IMPORTA_PRESENZE = 'ImportaPresenze';
   public
     constructor Create(const AConfig: TSiufCoopConfig);
     /// Interpreta la risposta di SIUF. Pubblica per i test (Mantis #377).
@@ -318,41 +322,50 @@ begin
   end;
 end;
 
+// La spedizione passa dalla base comune Api.Http, che lascia ogni invio nel registro delle
+// chiamate (logs\api\SIUF\<data>\): richiesta, risposta di SIUF e diagnostica con i tempi,
+// anche quando SIUF rifiuta il blocco o la rete non risponde. Nel registro la richiesta compare
+// come JSON leggibile, non nel Base64 che parte davvero. L'intestazione CODE (il codice di
+// accesso dell'ente) si maschera dalla sezione [SIUF] di RegistroApi.ini. I file di oggi in
+// SIUF_CooperazioneApplicativa_Log e la riga in SIUF_COOPERAZIONE_APPLICATIVA_INVII restano
+// a carico del chiamante, come prima.
+// Nessun nuovo tentativo: un blocco scaduto puo' essere ancora in elaborazione su SIUF, che
+// rifiuterebbe la ripetizione (Mantis #377).
 function TSiufCoopClient.Invia(APayload: TSiufPayload): TSiufEsito;
 var
-  Http: THTTPClient;
-  Body: TStringStream;
-  Resp: IHTTPResponse;
-  RespText: string;
+  Client: TApiClient;
+  Richiesta: TApiRichiesta;
+  Risposta: TApiRisposta;
+  JsonLeggibile: string;
 begin
-  Http := THTTPClient.Create;
+  JsonLeggibile := BuildReadableJson(APayload);
+
+  Richiesta := TApiRichiesta.Nuova(OPERAZIONE_IMPORTA_PRESENZE, 'POST', FConfig.Url);
+  Richiesta.ImpostaCorpoTesto(WrapBase64(JsonLeggibile), 'application/json');
+  Richiesta.CorpoDaRegistrare := TEncoding.UTF8.GetBytes(JsonLeggibile);
+
+  Client := TApiClient.Create(SERVIZIO_REGISTRO);
   try
-    Http.ContentType := 'application/json';
-    Http.CustomHeaders['accept'] := '*/*';
-    Http.CustomHeaders['IDENTIFICATIVO_ENTE'] := FConfig.IdentificativoEnte;
-    Http.CustomHeaders['USERNAME'] := FConfig.Username;
-    Http.CustomHeaders['CODE'] := FConfig.Code;
+    Client.TimeoutConnessioneMs := TEMPO_ATTESA_CONNESSIONE_MS;
+    Client.TimeoutRispostaMs := TEMPO_ATTESA_RISPOSTA_MS; // Mantis #377 - 2026-12-02
+    Client.IntestazioniFisse := [
+      TNetHeader.Create('accept', '*/*'),
+      TNetHeader.Create('IDENTIFICATIVO_ENTE', FConfig.IdentificativoEnte),
+      TNetHeader.Create('USERNAME', FConfig.Username),
+      TNetHeader.Create('CODE', FConfig.Code)];
 
-    Http.ConnectionTimeout := TEMPO_ATTESA_CONNESSIONE_MS;
-    Http.ResponseTimeout := TEMPO_ATTESA_RISPOSTA_MS; // Mantis #377 - 2026-12-02
-
-    Body := TStringStream.Create(BuildBody(APayload), TEncoding.UTF8);
-    try
-      try
-        Resp := Http.Post(FConfig.Url, Body, nil, TNetHeaders.Create(TNameValuePair.Create('Content-Type', 'application/json')));
-      except
-        on E: Exception do
-          raise Exception.CreateFmt('Errore di trasporto verso SIUF: %s', [E.Message]);
-      end;
-
-      RespText := Resp.ContentAsString(TEncoding.UTF8);
-      Result := ParseEsito(RespText, Resp.StatusCode);
-    finally
-      Body.Free;
-    end;
+    Risposta := Client.Esegui(Richiesta);
   finally
-    Http.Free;
+    Client.Free;
   end;
+
+  // Stato 0: SIUF non ha risposto (rete, tempo scaduto, certificato). Il chiamante riconosce
+  // l'errore di trasporto dall'eccezione, come prima della base comune
+  if Risposta.Stato = 0 then
+    raise Exception.CreateFmt('Errore di trasporto verso SIUF: %s', [Risposta.Errore]);
+
+  // Anche sui non 2xx l'esito si legge dal corpo: SIUF spiega il rifiuto in "messaggio"
+  Result := ParseEsito(Risposta.Testo, Risposta.Stato);
 end;
 
 end.
