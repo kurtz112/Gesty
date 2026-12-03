@@ -107,6 +107,8 @@ type
     procedure ScaricaFile_ErroreHttp_DestinazioneIntatta;
     [Test]
     procedure ScaricaFile_ErroreDiRete_NessunFile;
+    [Test]
+    procedure Testo_CorpoNonUtf8_NonSolleva;
   end;
 
 implementation
@@ -736,6 +738,25 @@ begin
   Assert.AreEqual('Tempo di attesa scaduto', Risposta.Errore);
   Assert.IsFalse(TFile.Exists(Destinazione), 'Destinazione creata');
   Assert.IsFalse(TFile.Exists(Destinazione + '.scaricamento'), 'File temporaneo rimasto');
+end;
+
+procedure TTestApiHttp.Testo_CorpoNonUtf8_NonSolleva;
+var
+  Risposta: TApiRisposta;
+begin
+  // Pagina d'errore in ISO-8859-1 con una lettera accentata (E0 = a con l'accento grave): non e'
+  // UTF-8 valido, e il testo deve comunque arrivare a chi spiega l'errore
+  Risposta := TApiRisposta.Vuota;
+  Risposta.Stato := 502;
+  Risposta.Corpo := TBytes.Create(Ord('C'), Ord('i'), Ord('t'), $E0, Ord(' '), Ord('k'), Ord('o'));
+
+  Assert.WillNotRaise(
+    procedure
+    begin
+      Risposta.Testo;
+    end);
+  Assert.AreEqual(7, Length(Risposta.Testo));
+  Assert.StartsWith('Cit', Risposta.Testo);
 end;
 
 initialization

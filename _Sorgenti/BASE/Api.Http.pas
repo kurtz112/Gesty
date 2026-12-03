@@ -54,7 +54,8 @@ interface
 
 uses
   System.SysUtils,
-  System.Net.URLClient;
+  System.Net.URLClient,
+  System.Net.HttpClient;
 
 type
   // Una chiamata da spedire
@@ -114,14 +115,21 @@ type
     function Esegui(const Richiesta: TApiRichiesta): TApiRisposta;
   end;
 
-  // Trasporto reale: un THTTPClient nuovo a ogni chiamata
+  // Trasporto reale: un THTTPClient nuovo a ogni chiamata, oppure uno solo per tutta la vita del
+  // trasporto (CreatePersistente)
   TApiTrasportoHttp = class(TInterfacedObject, IApiTrasporto)
   private
     FTimeoutConnessioneMs: Integer;
     FTimeoutRispostaMs: Integer;
+    FHttp: THTTPClient;
   public
     // 0 = tempi predefiniti di THTTPClient
     constructor Create(TimeoutConnessioneMs, TimeoutRispostaMs: Integer);
+    // Un solo THTTPClient riusato a ogni chiamata, come faceva un TRESTClient: i cookie che il
+    // servizio imposta (per esempio l'affinita' di un bilanciatore) tornano nelle chiamate
+    // successive. Da usare da un solo thread alla volta
+    constructor CreatePersistente(TimeoutConnessioneMs, TimeoutRispostaMs: Integer);
+    destructor Destroy; override;
     function Esegui(const Richiesta: TApiRichiesta): TApiRisposta;
   end;
 
@@ -203,7 +211,6 @@ uses
   System.StrUtils,
   System.Diagnostics,
   System.NetEncoding,
-  System.Net.HttpClient,
   Registro.Chiamate;
 
 const
@@ -295,7 +302,14 @@ begin
   if Length(Corpo) = 0 then
     Result := ''
   else
-    Result := TEncoding.UTF8.GetString(Corpo);
+    try
+      Result := TEncoding.UTF8.GetString(Corpo);
+    except
+      // Corpo non UTF-8 (pagina d'errore di un proxy in ISO-8859-1...): si legge nella codifica
+      // del sistema, perche' il testo serve a spiegare l'errore e non deve nasconderlo
+      on EEncodingError do
+        Result := TEncoding.ANSI.GetString(Corpo);
+    end;
 end;
 
 function TApiRisposta.HeaderValue(const Nome: string): string;
@@ -310,6 +324,18 @@ begin
   inherited Create;
   FTimeoutConnessioneMs := TimeoutConnessioneMs;
   FTimeoutRispostaMs := TimeoutRispostaMs;
+end;
+
+constructor TApiTrasportoHttp.CreatePersistente(TimeoutConnessioneMs, TimeoutRispostaMs: Integer);
+begin
+  Create(TimeoutConnessioneMs, TimeoutRispostaMs);
+  FHttp := THTTPClient.Create;
+end;
+
+destructor TApiTrasportoHttp.Destroy;
+begin
+  FreeAndNil(FHttp);
+  inherited Destroy;
 end;
 
 function TApiTrasportoHttp.Esegui(const Richiesta: TApiRichiesta): TApiRisposta;
@@ -338,7 +364,10 @@ begin
   if not Richiesta.TipoContenuto.IsEmpty then
     AggiungiSeAssente(Intestazioni, 'Content-Type', Richiesta.TipoContenuto);
 
-  Http := THTTPClient.Create;
+  if FHttp <> nil then
+    Http := FHttp
+  else
+    Http := THTTPClient.Create;
   Sorgente := TBytesStream.Create(Richiesta.Corpo);
   Ricevuto := TBytesStream.Create;
   try
@@ -396,7 +425,8 @@ begin
   finally
     Ricevuto.Free;
     Sorgente.Free;
-    Http.Free;
+    if Http <> FHttp then
+      Http.Free;
   end;
 end;
 

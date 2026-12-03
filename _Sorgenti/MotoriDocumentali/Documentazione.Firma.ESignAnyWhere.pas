@@ -72,8 +72,11 @@ procedure TzFirmaESignAnyWhereProvider.TestConnessione;
 begin
   ApplicaConfigurazioneEngine;
 
+  // 2026-12-03: il messaggio porta lo stato HTTP e l'inizio della risposta del fornitore
+  // (0 = il servizio non ha risposto), per capire se il problema e' il token o la rete
   if not eSignAnyWhereEngine.Validate then
-    raise EzFirmaErrore.Create('eSignAnyWhere: validazione della connessione fallita');
+    raise EzFirmaErrore.CreateFmt('eSignAnyWhere: validazione della connessione fallita (HTTP %d): %s',
+      [eSignAnyWhereEngine.UltimoStatoHttp, Copy(eSignAnyWhereEngine.UltimoContenuto, 1, 300)]);
 end;
 
 procedure TzFirmaESignAnyWhereProvider.ApplicaConfigurazioneEngine(const ScadenzaSecondi: Int64);

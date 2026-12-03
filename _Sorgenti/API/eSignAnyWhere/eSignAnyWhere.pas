@@ -28,6 +28,7 @@ uses
   System.IOUtils,
   System.Net.URLClient,
   System.Net.Mime,
+  REST.Json,
   zz.JSON.DTO,
   Api.Http,
 
@@ -80,6 +81,8 @@ type
     // Esito senza eccezioni, per Validate e le altre interrogazioni del servizio
     function Interroga(const Operazione, Percorso: string): boolean;
     procedure AzzeraUltimaRisposta;
+    // Solleva un errore chiaro se mancano indirizzo o token, prima di qualunque chiamata
+    procedure VerificaConfigurazione;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -125,18 +128,19 @@ implementation
 
 const
   SERVIZIO_ESIGN = 'ESIGN';
-  // Come TRESTClient prima: la preparazione e l'invio di una busta possono richiedere decine di
-  // secondi presso il fornitore
+  // I tempi predefiniti di TRESTClient, che il dfm non cambiava
   TIMEOUT_CONNESSIONE_MS = 30000;
-  TIMEOUT_RISPOSTA_MS = 120000;
-  // Le intestazioni che il dfm metteva su ogni richiesta
+  TIMEOUT_RISPOSTA_MS = 30000;
+  // Le intestazioni che il dfm e TRESTClient mettevano su ogni richiesta: sul filo restano
+  // quelle di prima, User-Agent compreso
+  AGENTE = 'Embarcadero RESTClient/1.0';
   ACCETTA_PREDEFINITO = 'application/json, text/plain; q=0.9, text/html;q=0.8,';
   ACCETTA_CARATTERI = 'utf-8, *;q=0.8';
   // Oltre questa lunghezza il corpo della risposta non entra nel messaggio dell'eccezione, che
   // finisce in MESSAGGIO della pratica
   LUNGHEZZA_DETTAGLIO = 300;
 
-{ EeSignAnyWhereHttp }
+// EeSignAnyWhereHttp
 
 constructor EeSignAnyWhereHttp.CreateStato(const Operazione: string; const StatoHttp: Integer; const Dettaglio: string);
 begin
@@ -190,17 +194,18 @@ begin
   end;
 end;
 
-{ TeSignAnyWhereEngine }
+// TeSignAnyWhereEngine
 
 constructor TeSignAnyWhereEngine.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FClient := TApiClient.Create(SERVIZIO_ESIGN);
+  // Un solo client HTTP per tutta la vita del motore, come il TRESTClient del dfm: i cookie del
+  // fornitore tornano nelle chiamate successive (caricamento, preparazione, invio)
+  FClient := TApiClient.Create(SERVIZIO_ESIGN, TApiTrasportoHttp.CreatePersistente(TIMEOUT_CONNESSIONE_MS, TIMEOUT_RISPOSTA_MS));
   FClient.Autenticazione := aaBearer;
-  FClient.TimeoutConnessioneMs := TIMEOUT_CONNESSIONE_MS;
-  FClient.TimeoutRispostaMs := TIMEOUT_RISPOSTA_MS;
-  FClient.IntestazioniFisse := [TNetHeader.Create('Accept', ACCETTA_PREDEFINITO), TNetHeader.Create('Accept-Charset', ACCETTA_CARATTERI)];
+  FClient.IntestazioniFisse := [TNetHeader.Create('Accept', ACCETTA_PREDEFINITO), TNetHeader.Create('Accept-Charset', ACCETTA_CARATTERI),
+    TNetHeader.Create('User-Agent', AGENTE)];
 
   // Indirizzo e token arrivano dalla configurazione di firma dell'ente
   // (OBJ_FILES_FIRMA_CONFIGURAZIONE.URL_BASE, parametro AUTH_TOKEN):
@@ -230,9 +235,21 @@ begin
   FUltimoContenuto := '';
 end;
 
+procedure TeSignAnyWhereEngine.VerificaConfigurazione;
+begin
+  // Prima lo faceva TOAuth2Authenticator, prima di spedire: senza token il PDF del contratto non
+  // deve partire verso il fornitore
+  if FClient.IndirizzoBase.IsEmpty then
+    raise Exception.Create('eSignAnyWhere: indirizzo del servizio non configurato (URL_BASE).');
+
+  if FClient.Token.IsEmpty then
+    raise Exception.Create('eSignAnyWhere: token di accesso non configurato (AUTH_TOKEN).');
+end;
+
 function TeSignAnyWhereEngine.Esegui(const Richiesta: TApiRichiesta; const Descrizione: string; const Binaria: Boolean): TApiRisposta;
 begin
   AzzeraUltimaRisposta;
+  VerificaConfigurazione;
 
   Result := FClient.Esegui(Richiesta);
 
@@ -254,12 +271,19 @@ end;
 function TeSignAnyWhereEngine.EseguiJson(const Operazione, Metodo, Percorso, Descrizione: string; Corpo: TJsonDTO): TApiRisposta;
 var
   Richiesta: TApiRichiesta;
+  Elenchi: string;
 begin
   Richiesta := TApiRichiesta.Nuova(Operazione, Metodo, Percorso);
 
-  // Stessa serializzazione di TRESTRequest.AddBody (date in UTC e ISO 8601)
+  // Lo stesso corpo di TRESTRequest.AddBody, byte per byte: TJson con le opzioni predefinite,
+  // JSON compatto e solo ASCII (accenti e caratteri di controllo in sequenze di escape). AsJson si
+  // chiama solo perche' riversa gli elenchi nei campi array serializzati (RefreshArray): il suo
+  // testo e' indentato e lascerebbe grezzi i caratteri di controllo
   if Corpo <> nil then
-    Richiesta.ImpostaCorpoTesto(Corpo.AsJson);
+  begin
+    Elenchi := Corpo.AsJson;
+    Richiesta.ImpostaCorpoTesto(TJson.ObjectToJsonString(Corpo));
+  end;
 
   Result := Esegui(Richiesta, Descrizione);
 end;
@@ -268,6 +292,9 @@ function TeSignAnyWhereEngine.Interroga(const Operazione, Percorso: string): boo
 var
   Risposta: TApiRisposta;
 begin
+  AzzeraUltimaRisposta;
+  VerificaConfigurazione;
+
   Risposta := FClient.Get(Operazione, Percorso);
 
   FUltimoStatoHttp := Risposta.Stato;
