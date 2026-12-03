@@ -782,6 +782,7 @@
         <DCCReference Include="API\CooperazioneApplicativa\SIUF.CooperazioneApplicativa.Types.pas"/>
         <DCCReference Include="API\CooperazioneApplicativa\SIUF.CooperazioneApplicativa.Validator.pas"/>
         <DCCReference Include="DataModules\dmSIUF_CooperazioneApplicativa.pas"/>
+        <DCCReference Include="BASE\Api.Http.pas"/>
         <DCCReference Include="API\Gefos\Gefos.Types.pas"/>
         <DCCReference Include="API\Gefos\Gefos.Client.pas"/>
         <DCCReference Include="API\Gefos\Gefos.Validator.pas"/>

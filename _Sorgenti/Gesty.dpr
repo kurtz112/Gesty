@@ -264,6 +264,7 @@ uses
   SIUF.CooperazioneApplicativa.Types in 'API\CooperazioneApplicativa\SIUF.CooperazioneApplicativa.Types.pas',
   SIUF.CooperazioneApplicativa.Validator in 'API\CooperazioneApplicativa\SIUF.CooperazioneApplicativa.Validator.pas',
   dmSIUF_CooperazioneApplicativa in 'DataModules\dmSIUF_CooperazioneApplicativa.pas',
+  Api.Http in 'BASE\Api.Http.pas',
   Gefos.Types in 'API\Gefos\Gefos.Types.pas',
   Gefos.Client in 'API\Gefos\Gefos.Client.pas',
   Gefos.Validator in 'API\Gefos\Gefos.Validator.pas',

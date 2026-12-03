@@ -1,8 +1,8 @@
 ---
 area: Comunicazione a GEFOS
 progetto: Gesty
-aggiornato: 2026-11-23
-rilascio: OUT/20261005-integrazione-gefos/010
+aggiornato: 2026-12-03
+rilascio: OUT/20261203-riorganizzazione-api-http-gesty/002
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -55,6 +55,40 @@ La conclusione di un'edizione si conferma a GEFOS con il comando **Conferma conc
 
 ## GESTY-GEF-002 Spiegazione degli errori di GEFOS
 Quando GEFOS rifiuta una richiesta, Gesty mostra il codice dell'errore, la spiegazione in italiano di cosa fare e il dettaglio inviato da GEFOS. Fra i codici spiegati ci sono quelli della conclusione anticipata (`DATA_COMUNICAZIONE_CONCLUSIONE_ANTECEDENTE_ULTIMA_GIORNATA`, `DATA_COMUNICAZIONE_CONCLUSIONE_ANTECEDENTE_INIZIO_EDIZIONE`) e quello della sede non valida (`DATI_GEOGRAFICI_SEDE_NON_VALIDI`). Un codice che Gesty non conosce si mostra comunque, con il dettaglio di GEFOS.
+
+## GESTY-GEF-003 Registro su disco delle chiamate a GEFOS
+Ogni chiamata di Gesty a GEFOS, compresa la richiesta del token, lascia una traccia su disco nella cartella `<eseguibile>\logs\api\GEFOS\<aaaa-mm-gg>\`, sia che riesca sia che fallisca: per un rifiuto di GEFOS (errore HTTP) e anche quando la rete non risponde affatto. Per ogni chiamata ci sono tre file, con l'ora, il nome dell'operazione e l'esito nel nome:
+
+- la richiesta spedita;
+- la risposta ricevuta, anche quando è un PDF (attestato) o uno ZIP (attestati), copiata identica;
+- la diagnostica: indirizzo, intestazioni, esito, eventuale errore di rete e i tempi (invio, prima risposta, totale).
+
+Il segreto dell'ente e il token non compaiono mai nei file: il registro li sostituisce con `***`, sia nelle intestazioni sia nel corpo della risposta del token. Il livello del registro (`Completo`, `SoloErrori`, `Nessuno`) e i giorni di conservazione si regolano nella sezione `[GEFOS]` di `RegistroApi.ini` accanto all'eseguibile; senza il file si registra tutto per 30 giorni. Poiché le chiamate a GEFOS trasportano dati personali dei partecipanti, il livello consigliato in esercizio è `Livello=SoloErrori`.
+
+Il registro delle chiamate su database (`GEFOS_COOPERAZIONE_APPLICATIVA_INVII`) e i file che Gesty conserva oggi restano come sono: il registro su disco si aggiunge, non li sostituisce.
+
+### Scenario: chiamata riuscita
+- **Dato** `RegistroApi.ini` con `Livello=Completo` nella sezione `[GEFOS]`
+- **Quando** l'operatore scarica l'attestato di un partecipante
+- **Allora** nella cartella del giorno compaiono la richiesta del token (se serviva), la richiesta dell'attestato, il PDF ricevuto identico a quello salvato da Gesty e le due diagnostiche con i tempi
+- **E** nei file non compaiono né il segreto dell'ente né il token
+
+### Scenario: rifiuto di GEFOS
+- **Dato** `Livello=SoloErrori`
+- **Quando** GEFOS rifiuta la creazione di un'edizione con un errore
+- **Allora** nella cartella del giorno compaiono la richiesta, la risposta con l'errore di GEFOS e la diagnostica, con `ERRORE` nel nome
+- **E** le chiamate riuscite della stessa giornata non lasciano file
+
+### Scenario: rete assente
+- **Dato** un collegamento a Internet interrotto
+- **Quando** l'operatore comunica l'avvio di un'edizione
+- **Allora** Gesty mostra l'errore di comunicazione come oggi
+- **E** nella cartella del giorno compaiono la richiesta e la diagnostica con `RETE_ERRORE` nel nome e il motivo dell'errore di rete
+
+### Scenario: registro non scrivibile
+- **Dato** una cartella del registro in cui Gesty non può scrivere
+- **Quando** l'operatore comunica gli esiti a GEFOS
+- **Allora** la comunicazione avviene e il suo esito si mostra come sempre: un registro non scritto non interrompe mai la chiamata
 
 <!-- footer -->
 ---

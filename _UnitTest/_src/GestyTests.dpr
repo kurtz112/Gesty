@@ -38,6 +38,8 @@ uses
   Test.SIUF.Client in 'Test.SIUF.Client.pas',
   // importazione allegati PDF
   Test.Files.ImportErrors in 'Test.Files.ImportErrors.pas',
+  // base comune delle chiamate HTTP verso servizi esterni
+  Test.Api.Http in 'Test.Api.Http.pas',
   // unit sotto test
   Gesty.Types in '..\..\_Sorgenti\Varie\Gesty.Types.pas',
   ValutazioniPrestazioni.types in '..\..\_Sorgenti\Varie\ValutazioniPrestazioni.types.pas',
@@ -49,6 +51,7 @@ uses
   zAI.Protocol.Gemini in '..\..\_Sorgenti\BASE\AI\zAI.Protocol.Gemini.pas',
   zAI.Protocol.Claude in '..\..\_Sorgenti\BASE\AI\zAI.Protocol.Claude.pas',
   zAI.Configuration in '..\..\_Sorgenti\BASE\AI\zAI.Configuration.pas',
+  Api.Http in '..\..\_Sorgenti\BASE\Api.Http.pas',
   SIUF.CooperazioneApplicativa.Types in '..\..\_Sorgenti\API\CooperazioneApplicativa\SIUF.CooperazioneApplicativa.Types.pas',
   SIUF.CooperazioneApplicativa.Validator in '..\..\_Sorgenti\API\CooperazioneApplicativa\SIUF.CooperazioneApplicativa.Validator.pas',
   SIUF.CooperazioneApplicativa.Builder in '..\..\_Sorgenti\API\CooperazioneApplicativa\SIUF.CooperazioneApplicativa.Builder.pas',

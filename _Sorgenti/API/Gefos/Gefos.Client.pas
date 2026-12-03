@@ -2,10 +2,12 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-11-21
+// Ultima modifica: 2026-12-03
 // ---------------------------------------------------------------------------
 unit Gefos.Client;
 
+// ZC 03.12.2026: il trasporto HTTP passa da Api.Http, che registra ogni chiamata nel registro comune (Registro.Chiamate, servizio GEFOS).
+//
 // Client REST di GE.FO.S. (specifica v2.8): token OAuth2 client credentials,
 // intestazione X-Gefos-Ente-Erogatore, chiamate e lettura degli errori dal campo "code".
 //
@@ -23,6 +25,7 @@ uses
   System.Classes,
   System.JSON,
   System.Generics.Collections,
+  Api.Http,
   Gefos.Types;
 
 type
@@ -33,6 +36,8 @@ type
   end;
 
   TGefosRichiestaHttp = record
+    // Nome dell'operazione nel registro delle chiamate (Token, CreaEdizione...)
+    Operazione: string;
     Metodo: string;
     Url: string;
     Intestazioni: TArray<TGefosIntestazione>;
@@ -53,12 +58,14 @@ type
     function Esegui(const Richiesta: TGefosRichiestaHttp): TGefosRispostaHttp;
   end;
 
+  // Trasporto reale: delega a Api.Http (servizio GEFOS), che registra ogni chiamata su disco.
+  // Token e 401 restano in TGefosClient: qui nessuna autenticazione e nessun rinnovo
   TGefosTrasportoHttp = class(TInterfacedObject, IGefosTrasporto)
   private
-    FTimeoutConnessioneMs: Integer;
-    FTimeoutRispostaMs: Integer;
+    FClient: TApiClient;
   public
     constructor Create(TimeoutConnessioneMs, TimeoutRispostaMs: Integer);
+    destructor Destroy; override;
     function Esegui(const Richiesta: TGefosRichiestaHttp): TGefosRispostaHttp;
   end;
 
@@ -150,8 +157,7 @@ uses
   System.DateUtils,
   System.Diagnostics,
   System.NetEncoding,
-  System.Net.URLClient,
-  System.Net.HttpClient;
+  System.TypInfo;
 
 const
   // Il token vale 1800 secondi: lo si rinnova un minuto prima, per non farlo
@@ -488,63 +494,54 @@ end;
 constructor TGefosTrasportoHttp.Create(TimeoutConnessioneMs, TimeoutRispostaMs: Integer);
 begin
   inherited Create;
-  FTimeoutConnessioneMs := TimeoutConnessioneMs;
-  FTimeoutRispostaMs := TimeoutRispostaMs;
+  FClient := TApiClient.Create('GEFOS');
+  FClient.TimeoutConnessioneMs := TimeoutConnessioneMs;
+  FClient.TimeoutRispostaMs := TimeoutRispostaMs;
+  // Authorization (Basic per il token, Bearer per le chiamate) la mette gia' TGefosClient
+  FClient.Autenticazione := aaNessuna;
+end;
+
+destructor TGefosTrasportoHttp.Destroy;
+begin
+  FClient.Free;
+  inherited Destroy;
 end;
 
 function TGefosTrasportoHttp.Esegui(const Richiesta: TGefosRichiestaHttp): TGefosRispostaHttp;
 var
-  Http: THTTPClient;
-  Intestazioni: TNetHeaders;
-  Indice: Integer;
-  Corpo: TStringStream;
-  Ricevuto: TBytesStream;
-  Risposta: IHTTPResponse;
+  RichiestaApi: TApiRichiesta;
+  RispostaApi: TApiRisposta;
+  Intestazione: TGefosIntestazione;
+  SenzaCorpo: Boolean;
 begin
+  SenzaCorpo := SameText(Richiesta.Metodo, 'GET') or SameText(Richiesta.Metodo, 'DELETE');
+
+  if not SenzaCorpo and not SameText(Richiesta.Metodo, 'PUT') and not SameText(Richiesta.Metodo, 'POST') then
+    raise EGefosErrore.CreateFmt('Metodo HTTP non previsto: %s', [Richiesta.Metodo]);
+
+  RichiestaApi := TApiRichiesta.Nuova(Richiesta.Operazione, Richiesta.Metodo, Richiesta.Url);
+  for Intestazione in Richiesta.Intestazioni do
+    RichiestaApi.AggiungiIntestazione(Intestazione.Nome, Intestazione.Valore);
+
+  // GET e DELETE partono senza corpo, come prima del passaggio ad Api.Http
+  if not SenzaCorpo then
+    RichiestaApi.Corpo := TEncoding.UTF8.GetBytes(Richiesta.Corpo);
+
+  RispostaApi := FClient.Esegui(RichiestaApi);
+
+  if (RispostaApi.Stato = 0) and not RispostaApi.Errore.IsEmpty then
+    raise EGefosTrasporto.CreateFmt('Comunicazione con GEFOS non riuscita (%s): %s', [Richiesta.Url, RispostaApi.Errore]);
+
   Result := Default(TGefosRispostaHttp);
-  Http := THTTPClient.Create;
-  Corpo := nil;
-  Ricevuto := TBytesStream.Create;
-  try
-    if FTimeoutConnessioneMs > 0 then
-      Http.ConnectionTimeout := FTimeoutConnessioneMs;
-    if FTimeoutRispostaMs > 0 then
-      Http.ResponseTimeout := FTimeoutRispostaMs;
+  Result.Stato := RispostaApi.Stato;
+  Result.TipoContenuto := RispostaApi.TipoContenuto;
+  Result.Corpo := RispostaApi.Corpo;
+end;
 
-    SetLength(Intestazioni, Length(Richiesta.Intestazioni));
-    for Indice := 0 to High(Richiesta.Intestazioni) do
-      Intestazioni[Indice] := TNameValuePair.Create(Richiesta.Intestazioni[Indice].Nome, Richiesta.Intestazioni[Indice].Valore);
-
-    try
-      if SameText(Richiesta.Metodo, 'GET') then
-        Risposta := Http.Get(Richiesta.Url, Ricevuto, Intestazioni)
-      else if SameText(Richiesta.Metodo, 'DELETE') then
-        Risposta := Http.Delete(Richiesta.Url, Ricevuto, Intestazioni)
-      else
-      begin
-        Corpo := TStringStream.Create(Richiesta.Corpo, TEncoding.UTF8, False);
-        if SameText(Richiesta.Metodo, 'PUT') then
-          Risposta := Http.Put(Richiesta.Url, Corpo, Ricevuto, Intestazioni)
-        else if SameText(Richiesta.Metodo, 'POST') then
-          Risposta := Http.Post(Richiesta.Url, Corpo, Ricevuto, Intestazioni)
-        else
-          raise EGefosErrore.CreateFmt('Metodo HTTP non previsto: %s', [Richiesta.Metodo]);
-      end;
-    except
-      on Errore: EGefosErrore do
-        raise;
-      on Errore: Exception do
-        raise EGefosTrasporto.CreateFmt('Comunicazione con GEFOS non riuscita (%s): %s', [Richiesta.Url, Errore.Message]);
-    end;
-
-    Result.Stato := Risposta.StatusCode;
-    Result.TipoContenuto := Risposta.MimeType;
-    Result.Corpo := Copy(Ricevuto.Bytes, 0, Ricevuto.Size);
-  finally
-    Ricevuto.Free;
-    Corpo.Free;
-    Http.Free;
-  end;
+// Nome leggibile dell'operazione per il registro: il nome dell'enumerato senza il prefisso go
+function NomeOperazione(Operazione: TGefosOperazione): string;
+begin
+  Result := GetEnumName(TypeInfo(TGefosOperazione), Ord(Operazione)).Substring(2);
 end;
 
 { TGefosClient }
@@ -625,6 +622,7 @@ begin
   // Il segreto non entra mai in CorpoRichiesta, che finisce nel registro delle chiamate
   Credenziali := TNetEncoding.Base64String.Encode(FConfigurazione.ClientId + ':' + FConfigurazione.ClientSecret);
   Credenziali := Credenziali.Replace(#13, '').Replace(#10, '');
+  Richiesta.Operazione := 'Token';
   Richiesta.Metodo := 'POST';
   Richiesta.Url := FConfigurazione.UrlToken;
   Richiesta.Corpo := 'grant_type=client_credentials&scope=' + TNetEncoding.URL.Encode(FConfigurazione.Scope);
@@ -698,6 +696,7 @@ begin
   Result.CorpoRichiesta := Corpo;
   Result.DichiarazioniAccettate := FDichiarazioniAccettate;
 
+  Richiesta.Operazione := NomeOperazione(Operazione);
   Richiesta.Metodo := Metodo;
   Richiesta.Url := Result.Url;
   Richiesta.Corpo := Corpo;
