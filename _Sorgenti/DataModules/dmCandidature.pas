@@ -16,8 +16,7 @@ uses
   Base_DataModule,
   dbMaster,
   zFbDataSet,
-   zProgressBox,
-  System.Net.HttpClient;
+   zProgressBox;
 
 type
   TCandidature = class(TBaseDataModule)
@@ -40,6 +39,7 @@ implementation
 uses
   System.IOUtils,
   System.Hash,
+  Api.Http,
   SmartInspect.Vcl.SiAuto,
   Gesty_StoredProcs,
   zBaseLib,
@@ -151,38 +151,32 @@ end;
 
 procedure TCandidature.SpostaAllegatiAfterImport;
 
-  procedure download(src, dest: string);
+const
+  TIMEOUT_CONNESSIONE_MS = 30000;
+  TIMEOUT_RISPOSTA_MS = 60000;
+
+var
+  Client: TApiClient;
+
+  function download(src, dest: string; out Motivo: string): Boolean;
   var
-    FileStream: TStream;
-    HttpClient: THTTPClient;
-    Risposta: IHTTPResponse;
-    FileTemporaneo: string;
+    Risposta: TApiRisposta;
   begin
     // Mantis #245 - 2026-10-28: si scarica in un file accanto alla destinazione e la si sostituisce
     // solo se il sito risponde 2xx. Prima il corpo della risposta andava direttamente sulla
     // destinazione, e una risposta di errore lasciava al posto del documento la pagina di errore.
-    FileTemporaneo := dest + '.scaricamento';
-    try
-      FileStream := TFileStream.Create(FileTemporaneo, fmCreate);
-      try
-        HttpClient := THTTPClient.Create;
-        try
-          Risposta := HttpClient.Get(src, FileStream);
-        finally
-          FreeAndNil(HttpClient);
-        end;
-      finally
-        FreeAndNil(FileStream);
-      end;
+    // 2026-12-03: lo fa la base comune Api.Http (servizio ALLEGATI_CANDIDATURE nel registro delle
+    // chiamate), con i tempi di attesa. Un errore HTTP o di rete non interrompe piu' l'import a
+    // meta': l'allegato si segnala fra i file non copiati e si passa al successivo
+    Motivo := '';
+    Risposta := Client.ScaricaFile('ScaricaAllegato', src, dest);
+    Result := Risposta.Riuscita;
 
-      if (Risposta.StatusCode < 200) or (Risposta.StatusCode > 299) then
-        raise Exception.CreateFmt('Errore HTTP %d nello scarico di %s', [Risposta.StatusCode, src]);
-
-      TFile.Copy(FileTemporaneo, dest, True);
-    finally
-      if TFile.Exists(FileTemporaneo) then
-        TFile.Delete(FileTemporaneo);
-    end;
+    if not Result then
+      if Risposta.Stato = 0 then
+        Motivo := Risposta.Errore
+      else
+        Motivo := Format('errore HTTP %d', [Risposta.Stato]);
   end;
 
 var
@@ -191,9 +185,15 @@ var
   src, dest, folder: string;
   idFile: integer;
   idCandidatura: integer;
+  Scaricato: Boolean;
+  Motivo: string;
 begin
+  Client := TApiClient.Create('ALLEGATI_CANDIDATURE');
   FilesNonTrovati := TStringList.Create;
   try
+    Client.TimeoutConnessioneMs := TIMEOUT_CONNESSIONE_MS;
+    Client.TimeoutRispostaMs := TIMEOUT_RISPOSTA_MS;
+
     Allegati := GetDataSet('Candidature_Files_Allegati');
     Allegati.DisableControls;
     try
@@ -211,15 +211,19 @@ begin
         if not TDirectory.Exists(folder) then
           TDirectory.CreateDirectory(folder);
 
+        Scaricato := True;
         if src.StartsWith('http', True) or src.StartsWith('www', True) then
-          download(src, dest)
+          Scaricato := download(src, dest, Motivo)
         else
           TFile.Copy(src, dest);
 
-        if not TFile.Exists(dest) then
-          FilesNonTrovati.AddPair('Candidatura ' + idCandidatura.ToString, src)
+        if not Scaricato then
+          FilesNonTrovati.AddPair('Candidatura ' + idCandidatura.ToString, src + ' (' + Motivo + ')')
         else
-          RegistraImpronta(Allegati.FieldByName('ID_OBJECT_FILE').AsLargeInt, dest);
+          if not TFile.Exists(dest) then
+            FilesNonTrovati.AddPair('Candidatura ' + idCandidatura.ToString, src)
+          else
+            RegistraImpronta(Allegati.FieldByName('ID_OBJECT_FILE').AsLargeInt, dest);
 
         Allegati.Next;
       end;
@@ -238,6 +242,7 @@ begin
     end;
   finally
     FreeAndNil(FilesNonTrovati);
+    FreeAndNil(Client);
   end;
 end;
 

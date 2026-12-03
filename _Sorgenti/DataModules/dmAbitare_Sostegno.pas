@@ -16,8 +16,7 @@ uses
   Base_DataModule,
   dbMaster,
   zFbDataSet,
-   zProgressBox,
-  System.Net.HttpClient;
+   zProgressBox;
 
 type
   TAbitareSostegno = class(TBaseDataModule)
@@ -37,6 +36,7 @@ implementation
 
 uses
   System.DateUtils,
+  Api.Http,
   frmAbitare_Sostegno_Scheda;
 
 {$R *.dfm}
@@ -70,37 +70,36 @@ end;
 
 procedure TAbitareSostegno.DownloadAllegati;
 
+const
+  TIMEOUT_CONNESSIONE_MS = 30000;
+  TIMEOUT_RISPOSTA_MS = 60000;
+
 var
   allegati: TzFbDataSet;
   id, src, dest: string;
   log: TStringList;
+  Client: TApiClient;
 
   function download(id, src, dest: string): boolean;
   var
-    FileStream: TStream;
-    HttpClient: THTTPClient;
-    Risposta: IHTTPResponse;
+    Risposta: TApiRisposta;
   begin
-    result := True;
-
-    ForceDirectories(ExtractFilePath(dest));
-    FileStream := TFileStream.Create(dest, fmCreate);
-
+    // 2026-12-03: scaricamento con la base comune Api.Http (servizio ALLEGATI_ABITARE nel registro
+    // delle chiamate). Il documento arriva su un file temporaneo che sostituisce la destinazione
+    // solo su 2xx: prima la destinazione era creata vuota prima dello scaricamento, e un errore
+    // lasciava al posto del documento un file vuoto o la pagina d'errore del sito
     try
-      try
-        HttpClient := THTTPClient.Create;
-        try
-          Risposta := HttpClient.Get(src, FileStream);
-          if Risposta.StatusCode >= 300 then
-            raise Exception.CreateFmt('Errore HTTP %d', [Risposta.StatusCode]);
-        finally
-          FreeAndNil(HttpClient);
-        end;
-      except
-        log.AddPair(id, src);
-      end;
-    finally
-      FreeAndNil(FileStream);
+      Risposta := Client.ScaricaFile('ScaricaAllegato', src, dest);
+
+      if not Risposta.Riuscita then
+        if Risposta.Stato = 0 then
+          log.AddPair(id, src + ' (' + Risposta.Errore + ')')
+        else
+          log.AddPair(id, src + Format(' (errore HTTP %d)', [Risposta.Stato]));
+    except
+      // File non scrivibile o cartella non creabile: l'allegato si segnala e si passa al successivo
+      on E: Exception do
+        log.AddPair(id, src + ' (' + E.Message + ')');
     end;
 
     result := FileExists(dest);
@@ -111,7 +110,12 @@ begin
   allegati.Active := True;
 
   ProgressBox.Show(allegati.RecordCountFromServer(), 'Download Allegati', 'Attendere...', 'Attendere...');
+  Client := TApiClient.Create('ALLEGATI_ABITARE');
   try
+    // Prima nessun tempo di attesa: un sito che non risponde bloccava lo scaricamento
+    Client.TimeoutConnessioneMs := TIMEOUT_CONNESSIONE_MS;
+    Client.TimeoutRispostaMs := TIMEOUT_RISPOSTA_MS;
+
     log := TStringList.Create;
     try
       allegati.First;
@@ -134,6 +138,7 @@ begin
       FreeAndNil(log);
     end;
   finally
+    FreeAndNil(Client);
     ProgressBox.Close;
   end;
 end;

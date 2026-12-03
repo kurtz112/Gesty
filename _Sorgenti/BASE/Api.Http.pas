@@ -157,8 +157,17 @@ type
     function Esegui(const Richiesta: TApiRichiesta): TApiRisposta;
 
     // Percorso relativo a IndirizzoBase; un indirizzo che comincia con http:// o https:// resta
-    // com'e' (per esempio il deltaLink dei calendari)
+    // com'e' (per esempio il deltaLink dei calendari), e cosi' ogni indirizzo se IndirizzoBase e'
+    // vuoto (scaricamenti da indirizzi qualsiasi, come gli allegati)
     function IndirizzoCompleto(const Percorso: string): string;
+
+    // GET binario verso un file. Il corpo si scrive su un file temporaneo accanto alla
+    // destinazione (Destinazione + '.scaricamento'), che la sostituisce solo se la risposta e'
+    // 2xx: un errore HTTP o di rete non lascia mai sulla destinazione un file vuoto o la pagina
+    // d'errore, e un documento gia' presente resta com'era. Crea la cartella della destinazione.
+    // Come Esegui non solleva eccezioni per gli esiti HTTP ne' per la rete (Riuscita dice se il
+    // file e' arrivato); solleva l'eccezione di I/O se il file non si puo' scrivere
+    function ScaricaFile(const Operazione, Indirizzo, Destinazione: string): TApiRisposta;
 
     function Get(const Operazione, Percorso: string): TApiRisposta;
     function Post(const Operazione, Percorso, CorpoJson: string): TApiRisposta;
@@ -190,6 +199,7 @@ implementation
 
 uses
   System.Classes,
+  System.IOUtils,
   System.StrUtils,
   System.Diagnostics,
   System.NetEncoding,
@@ -414,7 +424,7 @@ function TApiClient.IndirizzoCompleto(const Percorso: string): string;
 var
   Base: string;
 begin
-  if StartsText('http://', Percorso) or StartsText('https://', Percorso) then
+  if StartsText('http://', Percorso) or StartsText('https://', Percorso) or FIndirizzoBase.IsEmpty then
     exit(Percorso);
 
   Base := FIndirizzoBase;
@@ -581,6 +591,33 @@ end;
 function TApiClient.Delete(const Operazione, Percorso: string): TApiRisposta;
 begin
   Result := Chiama(Operazione, 'DELETE', Percorso, '');
+end;
+
+function TApiClient.ScaricaFile(const Operazione, Indirizzo, Destinazione: string): TApiRisposta;
+var
+  Cartella: string;
+  FileTemporaneo: string;
+begin
+  Result := Get(Operazione, Indirizzo);
+
+  // Esito HTTP diverso da 2xx o rete che non risponde: la destinazione non si tocca
+  if not Result.Riuscita then
+    exit;
+
+  Cartella := ExtractFilePath(Destinazione);
+  if not Cartella.IsEmpty then
+    ForceDirectories(Cartella);
+
+  // Prima il file temporaneo, poi la sostituzione: anche una scrittura interrotta (disco pieno)
+  // non lascia sulla destinazione un documento a meta'
+  FileTemporaneo := Destinazione + '.scaricamento';
+  try
+    TFile.WriteAllBytes(FileTemporaneo, Result.Corpo);
+    TFile.Copy(FileTemporaneo, Destinazione, True);
+  finally
+    if TFile.Exists(FileTemporaneo) then
+      TFile.Delete(FileTemporaneo);
+  end;
 end;
 
 end.

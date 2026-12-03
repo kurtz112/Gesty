@@ -99,6 +99,14 @@ type
     procedure Registro_ErroreDiScrittura_NonInterrompeLaChiamata;
     [Test]
     procedure Registro_Disattivato_NonScrive;
+    [Test]
+    procedure Indirizzo_SenzaBase_LasciatoComE;
+    [Test]
+    procedure ScaricaFile_Riuscito_ScriveLaDestinazione;
+    [Test]
+    procedure ScaricaFile_ErroreHttp_DestinazioneIntatta;
+    [Test]
+    procedure ScaricaFile_ErroreDiRete_NessunFile;
   end;
 
 implementation
@@ -640,6 +648,94 @@ begin
 
   Assert.AreEqual(200, Risposta.Stato);
   Assert.IsFalse(TDirectory.Exists(TPath.Combine(FRadice, SERVIZIO)), 'Cartella del registro creata');
+end;
+
+procedure TTestApiHttp.Indirizzo_SenzaBase_LasciatoComE;
+var
+  Client: TApiClient;
+begin
+  // Gli allegati arrivano da indirizzi qualsiasi, senza indirizzo base: niente '/' davanti
+  Client := TApiClient.Create(SERVIZIO, FTrasporto);
+  try
+    Client.Get('ScaricaAllegato', 'www.esempio.it/cv.pdf');
+  finally
+    Client.Free;
+  end;
+
+  Assert.AreEqual('www.esempio.it/cv.pdf', FFinto.Richieste[0].Indirizzo);
+end;
+
+procedure TTestApiHttp.ScaricaFile_Riuscito_ScriveLaDestinazione;
+var
+  Client: TApiClient;
+  Risposta: TApiRisposta;
+  Destinazione: string;
+  Pdf: TBytes;
+begin
+  // Cartella che non esiste ancora: la crea lo scaricamento
+  Destinazione := TPath.Combine(TPath.Combine(FCartella, 'allegati'), 'cv.pdf');
+  Pdf := TEncoding.ASCII.GetBytes('%PDF-1.7 documento');
+  FFinto.Prepara(200, 'application/pdf', Pdf);
+
+  Client := NuovoClient;
+  try
+    Risposta := Client.ScaricaFile('ScaricaAllegato', 'https://sito.esempio.it/cv.pdf', Destinazione);
+  finally
+    Client.Free;
+  end;
+
+  Assert.IsTrue(Risposta.Riuscita);
+  Assert.AreEqual('GET', FFinto.Richieste[0].Metodo);
+  Assert.IsTrue(TFile.Exists(Destinazione), 'Destinazione non scritta');
+  Assert.AreEqual('%PDF-1.7 documento', TEncoding.ASCII.GetString(TFile.ReadAllBytes(Destinazione)));
+  Assert.IsFalse(TFile.Exists(Destinazione + '.scaricamento'), 'File temporaneo rimasto');
+end;
+
+procedure TTestApiHttp.ScaricaFile_ErroreHttp_DestinazioneIntatta;
+var
+  Client: TApiClient;
+  Risposta: TApiRisposta;
+  Destinazione: string;
+begin
+  Destinazione := TPath.Combine(FCartella, 'documento.pdf');
+  TFile.WriteAllText(Destinazione, 'documento precedente');
+  FFinto.Prepara(404, 'text/html', TEncoding.ASCII.GetBytes('<html>Pagina non trovata</html>'));
+
+  Client := NuovoClient;
+  try
+    Risposta := Client.ScaricaFile('ScaricaAllegato', 'https://sito.esempio.it/documento.pdf', Destinazione);
+  finally
+    Client.Free;
+  end;
+
+  Assert.IsFalse(Risposta.Riuscita);
+  Assert.AreEqual(404, Risposta.Stato);
+  Assert.AreEqual('documento precedente', TFile.ReadAllText(Destinazione));
+  Assert.IsFalse(TFile.Exists(Destinazione + '.scaricamento'), 'File temporaneo rimasto');
+  // L'errore resta nel registro, con la pagina ricevuta
+  Assert.AreEqual(1, Length(FileDelGiorno('_ScaricaAllegato_404_ERRORE_risposta.html')));
+end;
+
+procedure TTestApiHttp.ScaricaFile_ErroreDiRete_NessunFile;
+var
+  Client: TApiClient;
+  Risposta: TApiRisposta;
+  Destinazione: string;
+begin
+  Destinazione := TPath.Combine(FCartella, 'nuovo.pdf');
+  FFinto.ErroreDiRete := 'Tempo di attesa scaduto';
+
+  Client := NuovoClient;
+  try
+    Risposta := Client.ScaricaFile('ScaricaAllegato', 'https://sito.esempio.it/nuovo.pdf', Destinazione);
+  finally
+    Client.Free;
+  end;
+
+  Assert.AreEqual(0, Risposta.Stato);
+  Assert.AreEqual('Tempo di attesa scaduto', Risposta.Errore);
+  Assert.IsFalse(TFile.Exists(Destinazione), 'Destinazione creata');
+  Assert.IsFalse(TFile.Exists(Destinazione + '.scaricamento'), 'File temporaneo rimasto');
 end;
 
 initialization
