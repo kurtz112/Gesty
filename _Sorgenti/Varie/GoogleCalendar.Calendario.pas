@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-10-22
+// Ultima modifica: 2026-12-03
 // ---------------------------------------------------------------------------
 unit GoogleCalendar.Calendario;
 
@@ -18,6 +18,14 @@ unit GoogleCalendar.Calendario;
 //   restituisce con lo scostamento, qui riportate all'ora locale di Windows.
 // Evento, profilo ed errori sono quelli comuni di CalendarioEsterno.Types: la
 // versione dell'evento (Versione) e' l'etag di Google.
+//
+// Le chiamate passano dalla base comune Api.Http (servizio CALENDARIO_GOOGLE): ognuna,
+// riuscita o no, finisce nel registro delle chiamate (logs\api\CALENDARIO_GOOGLE\<data>\),
+// con il token mascherato. L'id del calendario, spesso un indirizzo email, resta nel percorso
+// ma non da' il nome ai file: ogni chiamata ha un nome di operazione esplicito. Il nuovo
+// tentativo su 429, 503 e 403 per limite di richieste resta qui, con le attese crescenti
+// chieste da Google; ogni tentativo e' una chiamata a se' nel registro. Un errore di rete
+// arriva come EGoogleCalendar con StatoHttp 0 e il messaggio del trasporto.
 
 interface
 
@@ -26,8 +34,8 @@ uses
   System.Classes,
   System.Generics.Collections,
   System.JSON,
-  System.Net.HttpClient,
   System.Net.URLClient,
+  Api.Http,
   CalendarioEsterno.Types;
 
 type
@@ -38,11 +46,11 @@ type
 
   TGoogleCalendarCalendario = class
   strict private
-    FClient: THTTPClient;
+    FClient: TApiClient;
     FLeggiToken: TFunc<string>;
     FFusoOrario: string;
-    function Intestazioni(const ConCorpo: Boolean): TNetHeaders;
-    function Esegui(const Metodo, Indirizzo, Corpo: string): TJSONValue;
+    // Operazione: nome della chiamata nel registro
+    function Esegui(const Operazione, Metodo, Indirizzo, Corpo: string): TJSONValue;
     function PercorsoEventi(const IdCalendario: string): string;
     function LeggiEvento(Oggetto: TJSONObject): TEventoEsterno;
     function CorpoEvento(const Evento: TEventoEsterno; const ConNote: Boolean): string;
@@ -75,12 +83,15 @@ implementation
 uses
   System.DateUtils,
   System.NetEncoding,
+  System.StrUtils,
   System.Math;
 
 const
   INDIRIZZO_CALENDARIO = 'https://www.googleapis.com/calendar/v3';
   INDIRIZZO_PROFILO = 'https://openidconnect.googleapis.com/v1/userinfo';
   TENTATIVI_MASSIMI = 3;
+  // Cartella del registro delle chiamate e sezione di RegistroApi.ini
+  SERVIZIO_REGISTRO = 'CALENDARIO_GOOGLE';
 
 { TGoogleCalendarCalendario }
 
@@ -89,9 +100,11 @@ begin
   inherited Create;
   FLeggiToken := LeggiToken;
   FFusoOrario := 'Europe/Rome';
-  FClient := THTTPClient.Create;
-  FClient.ConnectionTimeout := 30000;
-  FClient.ResponseTimeout := 60000;
+  // Il token lo rinnova l'agente DevExpress dentro LeggiToken: nessun RinnovaAccesso su 401
+  FClient := TApiClient.Create(SERVIZIO_REGISTRO);
+  FClient.TimeoutConnessioneMs := 30000;
+  FClient.TimeoutRispostaMs := 60000;
+  FClient.Autenticazione := aaBearer;
 end;
 
 destructor TGoogleCalendarCalendario.Destroy;
@@ -105,17 +118,10 @@ begin
   Result := TNetEncoding.URL.Encode(Testo);
 end;
 
-function TGoogleCalendarCalendario.Intestazioni(const ConCorpo: Boolean): TNetHeaders;
-begin
-  Result := [TNetHeader.Create('Authorization', 'Bearer ' + FLeggiToken()), TNetHeader.Create('Accept', 'application/json')];
-  if ConCorpo then
-    Result := Result + [TNetHeader.Create('Content-Type', 'application/json')];
-end;
-
-function TGoogleCalendarCalendario.Esegui(const Metodo, Indirizzo, Corpo: string): TJSONValue;
+function TGoogleCalendarCalendario.Esegui(const Operazione, Metodo, Indirizzo, Corpo: string): TJSONValue;
 var
-  Risposta: IHTTPResponse;
-  Flusso: TStringStream;
+  Richiesta: TApiRichiesta;
+  Risposta: TApiRisposta;
   Tentativo: Integer;
   Testo: string;
   Errore: TJSONValue;
@@ -124,35 +130,40 @@ var
   Eccezione: ECalendarioEsterno;
 begin
   Result := nil;
-  Risposta := nil;
   Motivo := '';
   MessaggioErrore := '';
 
+  if not MatchStr(Metodo, ['GET', 'POST', 'PATCH', 'DELETE']) then
+    raise EGoogleCalendar.Create('Metodo HTTP non previsto: ' + Metodo);
+
+  // Indirizzo sempre assoluto: TApiClient lo lascia com'e'. Authorization la aggiunge
+  // TApiClient, Content-Type la richiesta con corpo
+  Richiesta := TApiRichiesta.Nuova(Operazione, Metodo, Indirizzo);
+  Richiesta.AggiungiIntestazione('Accept', 'application/json');
+  if (Metodo = 'POST') or (Metodo = 'PATCH') then
+    Richiesta.ImpostaCorpoTesto(Corpo, 'application/json');
+
+  Risposta := TApiRisposta.Vuota;
+  Testo := '';
+
   for Tentativo := 1 to TENTATIVI_MASSIMI do
   begin
-    Flusso := nil;
-    try
-      if Corpo <> '' then
-        Flusso := TStringStream.Create(Corpo, TEncoding.UTF8);
+    // Il token si rilegge a ogni tentativo: l'agente lo rinnova se e' scaduto
+    FClient.Token := FLeggiToken();
+    Risposta := FClient.Esegui(Richiesta);
 
-      if Metodo = 'GET' then
-        Risposta := FClient.Get(Indirizzo, nil, Intestazioni(False))
-      else if Metodo = 'POST' then
-        Risposta := FClient.Post(Indirizzo, Flusso, nil, Intestazioni(True))
-      else if Metodo = 'PATCH' then
-        Risposta := FClient.Patch(Indirizzo, Flusso, nil, Intestazioni(True))
-      else if Metodo = 'DELETE' then
-        Risposta := FClient.Delete(Indirizzo, nil, Intestazioni(False))
-      else
-        raise EGoogleCalendar.Create('Metodo HTTP non previsto: ' + Metodo);
-    finally
-      Flusso.Free;
+    // Google non ha risposto (rete, tempo scaduto, certificato)
+    if Risposta.Stato = 0 then
+    begin
+      Eccezione := EGoogleCalendar.Create(Risposta.Errore);
+      Eccezione.StatoHttp := 0;
+      raise Eccezione;
     end;
 
-    Testo := Risposta.ContentAsString(TEncoding.UTF8);
+    Testo := Risposta.Testo;
     Motivo := '';
     MessaggioErrore := Testo;
-    if Risposta.StatusCode >= 400 then
+    if Risposta.Stato >= 400 then
     begin
       Errore := TJSONObject.ParseJSONValue(Testo);
       try
@@ -167,8 +178,8 @@ begin
     end;
 
     // troppe richieste o servizio occupato: Google chiede di riprovare con attese crescenti
-    if (Risposta.StatusCode = 429) or (Risposta.StatusCode = 503) or
-       ((Risposta.StatusCode = 403) and ((Motivo = 'rateLimitExceeded') or (Motivo = 'userRateLimitExceeded'))) then
+    if (Risposta.Stato = 429) or (Risposta.Stato = 503) or
+       ((Risposta.Stato = 403) and ((Motivo = 'rateLimitExceeded') or (Motivo = 'userRateLimitExceeded'))) then
     begin
       if Tentativo = TENTATIVI_MASSIMI then
         Break;
@@ -179,14 +190,14 @@ begin
     Break;
   end;
 
-  if Risposta.StatusCode >= 400 then
+  if Risposta.Stato >= 400 then
   begin
     // syncToken scaduto: la lettura delle modifiche riparte da capo
-    if (Risposta.StatusCode = 410) and Indirizzo.Contains('syncToken=') then
+    if (Risposta.Stato = 410) and Indirizzo.Contains('syncToken=') then
       Eccezione := EGoogleCalendarSincronizzazioneScaduta.Create(MessaggioErrore)
     else
-      Eccezione := EGoogleCalendar.CreateFmt('Google Calendar, errore %d %s: %s', [Risposta.StatusCode, Motivo, MessaggioErrore]);
-    Eccezione.StatoHttp := Risposta.StatusCode;
+      Eccezione := EGoogleCalendar.CreateFmt('Google Calendar, errore %d %s: %s', [Risposta.Stato, Motivo, MessaggioErrore]);
+    Eccezione.StatoHttp := Risposta.Stato;
     raise Eccezione;
   end;
 
@@ -285,7 +296,7 @@ var
   Risposta: TJSONValue;
 begin
   Result := Default(TProfiloEsterno);
-  Risposta := Esegui('GET', INDIRIZZO_PROFILO, '');
+  Risposta := Esegui('Profilo', 'GET', INDIRIZZO_PROFILO, '');
   try
     if Assigned(Risposta) then
     begin
@@ -326,7 +337,7 @@ begin
     if Pagina <> '' then
       Indirizzo := Indirizzo + '&pageToken=' + Codifica(Pagina);
 
-    Risposta := Esegui('GET', Indirizzo, '');
+    Risposta := Esegui('LeggiModifiche', 'GET', Indirizzo, '');
     try
       Pagina := '';
       if not Assigned(Risposta) then
@@ -353,7 +364,7 @@ function TGoogleCalendarCalendario.CreaEvento(const IdCalendario: string; const 
 var
   Risposta: TJSONValue;
 begin
-  Risposta := Esegui('POST', PercorsoEventi(IdCalendario), CorpoEvento(Evento, True));
+  Risposta := Esegui('CreaEvento', 'POST', PercorsoEventi(IdCalendario), CorpoEvento(Evento, True));
   try
     if not (Risposta is TJSONObject) then
       raise EGoogleCalendar.Create('Google Calendar non ha restituito l''evento creato');
@@ -367,7 +378,7 @@ function TGoogleCalendarCalendario.AggiornaEvento(const IdCalendario: string; co
 var
   Risposta: TJSONValue;
 begin
-  Risposta := Esegui('PATCH', PercorsoEventi(IdCalendario) + '/' + Codifica(Evento.Id), CorpoEvento(Evento, ConNote));
+  Risposta := Esegui('AggiornaEvento', 'PATCH', PercorsoEventi(IdCalendario) + '/' + Codifica(Evento.Id), CorpoEvento(Evento, ConNote));
   try
     if not (Risposta is TJSONObject) then
       raise EGoogleCalendar.Create('Google Calendar non ha restituito l''evento aggiornato');
@@ -383,7 +394,7 @@ var
 begin
   Result := True;
   try
-    Risposta := Esegui('DELETE', PercorsoEventi(IdCalendario) + '/' + Codifica(Id), '');
+    Risposta := Esegui('EliminaEvento', 'DELETE', PercorsoEventi(IdCalendario) + '/' + Codifica(Id), '');
     Risposta.Free;
   except
     // 410: gia' cancellato in Google

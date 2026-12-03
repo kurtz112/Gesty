@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-10-22
+// Ultima modifica: 2026-12-03
 // ---------------------------------------------------------------------------
 unit MicrosoftGraph.Calendario;
 
@@ -16,6 +16,12 @@ unit MicrosoftGraph.Calendario;
 //   arrivano e partono nell'ora locale dell'agenda.
 // Evento, profilo ed errori sono quelli comuni di CalendarioEsterno.Types: la
 // versione dell'evento (Versione) e' il changeKey di Outlook.
+//
+// Le chiamate passano dalla base comune Api.Http (servizio CALENDARIO_MICROSOFT): ognuna,
+// riuscita o no, finisce nel registro delle chiamate (logs\api\CALENDARIO_MICROSOFT\<data>\),
+// con il token mascherato. Il nuovo tentativo su 429 e 503 resta qui, perche' segue il
+// Retry-After di Graph; ogni tentativo e' una chiamata a se' nel registro. Un errore di rete
+// arriva come EMicrosoftGraph con StatoHttp 0 e il messaggio del trasporto.
 
 interface
 
@@ -24,8 +30,8 @@ uses
   System.Classes,
   System.Generics.Collections,
   System.JSON,
-  System.Net.HttpClient,
   System.Net.URLClient,
+  Api.Http,
   CalendarioEsterno.Types;
 
 type
@@ -39,11 +45,12 @@ type
 
   TMicrosoftGraphCalendario = class
   strict private
-    FClient: THTTPClient;
+    FClient: TApiClient;
     FLeggiToken: TFunc<string>;
     FFusoOrario: string;
-    function Intestazioni(const ConCorpo, Delta: Boolean): TNetHeaders;
-    function Esegui(const Metodo, Indirizzo, Corpo: string; const Delta: Boolean = False): TJSONValue;
+    function Intestazioni(const Delta: Boolean): TNetHeaders;
+    // Operazione: nome della chiamata nel registro
+    function Esegui(const Operazione, Metodo, Indirizzo, Corpo: string; const Delta: Boolean = False): TJSONValue;
     function PercorsoCalendario(const IdCalendario: string): string;
     function LeggiEvento(Oggetto: TJSONObject): TMicrosoftGraphEvento;
     function CorpoEvento(const Evento: TMicrosoftGraphEvento; const ConNote: Boolean): string;
@@ -77,11 +84,14 @@ implementation
 uses
   System.DateUtils,
   System.NetEncoding,
+  System.StrUtils,
   System.Math;
 
 const
   INDIRIZZO_GRAPH = 'https://graph.microsoft.com/v1.0';
   TENTATIVI_MASSIMI = 3;
+  // Cartella del registro delle chiamate e sezione di RegistroApi.ini
+  SERVIZIO_REGISTRO = 'CALENDARIO_MICROSOFT';
 
 { TMicrosoftGraphCalendario }
 
@@ -90,9 +100,11 @@ begin
   inherited Create;
   FLeggiToken := LeggiToken;
   FFusoOrario := 'W. Europe Standard Time';
-  FClient := THTTPClient.Create;
-  FClient.ConnectionTimeout := 30000;
-  FClient.ResponseTimeout := 60000;
+  // Il token lo rinnova l'agente DevExpress dentro LeggiToken: nessun RinnovaAccesso su 401
+  FClient := TApiClient.Create(SERVIZIO_REGISTRO);
+  FClient.TimeoutConnessioneMs := 30000;
+  FClient.TimeoutRispostaMs := 60000;
+  FClient.Autenticazione := aaBearer;
 end;
 
 destructor TMicrosoftGraphCalendario.Destroy;
@@ -101,24 +113,22 @@ begin
   inherited Destroy;
 end;
 
-function TMicrosoftGraphCalendario.Intestazioni(const ConCorpo, Delta: Boolean): TNetHeaders;
+function TMicrosoftGraphCalendario.Intestazioni(const Delta: Boolean): TNetHeaders;
 var
   Preferenze: string;
 begin
+  // Authorization la aggiunge TApiClient; Content-Type la richiesta con corpo
   Preferenze := Format('IdType="ImmutableId", outlook.timezone="%s"', [FusoOrario]);
   if Delta then
     Preferenze := Preferenze + ', odata.maxpagesize=100';
 
-  Result := [TNetHeader.Create('Authorization', 'Bearer ' + FLeggiToken()), TNetHeader.Create('Prefer', Preferenze), TNetHeader.Create('Accept', 'application/json')];
-
-  if ConCorpo then
-    Result := Result + [TNetHeader.Create('Content-Type', 'application/json')];
+  Result := [TNetHeader.Create('Prefer', Preferenze), TNetHeader.Create('Accept', 'application/json')];
 end;
 
-function TMicrosoftGraphCalendario.Esegui(const Metodo, Indirizzo, Corpo: string; const Delta: Boolean): TJSONValue;
+function TMicrosoftGraphCalendario.Esegui(const Operazione, Metodo, Indirizzo, Corpo: string; const Delta: Boolean): TJSONValue;
 var
-  Risposta: IHTTPResponse;
-  Flusso: TStringStream;
+  Richiesta: TApiRichiesta;
+  Risposta: TApiRisposta;
   Tentativo: Integer;
   Attesa: Integer;
   Testo: string;
@@ -128,35 +138,39 @@ var
   Eccezione: ECalendarioEsterno;
 begin
   Result := nil;
-  Risposta := nil;
+
+  if not MatchStr(Metodo, ['GET', 'POST', 'PATCH', 'DELETE']) then
+    raise EMicrosoftGraph.Create('Metodo HTTP non previsto: ' + Metodo);
+
+  // Indirizzo sempre assoluto (anche il deltaLink e il nextLink di Graph): TApiClient lo
+  // lascia com'e'
+  Richiesta := TApiRichiesta.Nuova(Operazione, Metodo, Indirizzo);
+  Richiesta.Intestazioni := Intestazioni((Metodo = 'GET') and Delta);
+  if (Metodo = 'POST') or (Metodo = 'PATCH') then
+    Richiesta.ImpostaCorpoTesto(Corpo, 'application/json');
+
+  Risposta := TApiRisposta.Vuota;
 
   for Tentativo := 1 to TENTATIVI_MASSIMI do
   begin
-    Flusso := nil;
-    try
-      if Corpo <> '' then
-        Flusso := TStringStream.Create(Corpo, TEncoding.UTF8);
+    // Il token si rilegge a ogni tentativo: l'agente lo rinnova se e' scaduto
+    FClient.Token := FLeggiToken();
+    Risposta := FClient.Esegui(Richiesta);
 
-      if Metodo = 'GET' then
-        Risposta := FClient.Get(Indirizzo, nil, Intestazioni(False, Delta))
-      else if Metodo = 'POST' then
-        Risposta := FClient.Post(Indirizzo, Flusso, nil, Intestazioni(True, False))
-      else if Metodo = 'PATCH' then
-        Risposta := FClient.Patch(Indirizzo, Flusso, nil, Intestazioni(True, False))
-      else if Metodo = 'DELETE' then
-        Risposta := FClient.Delete(Indirizzo, nil, Intestazioni(False, False))
-      else
-        raise EMicrosoftGraph.Create('Metodo HTTP non previsto: ' + Metodo);
-    finally
-      Flusso.Free;
+    // Graph non ha risposto (rete, tempo scaduto, certificato)
+    if Risposta.Stato = 0 then
+    begin
+      Eccezione := EMicrosoftGraph.Create(Risposta.Errore);
+      Eccezione.StatoHttp := 0;
+      raise Eccezione;
     end;
 
     // troppe richieste o servizio occupato: Graph dice quanto aspettare
-    if (Risposta.StatusCode = 429) or (Risposta.StatusCode = 503) then
+    if (Risposta.Stato = 429) or (Risposta.Stato = 503) then
     begin
       if Tentativo = TENTATIVI_MASSIMI then
         Break;
-      Attesa := StrToIntDef(Risposta.HeaderValue['Retry-After'], 5);
+      Attesa := StrToIntDef(Risposta.HeaderValue('Retry-After'), 5);
       Sleep(Min(Attesa, 30) * 1000);
       Continue;
     end;
@@ -164,9 +178,9 @@ begin
     Break;
   end;
 
-  Testo := Risposta.ContentAsString(TEncoding.UTF8);
+  Testo := Risposta.Testo;
 
-  if Risposta.StatusCode >= 400 then
+  if Risposta.Stato >= 400 then
   begin
     CodiceErrore := '';
     MessaggioErrore := Testo;
@@ -182,11 +196,11 @@ begin
     end;
 
     // 410 o stato di sincronizzazione perso: la lettura delta riparte da capo
-    if (Risposta.StatusCode = 410) or CodiceErrore.Contains('SyncState') or CodiceErrore.Contains('resyncRequired') then
+    if (Risposta.Stato = 410) or CodiceErrore.Contains('SyncState') or CodiceErrore.Contains('resyncRequired') then
       Eccezione := EMicrosoftGraphDeltaScaduto.Create(MessaggioErrore)
     else
-      Eccezione := EMicrosoftGraph.CreateFmt('Microsoft Graph, errore %d %s: %s', [Risposta.StatusCode, CodiceErrore, MessaggioErrore]);
-    Eccezione.StatoHttp := Risposta.StatusCode;
+      Eccezione := EMicrosoftGraph.CreateFmt('Microsoft Graph, errore %d %s: %s', [Risposta.Stato, CodiceErrore, MessaggioErrore]);
+    Eccezione.StatoHttp := Risposta.Stato;
     raise Eccezione;
   end;
 
@@ -288,7 +302,7 @@ var
   Risposta: TJSONValue;
 begin
   Result := Default(TMicrosoftGraphProfilo);
-  Risposta := Esegui('GET', INDIRIZZO_GRAPH + '/me?$select=mail,userPrincipalName,displayName', '');
+  Risposta := Esegui('Profilo', 'GET', INDIRIZZO_GRAPH + '/me?$select=mail,userPrincipalName,displayName', '');
   try
     if Assigned(Risposta) then
     begin
@@ -319,7 +333,7 @@ begin
   // le pagine continuano con @odata.nextLink; l'ultima porta @odata.deltaLink
   while Indirizzo <> '' do
   begin
-    Risposta := Esegui('GET', Indirizzo, '', True);
+    Risposta := Esegui('LeggiModifiche', 'GET', Indirizzo, '', True);
     try
       Indirizzo := '';
       if not Assigned(Risposta) then
@@ -346,7 +360,7 @@ function TMicrosoftGraphCalendario.CreaEvento(const IdCalendario: string; const 
 var
   Risposta: TJSONValue;
 begin
-  Risposta := Esegui('POST', PercorsoCalendario(IdCalendario) + '/events', CorpoEvento(Evento, True));
+  Risposta := Esegui('CreaEvento', 'POST', PercorsoCalendario(IdCalendario) + '/events', CorpoEvento(Evento, True));
   try
     if not (Risposta is TJSONObject) then
       raise EMicrosoftGraph.Create('Microsoft Graph non ha restituito l''evento creato');
@@ -360,7 +374,7 @@ function TMicrosoftGraphCalendario.AggiornaEvento(const Evento: TMicrosoftGraphE
 var
   Risposta: TJSONValue;
 begin
-  Risposta := Esegui('PATCH', INDIRIZZO_GRAPH + '/me/events/' + CodificaId(Evento.Id), CorpoEvento(Evento, ConNote));
+  Risposta := Esegui('AggiornaEvento', 'PATCH', INDIRIZZO_GRAPH + '/me/events/' + CodificaId(Evento.Id), CorpoEvento(Evento, ConNote));
   try
     if not (Risposta is TJSONObject) then
       raise EMicrosoftGraph.Create('Microsoft Graph non ha restituito l''evento aggiornato');
@@ -376,7 +390,7 @@ var
 begin
   Result := True;
   try
-    Risposta := Esegui('DELETE', INDIRIZZO_GRAPH + '/me/events/' + CodificaId(Id), '');
+    Risposta := Esegui('EliminaEvento', 'DELETE', INDIRIZZO_GRAPH + '/me/events/' + CodificaId(Id), '');
     Risposta.Free;
   except
     on E: EMicrosoftGraph do
