@@ -8666,6 +8666,19 @@ TSP_config_Get_Ente_Default = class (TzStoredProc)
     property Raggruppamento: TNullableString read fRaggruppamento;
 end;
 
+[TStoredProcedure('CONFIG_LOGS_API_INIT')]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_config_Logs_Api_Init = class (TzStoredProc)
+  private
+    fRighe_Inserite: TNullableInt64;
+  private
+    property Righe_Inserite_internal: TNullableInt64 read fRighe_Inserite write fRighe_Inserite;
+  public
+    //
+    [TParamAttribute('RIGHE_INSERITE', ptOutput, False)]
+    property Righe_Inserite: TNullableInt64 read fRighe_Inserite;
+end;
+
 [TStoredProcedure('CONFIG_TLS_GET', True)]
 {$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
 TSP_config_Tls_Get = class (TzStoredProc)
