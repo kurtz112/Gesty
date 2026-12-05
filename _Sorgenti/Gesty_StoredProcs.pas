@@ -30162,6 +30162,21 @@ TSP_untis_Progetti_Add = class (TzStoredProc)
     property Anno_Formativo: TNullableString read fAnno_Formativo write fAnno_Formativo;
 end;
 
+[TStoredProcedure('USR_AGGIORNA_HASH_PASSWORD')]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_usr_Aggiorna_Hash_Password = class (TzStoredProc)
+  private
+    fUser_Id: TNullableInt64;
+    fPassword_: TNullableString;
+  public
+    //
+    [TParamAttribute('USER_ID', ptInput, False)]
+    property User_Id: TNullableInt64 read fUser_Id write fUser_Id;
+    //
+    [TParamAttribute('PASSWORD_', ptInput, False)]
+    property Password_: TNullableString read fPassword_ write fPassword_;
+end;
+
 [TStoredProcedure('USR_APPS_FORMS_COMPONENTS_ADD')]
 {$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
 TSP_usr_Apps_Forms_Components_Add = class (TzStoredProc)
