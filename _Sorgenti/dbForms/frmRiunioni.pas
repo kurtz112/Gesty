@@ -223,7 +223,8 @@ begin
   ProgrammaRiunione.Visible := StatoRiunione = srInserita;
   Verbalizza.Visible := StatoRiunione = srProgrammata;
   Contabilizza.Visible := StatoRiunione = srVerbalizzata;
-  AnnullaRiunione.Visible := StatoRiunione <> srAnnullata;
+  // ZC 07.12.2026: nascosto anche sulle riunioni contabilizzate, che non si annullano piu'
+  AnnullaRiunione.Visible := not (StatoRiunione in [srAnnullata, srContabilizzata]);
   RipristinaRiunione.Visible := StatoRiunione = srAnnullata;
 end;
 

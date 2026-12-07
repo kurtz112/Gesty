@@ -286,8 +286,14 @@ begin
   if id = -1 then
     exit;
 
+  // ZC 07.12.2026: prima usciva senza dire nulla, e l'operatore non capiva
+  // perche' il pulsante non avesse effetto. Le ore della riunione sono gia'
+  // state registrate: l'annullo lascerebbe ore rilevate senza riunione.
   if StatoRiunioneCorrente = srContabilizzata then
+  begin
+    ConfirmOk('La riunione ' + #232 + ' gi' + #224 + ' contabilizzata: le ore sono state registrate e non si pu' + #242 + ' pi' + #249 + ' annullare.', mtWarning);
     exit;
+  end;
 
   if not ConfirmYesNo('Si desidera annullare la riunione selezionata?') then
     exit;
