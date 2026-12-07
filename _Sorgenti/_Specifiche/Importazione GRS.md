@@ -1,8 +1,8 @@
 ---
 area: Importazione GRS
 progetto: Gesty
-aggiornato: 2026-11-17
-rilascio: Ticket_Gesty/354 - MANCA TRITTO (/001
+aggiornato: 2026-12-07
+rilascio: Ticket_Gesty/383 - Nuova funzionalità per la gestione delle giornate di chiusur/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -29,7 +29,7 @@ Le regole stanno quasi tutte nel database: procedure `GRS_IMPORT_FILES_ADD`, `GR
 
 ## GESTY-GRS-001 File che si importano
 Dalla sezione GRS si importano tre tracciati, con colonne in ordine fisso e la prima riga d'intestazione saltata:
-- **GRS** ("Importa GRS"): foglio elettronico `.xlsx` o `.xls`, oppure `.csv` o `.xml`, con le colonne da A a P: codice fiscale studente, cognome, nome, data, ora d'inizio, ora di fine, ore di presenza, assenza, assenza giustificata, riferimento dell'evento formativo, tipologia, codice fiscale del docente, materia, contenuti, sede, codice fiscale del codocente. Le colonne oltre la P (motivo e date di chiusura) non si leggono;
+- **GRS** ("Importa GRS"): foglio elettronico `.xlsx` o `.xls`, oppure `.csv` o `.xml`, con le colonne da A a P: codice fiscale studente, cognome, nome, data, ora d'inizio, ora di fine, ore di presenza, assenza, assenza giustificata, riferimento dell'evento formativo, tipologia, codice fiscale del docente, materia, contenuti, sede, codice fiscale del codocente. Le colonne oltre la P (motivo e date di chiusura dei file precedenti al 01/12/2026; il modello regionale del 30/11/2026 non le ha più, ticket 383) non si leggono;
 - **GOL** ("Importa GOL"): stesso contenuto con la sezione in colonna A e nome e cognome invertiti; la tipologia `AULA` vale `1`;
 - **registro SIUF** ("Importa SIUF"): GESTY-SIU-019.
 
@@ -314,12 +314,17 @@ Per ogni file la sezione GRS mostra righe, presenze generate da ogni riga (con d
 - **Allora** l'allievo compare con il riferimento dell'evento formativo della riga
 
 ## GESTY-GRS-023 Esportazione in foglio elettronico verso il GRS
-Dalla sezione GRS ogni vista di esportazione si salva in `.xlsx` con le diciannove colonne del tracciato (le sedici dell'importazione più motivo, data d'inizio e data di fine della chiusura), tutte come testo; le ore si scrivono come intero o come ore.minuti (`1.30`). Cosa entra nelle viste e con quale codice fiscale del docente è descritto in GESTY-SIU-005 e GESTY-SIU-010.
+Dalla sezione GRS ogni vista di esportazione si salva in `.xlsx` con le sedici colonne del modello regionale del 30/11/2026, le stesse dell'importazione (da A a P), tutte come testo. Le tre colonne di chiusura (motivo, data d'inizio, data di fine) non si esportano più: dal 01/12/2026 il portale non ammette il modello che le conteneva (ticket 383, GESTY-SIU-022); le ore si scrivono come intero o come ore.minuti (`1.30`). Cosa entra nelle viste e con quale codice fiscale del docente è descritto in GESTY-SIU-005 e GESTY-SIU-010.
 
 ### Scenario: ora e mezza
 - **Dato** una riga con 90 minuti di presenza
 - **Quando** si esporta
 - **Allora** la colonna "Ore Presenza" vale `1.30`
+
+### Scenario: colonne del file
+- **Dato** una vista di esportazione con righe
+- **Quando** si esporta
+- **Allora** il file ha sedici colonne, l'ultima è "Codice fiscale codocente", e non ci sono colonne di chiusura
 
 ## Divergenze note
 

@@ -95,10 +95,11 @@ begin
 
       if APayload.Canale.HaCampiEstesi then
       begin
-        // I giorni di chiusura servono a non far scattare il "fuori limite"
-        // sui termini di trasmissione (art. 6 del decreto). Quando non c'è una
-        // chiusura da dichiarare i tre campi restano stringhe vuote, come
-        // nell'esempio del paragrafo 1.6 delle specifiche IeFP.
+        // Mantis #383 - 2026-12-07: dal 01/12/2026 le chiusure non si
+        // comunicano più da qui (si inseriscono nel calendario del GRS 2.0).
+        // Il tracciato non cambia struttura: i tre campi restano e partono
+        // come stringhe vuote, come nell'esempio del paragrafo 1.6 delle
+        // specifiche IeFP. Una chiusura valorizzata la ferma il validatore.
         Item.AddPair('motivoChiusura', Pres.MotivoChiusura);
         Item.AddPair('dataInizioChiusura', Pres.DataInizioChiusura);
         Item.AddPair('dataFineChiusura', Pres.DataFineChiusura);

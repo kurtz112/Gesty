@@ -255,18 +255,17 @@ begin
       if (APayload.Canale = scExtraObbligo) and (Trim(P.OreAssenzaGiustificata) <> '0') then
         V.Add(TSiufViolazione.Create(i, 'oreAssenzaGiustificata', Format('Attenzione! Nella riga dello studente %d risultano assenze giustificate. ' + '(Il valore di assenze giustificate deve essere sempre uguale a 0)', [i])));
 
-      // Mantis #100 - 2026-09-11: sul canale ordinamentale i tre campi di
-      // chiusura si valorizzano insieme o restano tutti vuoti; il motivo, se
-      // c'è, è uno dei tre codici del dominio GRS_EXPORT_MOTIVO_CHIUSURA.
+      // Mantis #383 - 2026-12-07: dal 01/12/2026 sul canale ordinamentale i tre
+      // campi di chiusura restano nel tracciato ma non si compilano più
+      // (comunicazione dello Staff IeFP del 30/11/2026): le chiusure si
+      // inseriscono nel calendario del GRS 2.0 sul portale. Se anche uno solo
+      // è valorizzato SIUF non elabora la registrazione, quindi il blocco si
+      // ferma qui. Sostituisce i controlli del Mantis #100 su motivo e date.
       if APayload.Canale = scOrdinamentale then
       begin
-        if (Trim(P.MotivoChiusura) <> '') and (Trim(P.MotivoChiusura) <> MOTIVO_CHIUSURA_FESTA_PATRONALE) and (Trim(P.MotivoChiusura) <> MOTIVO_CHIUSURA_PONTE) and
-          (Trim(P.MotivoChiusura) <> MOTIVO_CHIUSURA_FORZA_MAGGIORE) then
-          V.Add(TSiufViolazione.Create(i, 'motivoChiusura', Format('Riga %d: motivo di chiusura "%s" non previsto (ammessi 1 festa patronale, 2 chiusura per ponti, 3 cause di forza maggiore).', [i, P.MotivoChiusura])));
-
-        if (Trim(P.MotivoChiusura) <> '') and ((Trim(P.DataInizioChiusura) = '') or (Trim(P.DataFineChiusura) = '')) then
-          V.Add(TSiufViolazione.Create(i, 'dataInizioChiusura/dataFineChiusura',
-            Format('Riga %d: indicato un motivo di chiusura senza le due date. Vanno compilate entrambe anche per un solo giorno di chiusura.', [i])));
+        if (Trim(P.MotivoChiusura) <> '') or (Trim(P.DataInizioChiusura) <> '') or (Trim(P.DataFineChiusura) <> '') then
+          V.Add(TSiufViolazione.Create(i, 'motivoChiusura',
+            Format('Riga %d: i campi di chiusura (motivo, data inizio, data fine) sono compilati. Dal 01/12/2026 le chiusure non si comunicano più insieme alle presenze: vanno inserite nel calendario del GRS 2.0 sul portale SIUF.', [i])));
 
         if Trim(P.Sede) = '' then
           V.Add(TSiufViolazione.Create(i, 'sede', Format('Riga %d: la sede è obbligatoria sul canale ordinamentale (art. 3 c.3 del decreto GRS).', [i])));

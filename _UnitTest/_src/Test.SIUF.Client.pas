@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-12-02
+// Ultima modifica: 2026-12-07
 // ---------------------------------------------------------------------------
 
 unit Test.SIUF.Client;
@@ -43,7 +43,9 @@ type
     [Test]
     procedure ExtraObbligo_SenzaSedeEChiusura;
     [Test]
-    procedure Ordinamentale_ConSedeEChiusura;
+    procedure Ordinamentale_ConSede;
+    // Mantis #383 - 2026-12-07: e' la sola forma che SIUF accetta dal
+    // 01/12/2026: i tre campi presenti nel tracciato e vuoti
     [Test]
     procedure Ordinamentale_ChiusuraVuota_StringheVuote;
     [Test]
@@ -167,17 +169,16 @@ begin
   end;
 end;
 
-procedure TTestSiufClient.Ordinamentale_ConSedeEChiusura;
+procedure TTestSiufClient.Ordinamentale_ConSede;
 var
   Json: TJSONObject;
 begin
+  // Mantis #383 - 2026-12-07: la chiusura valorizzata non e' piu' un caso
+  // ammesso (la ferma il validatore), quindi qui si controlla solo la sede
   FPayload.Canale := scOrdinamentale;
   Json := JsonInterno;
   try
     Assert.AreEqual('Sede di Pordenone', Json.GetValue<string>('listaStudenti[0].sede'));
-    Assert.AreEqual(MOTIVO_CHIUSURA_PONTE, Json.GetValue<string>('listaStudenti[0].motivoChiusura'));
-    Assert.AreEqual('2026-03-02', Json.GetValue<string>('listaStudenti[0].dataInizioChiusura'));
-    Assert.AreEqual('2026-03-02', Json.GetValue<string>('listaStudenti[0].dataFineChiusura'));
   finally
     Json.Free;
   end;
@@ -200,6 +201,7 @@ begin
   try
     Assert.AreEqual('', Json.GetValue<string>('listaStudenti[0].motivoChiusura'));
     Assert.AreEqual('', Json.GetValue<string>('listaStudenti[0].dataInizioChiusura'));
+    Assert.AreEqual('', Json.GetValue<string>('listaStudenti[0].dataFineChiusura'));
   finally
     Json.Free;
   end;

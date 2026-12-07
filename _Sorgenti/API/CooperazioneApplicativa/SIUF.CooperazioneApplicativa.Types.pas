@@ -33,8 +33,11 @@ const
   TIPOLOGIA_ORD_MAX = 34;
 
   // Motivo di chiusura: allineato al dominio GRS_EXPORT_MOTIVO_CHIUSURA e alla
-  // slide 16 della presentazione IeFP. Serve a escludere quei giorni dal
+  // slide 16 della presentazione IeFP. Serviva a escludere quei giorni dal
   // calcolo del "fuori limite" sui termini di trasmissione (art. 6 del decreto).
+  // Mantis #383 - 2026-12-07: dal 01/12/2026 le chiusure si inseriscono nel
+  // calendario del GRS 2.0 e i tre campi del tracciato partono sempre vuoti;
+  // il validatore ferma una chiusura valorizzata. I codici restano per i test.
   MOTIVO_CHIUSURA_FESTA_PATRONALE = '1';
   MOTIVO_CHIUSURA_PONTE = '2';
   MOTIVO_CHIUSURA_FORZA_MAGGIORE = '3';

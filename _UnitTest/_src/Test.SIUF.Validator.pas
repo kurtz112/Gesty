@@ -100,12 +100,16 @@ type
     procedure ItsIfts_TipologiaNonMappata_MessaggioTabellaItsIfts;
     [Test]
     procedure Ordinamentale_SedeObbligatoria;
+    // Mantis #383 - 2026-12-07: dal 01/12/2026 una chiusura completa non
+    // parte piu' (prima era ammessa)
     [Test]
-    procedure Ordinamentale_MotivoChiusuraNonPrevisto_Viola;
+    procedure Ordinamentale_ChiusuraValorizzata_Viola;
+    // Mantis #383 - 2026-12-07: basta una data da sola per fermare il blocco
     [Test]
-    procedure Ordinamentale_MotivoChiusuraSenzaDate_Viola;
+    procedure Ordinamentale_SoloDataChiusura_Viola;
+    // Mantis #383 - 2026-12-07: i tre campi vuoti sono la forma ammessa
     [Test]
-    procedure Ordinamentale_ChiusuraCompleta_Ok;
+    procedure Ordinamentale_ChiusuraVuota_Ok;
     [Test]
     procedure ExtraObbligo_CampiChiusuraIgnorati;
     // Mantis #186 - 2026-09-30: ITS e IFTS inviano le giustificate reali
@@ -471,39 +475,40 @@ begin
   Assert.IsFalse(Viola('sede'));
 end;
 
-procedure TTestSiufValidator.Ordinamentale_MotivoChiusuraNonPrevisto_Viola;
-var
-  P: TSiufPresenza;
-begin
-  CostruisciValidoOrdinamentale;
-  P := FPayload.ListaStudenti[0];
-  P.MotivoChiusura := '4';
-  P.DataInizioChiusura := '2026-03-03';
-  P.DataFineChiusura := '2026-03-03';
-  Assert.IsTrue(Viola('motivoChiusura'));
-end;
-
-procedure TTestSiufValidator.Ordinamentale_MotivoChiusuraSenzaDate_Viola;
-var
-  P: TSiufPresenza;
-begin
-  CostruisciValidoOrdinamentale;
-  P := FPayload.ListaStudenti[0];
-  P.MotivoChiusura := MOTIVO_CHIUSURA_PONTE;
-  P.DataInizioChiusura := '2026-03-03';
-  // manca la data di fine: vanno compilate entrambe anche per un giorno solo
-  Assert.IsTrue(Viola('dataInizioChiusura/dataFineChiusura'));
-end;
-
-procedure TTestSiufValidator.Ordinamentale_ChiusuraCompleta_Ok;
+procedure TTestSiufValidator.Ordinamentale_ChiusuraValorizzata_Viola;
 var
   P: TSiufPresenza;
 begin
   CostruisciValidoOrdinamentale;
   P := FPayload.ListaStudenti[0];
   P.MotivoChiusura := MOTIVO_CHIUSURA_FESTA_PATRONALE;
-  P.DataInizioChiusura := '2026-03-03';
-  P.DataFineChiusura := '2026-03-03';
+  P.DataInizioChiusura := '2026-12-07';
+  P.DataFineChiusura := '2026-12-07';
+  // SIUF non elabora piu' una registrazione con la chiusura compilata
+  Assert.IsTrue(Viola('motivoChiusura'));
+end;
+
+procedure TTestSiufValidator.Ordinamentale_SoloDataChiusura_Viola;
+var
+  P: TSiufPresenza;
+begin
+  CostruisciValidoOrdinamentale;
+  P := FPayload.ListaStudenti[0];
+  P.MotivoChiusura := '';
+  P.DataInizioChiusura := '2026-12-07';
+  P.DataFineChiusura := '';
+  Assert.IsTrue(Viola('motivoChiusura'));
+end;
+
+procedure TTestSiufValidator.Ordinamentale_ChiusuraVuota_Ok;
+var
+  P: TSiufPresenza;
+begin
+  CostruisciValidoOrdinamentale;
+  P := FPayload.ListaStudenti[0];
+  P.MotivoChiusura := '';
+  P.DataInizioChiusura := '';
+  P.DataFineChiusura := '';
   Assert.AreEqual(0, ContaViolazioni);
 end;
 

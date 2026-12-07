@@ -181,9 +181,8 @@ begin
   QExport4Xlsx.ExportedFields.Add('CONTENUTI_MATERIA');
   QExport4Xlsx.ExportedFields.Add('SEDE_FISICA_O_VIRTUALE');
   QExport4Xlsx.ExportedFields.Add('CODICE_FISCALE_CODOCENTE');
-  QExport4Xlsx.ExportedFields.Add('MOTIVO_CHIUSURA');
-  QExport4Xlsx.ExportedFields.Add('DATA_INIZIO_CHIUSURA');
-  QExport4Xlsx.ExportedFields.Add('DATA_FINE_CHIUSURA');
+  // Mantis #383 - 2026-12-07: il modello regionale del 30/11/2026 ha sedici
+  // colonne (da A a P); le tre di chiusura (Q, R, S) non si esportano più
   //
   QExport4Xlsx.Captions.Clear;
   QExport4Xlsx.Captions.Add('CODICE_FISCALE_STUDENTE=Codice fiscale studente');
@@ -202,9 +201,6 @@ begin
   QExport4Xlsx.Captions.Add('CONTENUTI_MATERIA=Contenuti materia');
   QExport4Xlsx.Captions.Add('SEDE_FISICA_O_VIRTUALE=Sede fisica/virtuale');
   QExport4Xlsx.Captions.Add('CODICE_FISCALE_CODOCENTE=Codice fiscale codocente');
-  QExport4Xlsx.Captions.Add('MOTIVO_CHIUSURA=Motivo chiusura');
-  QExport4Xlsx.Captions.Add('DATA_INIZIO_CHIUSURA=Data inizio chiusura');
-  QExport4Xlsx.Captions.Add('DATA_FINE_CHIUSURA=Data fine chiusura');
   //
   StartWait('Attendere...', True);
   try

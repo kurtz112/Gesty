@@ -1,8 +1,8 @@
 ---
 area: Trasmissione a SIUF
 progetto: Gesty
-aggiornato: 2026-12-03
-rilascio: Ticket_Gesty/382 - codici attività/001
+aggiornato: 2026-12-07
+rilascio: Ticket_Gesty/383 - Nuova funzionalità per la gestione delle giornate di chiusur/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -25,7 +25,7 @@ Le regole stanno in due posti. La scelta delle righe da trasmettere è nel datab
 
 **Fuori da quest'area**, con una specifica propria: le presenze degli allievi in sé (stati, minuti, registro, blocco del registro firmato, generazione delle presenze d'ufficio), nella bozza in corso *Presenze allievi e registro*. Qui compare solo ciò che decide se una presenza parte, come parte e quando non si può più toccare. Fuori anche le importazioni GRS da ClasseViva, Untis e OmniaTime (qui compare solo l'importazione del registro SIUF, che usa lo stesso percorso di elaborazione), il rilevamento ore dei docenti (`Rilevamento ore.md`) e l'esportazione in foglio elettronico verso il GRS. Le presenze di tirocinio già trasmesse sono già descritte in GESTY-TIR-020 di `Tirocini.md`: qui si richiama la regola, non si ripete.
 
-**Origine.** Ricavata il 2026-10-30 dal database master `GESTY` (fotografia dei metadati dello stesso giorno), dai sorgenti in `SRC\Gesty_Group\_Sorgenti` e dal dizionario LZ in `SRC\Gesty_Group\LZ`, e dalle preanalisi dei ticket 56, 81, 93, 98, 100, 110, 126, 152, 179, 186, 189, 191, 228, 230, 251; aggiornata il 2026-12-03 con il ticket 382 e l'allegato A del decreto GRS n. 10848. Dove una regola viene solo da un ticket o dalla risposta di AT SIUF e non è verificabile sul codice, il requisito cita il ticket.
+**Origine.** Ricavata il 2026-10-30 dal database master `GESTY` (fotografia dei metadati dello stesso giorno), dai sorgenti in `SRC\Gesty_Group\_Sorgenti` e dal dizionario LZ in `SRC\Gesty_Group\LZ`, e dalle preanalisi dei ticket 56, 81, 93, 98, 100, 110, 126, 152, 179, 186, 189, 191, 228, 230, 251; aggiornata il 2026-12-03 con il ticket 382 e l'allegato A del decreto GRS n. 10848, e il 2026-12-07 con il ticket 383 e la comunicazione dello Staff IeFP del 30/11/2026 sulle chiusure. Dove una regola viene solo da un ticket o dalla risposta di AT SIUF e non è verificabile sul codice, il requisito cita il ticket.
 
 ## GESTY-SIU-001 Chi invia e che cosa parte
 Il comando "Invia SIUF" della sezione GRS è visibile e utilizzabile solo da chi ha l'autorizzazione "SIUF - Cooperazione Applicativa" (`Gesty_Authorizations.SIUF_COOPERAZIONE_APPLICATIVA`). Parte l'intero contenuto della vista su cui si preme il comando, nel periodo e con i filtri di progetto, corso e studente impostati: non le sole righe selezionate. Prima di partire Gesty chiede conferma indicando ambiente (Test o Produzione), ente e periodo "dal ... al ..." del filtro. Le viste da cui si invia sono "Export Completo" (`GRS.ExportGRS`, tutti i rami insieme) e le viste di aula, PIP e sostegno (ticket 251); il tirocinio parte solo da "Export Completo".
@@ -64,7 +64,7 @@ Ogni ente ha la propria configurazione (`SIUF_COOPERAZIONE_APPLICATIVA_CONFIG`):
 - **Allora** quella di test risulta disattivata
 
 ## GESTY-SIU-003 Canale della sezione
-Ogni progetto trasmesso a SIUF appartiene a un canale (`PROGETTI.CANALE_SIUF`): ordinamentale (`ORD`: IeFP, IFTS, ITS, apprendistato) o Extra Obbligo (`EOB`). Su un progetto GRS senza canale Gesty lo propone dall'area di riferimento: `IeFP 2° ciclo`, `Superiore` e `Apprendistato` diventano `ORD`, tutte le altre `EOB`; il valore resta correggibile a mano finché la sezione non ha invii riusciti. Un progetto senza canale viene trasmesso come Extra Obbligo. Il canale decide codifica della tipologia (GESTY-SIU-009), campi del tracciato (sede e chiusure solo sull'ordinamentale), trattamento delle assenze giustificate (GESTY-SIU-008) e ricomposizione delle ore (GESTY-SIU-007); indirizzo e credenziali sono gli stessi per i due canali. Sull'ordinamentale il flag ITS/IFTS del progetto (`PROGETTI.ITS_IFTS`) restringe le tipologie ammesse alla tabella IFTS/ITS (GESTY-SIU-009, ticket 382).
+Ogni progetto trasmesso a SIUF appartiene a un canale (`PROGETTI.CANALE_SIUF`): ordinamentale (`ORD`: IeFP, IFTS, ITS, apprendistato) o Extra Obbligo (`EOB`). Su un progetto GRS senza canale Gesty lo propone dall'area di riferimento: `IeFP 2° ciclo`, `Superiore` e `Apprendistato` diventano `ORD`, tutte le altre `EOB`; il valore resta correggibile a mano finché la sezione non ha invii riusciti. Un progetto senza canale viene trasmesso come Extra Obbligo. Il canale decide codifica della tipologia (GESTY-SIU-009), campi del tracciato (sede e i tre campi di chiusura solo sull'ordinamentale, GESTY-SIU-022), trattamento delle assenze giustificate (GESTY-SIU-008) e ricomposizione delle ore (GESTY-SIU-007); indirizzo e credenziali sono gli stessi per i due canali. Sull'ordinamentale il flag ITS/IFTS del progetto (`PROGETTI.ITS_IFTS`) restringe le tipologie ammesse alla tabella IFTS/ITS (GESTY-SIU-009, ticket 382).
 
 ### Scenario: canale proposto
 - **Dato** un progetto GRS con area `Superiore` e canale vuoto
@@ -346,6 +346,19 @@ Il registro su disco si aggiunge a quello che c'era: la riga in `SIUF_COOPERAZIO
 - **Dato** la rete che cade durante l'invio
 - **Quando** si invia
 - **Allora** nella cartella del giorno compaiono richiesta e diagnostica con `RETE` nel nome e il motivo dell'errore, e l'invio si interrompe come in GESTY-SIU-013
+
+## GESTY-SIU-022 Chiusure per ponte e santo patrono
+Gesty non comunica a SIUF i giorni di chiusura. Dal 01/12/2026, sul canale ordinamentale, le chiusure (ponte, santo patrono) si inseriscono a mano nel calendario del GRS 2.0 sul portale SIUF, e quei giorni non contano nei termini di caricamento delle presenze (comunicazione dello Staff IeFP del 30/11/2026, ticket 383). Il tracciato ordinamentale conserva i tre campi `motivoChiusura`, `dataInizioChiusura` e `dataFineChiusura`, che partono sempre come testo vuoto; sull'Extra Obbligo non esistono. Se una riga li porta valorizzati, anche uno solo, il blocco si ferma prima di partire, perché SIUF non elaborerebbe la registrazione. Le presenze di un giorno di chiusura si trasmettono come le altre. I giorni di chiusura delle sedi registrati in Gesty servono al calendario delle aule e dei tirocini e non entrano nell'invio.
+
+### Scenario: riga senza chiusura
+- **Dato** una presenza di un progetto `ORD`
+- **Quando** si invia
+- **Allora** la riga porta `motivoChiusura`, `dataInizioChiusura` e `dataFineChiusura` vuoti, e SIUF la accetta
+
+### Scenario: chiusura valorizzata
+- **Dato** una riga di un progetto `ORD` con motivo di chiusura `1` e le due date
+- **Quando** si invia
+- **Allora** il blocco si ferma con "... i campi di chiusura (motivo, data inizio, data fine) sono compilati. Dal 01/12/2026 le chiusure non si comunicano più insieme alle presenze: vanno inserite nel calendario del GRS 2.0 sul portale SIUF." e nel registro resta una riga "Validation Error"
 
 ## Divergenze note
 
