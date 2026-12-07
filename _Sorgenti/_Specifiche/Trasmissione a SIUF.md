@@ -2,7 +2,7 @@
 area: Trasmissione a SIUF
 progetto: Gesty
 aggiornato: 2026-12-07
-rilascio: Ticket_Gesty/383 - Nuova funzionalità per la gestione delle giornate di chiusur/001
+rilascio: Ticket_Gesty/362 - CF Docente Tirocinio E Formazione Interna SIUF/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -21,11 +21,11 @@ carattere_titoli: "Calibri Light"
 
 Questa specifica descrive le regole che Gesty rispetta quando trasmette a SIUF (Sistema Informativo Unitario della Formazione di Regione Lombardia) le presenze degli allievi per cooperazione applicativa, quando registra l'esito degli invii, quando protegge i periodi già trasmessi, quando importa il registro scaricato da SIUF e quando controlla ogni giorno importazioni e invii. Descrive il comportamento atteso, non il codice.
 
-Le regole stanno in due posti. La scelta delle righe da trasmettere è nel database: procedure `GRS_EXPORT` e i suoi rami `GRS_EXPORT_AULE` → `GRS_EXPORT_COLLETTIVA`, `GRS_EXPORT_PIP`, `GRS_EXPORT_SOSTEGNO`, `GRS_EXPORT_TIROCINI_NON_ACCORP`, `GRS_EXPORT_FORMAZIONE_INTERNA`; funzioni `GRS_EXPORT_GET_CODICE_FISCALE_DOCENTE`, `GET_TIPOLOGIA_FORMAZIONE`, `SIUF_SEZIONE_GIA_TRASMESSA`, `SIUF_PRESENZA_GIA_TRASMESSA`; trigger `*_CHECK_SIUF` delle cinque tabelle di presenza, `PROGETTI_BIU0`, `SIUF_COOP_CONFIG_BI_ATTIVO`; procedure `SIUF_COOPERAZIONE_APPLICATIVA_CONFIG_GET`, `SIUF_COOPERAZIONE_APPLICATIVA_INVII_ADD`, `PROGETTI_GET_CANALE_SIUF`, `SIUF_MONITORAGGIO_*`. La costruzione e la spedizione del tracciato sono nell'applicazione: unit `SIUF.CooperazioneApplicativa.Builder`, `.Validator`, `.Client`, `.Types` e modulo dati `dmSIUF_CooperazioneApplicativa`, richiamati dalla sezione GRS (`dmGRS.pas`, `frmGRS.pas`).
+Le regole stanno in due posti. La scelta delle righe da trasmettere è nel database: procedure `GRS_EXPORT` e i suoi rami `GRS_EXPORT_AULE` → `GRS_EXPORT_COLLETTIVA`, `GRS_EXPORT_PIP`, `GRS_EXPORT_SOSTEGNO`, `GRS_EXPORT_TIROCINI_NON_ACCORP`, `GRS_EXPORT_FORMAZIONE_INTERNA`; funzioni `GRS_EXPORT_GET_CODICE_FISCALE_DOCENTE`, `GET_TIPOLOGIA_FORMAZIONE`, procedura `SIUF_CODICE_FISCALE_TUTOR`, `SIUF_SEZIONE_GIA_TRASMESSA`, `SIUF_PRESENZA_GIA_TRASMESSA`; trigger `*_CHECK_SIUF` delle cinque tabelle di presenza, `PROGETTI_BIU0`, `SIUF_COOP_CONFIG_BI_ATTIVO`; procedure `SIUF_COOPERAZIONE_APPLICATIVA_CONFIG_GET`, `SIUF_COOPERAZIONE_APPLICATIVA_INVII_ADD`, `PROGETTI_GET_CANALE_SIUF`, `SIUF_MONITORAGGIO_*`. La costruzione e la spedizione del tracciato sono nell'applicazione: unit `SIUF.CooperazioneApplicativa.Builder`, `.Validator`, `.Client`, `.Types` e modulo dati `dmSIUF_CooperazioneApplicativa`, richiamati dalla sezione GRS (`dmGRS.pas`, `frmGRS.pas`).
 
 **Fuori da quest'area**, con una specifica propria: le presenze degli allievi in sé (stati, minuti, registro, blocco del registro firmato, generazione delle presenze d'ufficio), nella bozza in corso *Presenze allievi e registro*. Qui compare solo ciò che decide se una presenza parte, come parte e quando non si può più toccare. Fuori anche le importazioni GRS da ClasseViva, Untis e OmniaTime (qui compare solo l'importazione del registro SIUF, che usa lo stesso percorso di elaborazione), il rilevamento ore dei docenti (`Rilevamento ore.md`) e l'esportazione in foglio elettronico verso il GRS. Le presenze di tirocinio già trasmesse sono già descritte in GESTY-TIR-020 di `Tirocini.md`: qui si richiama la regola, non si ripete.
 
-**Origine.** Ricavata il 2026-10-30 dal database master `GESTY` (fotografia dei metadati dello stesso giorno), dai sorgenti in `SRC\Gesty_Group\_Sorgenti` e dal dizionario LZ in `SRC\Gesty_Group\LZ`, e dalle preanalisi dei ticket 56, 81, 93, 98, 100, 110, 126, 152, 179, 186, 189, 191, 228, 230, 251; aggiornata il 2026-12-03 con il ticket 382 e l'allegato A del decreto GRS n. 10848, e il 2026-12-07 con il ticket 383 e la comunicazione dello Staff IeFP del 30/11/2026 sulle chiusure. Dove una regola viene solo da un ticket o dalla risposta di AT SIUF e non è verificabile sul codice, il requisito cita il ticket.
+**Origine.** Ricavata il 2026-10-30 dal database master `GESTY` (fotografia dei metadati dello stesso giorno), dai sorgenti in `SRC\Gesty_Group\_Sorgenti` e dal dizionario LZ in `SRC\Gesty_Group\LZ`, e dalle preanalisi dei ticket 56, 81, 93, 98, 100, 110, 126, 152, 179, 186, 189, 191, 228, 230, 251; aggiornata il 2026-12-03 con il ticket 382 e l'allegato A del decreto GRS n. 10848, e il 2026-12-07 con il ticket 383 e la comunicazione dello Staff IeFP del 30/11/2026 sulle chiusure e con il ticket 362 e il comunicato regionale del 23/11/2026 sul codice fiscale docente di tirocinio e formazione interna. Dove una regola viene solo da un ticket o dalla risposta di AT SIUF e non è verificabile sul codice, il requisito cita il ticket.
 
 ## GESTY-SIU-001 Chi invia e che cosa parte
 Il comando "Invia SIUF" della sezione GRS è visibile e utilizzabile solo da chi ha l'autorizzazione "SIUF - Cooperazione Applicativa" (`Gesty_Authorizations.SIUF_COOPERAZIONE_APPLICATIVA`). Parte l'intero contenuto della vista su cui si preme il comando, nel periodo e con i filtri di progetto, corso e studente impostati: non le sole righe selezionate. Prima di partire Gesty chiede conferma indicando ambiente (Test o Produzione), ente e periodo "dal ... al ..." del filtro. Le viste da cui si invia sono "Export Completo" (`GRS.ExportGRS`, tutti i rami insieme) e le viste di aula, PIP e sostegno (ticket 251); il tirocinio parte solo da "Export Completo".
@@ -93,7 +93,7 @@ Ogni riga trasmessa indica la sezione SIUF (`RIF_EVENTO_FORMATIVO`, nel tracciat
 Entrano solo le presenze di progetti con GRS attivo (`PROGETTI.GRS`) dell'ente indicato, nel periodo scelto, e solo quelle da calcolare (`CALCOLARE` vero su ogni tabella di presenza: è il modo di escludere un singolo allievo da una singola lezione, ticket 179). In più, per ogni ramo:
 - **Aula** (`STUDENTI_PRESENZE_COLLETTIVA`): solo le ore di lezioni svolte (`ORARIO.LEZIONE_SVOLTA`), e solo le presenze che producono ore di presenza o di assenza: ora buca (`B`) e attività individuale (`I`) restano fuori. L'attività individuale parte dal ramo PIP.
 - **PIP** (`STUDENTI_PRESENZE_INDIVIDUALE`), **sostegno**, **tirocinio non accorpato**: tutte le righe da calcolare.
-- **Formazione interna**: solo le righe da calcolare e valide (`VALIDO`).
+- **Formazione interna**: solo le righe da calcolare e valide (`VALIDO`). Una riga è valida se ha il codice fiscale del docente oppure, dal ticket 362, se la sua tipologia rientra fra quelle in cui il docente è facoltativo (GESTY-SIU-010); le righe con lezione dal 01/09/2026 rimaste non valide perché importate senza docente prima di quella correzione partono comunque, senza bisogno di rivalidarle.
 
 Cosa siano stato, minuti e "da calcolare" di una presenza lo descrive la specifica delle presenze degli allievi.
 
@@ -197,6 +197,45 @@ SIUF riconosce solo docenti persona fisica. Per ogni riga il codice fiscale del 
 - **Dato** lo stesso incarico senza docente dell'azienda
 - **Quando** si invia
 - **Allora** parte la partita IVA dell'azienda e SIUF risponde "lezione non trovata"
+
+### Tirocinio, formazione interna e assimilati (ticket 362)
+Il comunicato regionale del 23/11/2026, valido per l'a.f. 2026/2027, rende facoltativo il codice fiscale del docente sulle ore di tirocinio, formazione interna e assimilati, in cooperazione applicativa e nel foglio per il GRS: va lasciato vuoto, oppure contiene il tutor aziendale se è già profilato su SIUF. Il tutor formativo d'aula non è più ammesso, e lo stesso codice fiscale sull'aula e sul tirocinio nella stessa ora fa scattare il blocco di sovrapposizione di SIUF. Le tipologie coinvolte sono quelle di un solo elenco, nella procedura `SIUF_CODICE_FISCALE_TUTOR`: 2 tirocinio, 16 alternanza scuola-lavoro protetta, 30 tirocinio in presenza, 31 tirocinio in smart working, 4 formazione interna. La formazione in assetto lavorativo (7, 8) e il sostegno tirocinio/formazione interna (32) ne restano fuori finché la Regione o l'assistenza SIUF non chiariscono se sono "assimilati".
+
+Per queste tipologie il codice fiscale che parte nel tracciato è:
+- **vuoto**, se il tutor non è indicato, se la casella "Profilato su SIUF" della sua scheda (`AZIENDE_TUTOR.PROFILATO_SIUF`, non spuntata di partenza per tutti) non è spuntata, o se il codice appartiene a una persona del personale dell'ente (anche se la casella fosse spuntata: quella persona è il tutor d'aula, e il comunicato lo vieta);
+- **quello del tutor aziendale**, se la casella è spuntata e la persona non è del personale.
+
+Sul tirocinio il tutor è quello della scheda del tirocinio (`STUDENTI_TIROCINI.ID_TUTOR_AZIENDALE`) e un tirocinio senza tutor parte comunque, con il campo vuoto. Sulla formazione interna il codice arriva dal file GRS importato e, per le tipologie dell'elenco, la riga è valida anche senza (`STUDENTI_PRESENZE_FORMAZIONE_INTERNA.VALIDO`): prima non partiva, in silenzio. Per le tipologie fuori elenco la regola di sopra non cambia (per il 32 il codice resta obbligatorio, e senza la riga non è valida). Questa regola vale per l'esportazione in cooperazione applicativa e per quella in foglio, che leggono entrambe `GRS_EXPORT`. Il Validator non controlla il docente, quindi un campo vuoto parte senza ostacoli.
+
+### Scenario: tirocinio con un tutor del personale dell'ente
+- **Dato** un tirocinio con tipologia 2 il cui tutor aziendale è una persona del personale dell'ente
+- **Quando** si invia
+- **Allora** ogni ora del tirocinio parte con il codice fiscale docente vuoto, anche se la casella "Profilato su SIUF" di quel tutor è spuntata
+
+### Scenario: tirocinio con un tutor esterno non profilato
+- **Dato** un tirocinio con tipologia 2 e un tutor aziendale esterno con la casella "Profilato su SIUF" non spuntata
+- **Quando** si invia
+- **Allora** le ore partono con il codice fiscale docente vuoto
+
+### Scenario: tirocinio con un tutor esterno profilato
+- **Dato** lo stesso tirocinio con la casella "Profilato su SIUF" spuntata
+- **Quando** si invia
+- **Allora** le ore partono con il codice fiscale del tutor aziendale
+
+### Scenario: tirocinio senza tutor
+- **Dato** un tirocinio con tipologia 30 senza tutor aziendale indicato
+- **Quando** si invia
+- **Allora** le ore partono con il codice fiscale docente vuoto (prima il tirocinio non compariva nell'invio)
+
+### Scenario: formazione interna senza codice fiscale docente
+- **Dato** un'ora di formazione interna (tipologia 4) importata dal GRS senza codice fiscale docente
+- **Quando** si invia
+- **Allora** la riga è valida e parte con il campo vuoto; la stessa riga, se il codice è quello di una persona del personale, parte con il campo vuoto
+
+### Scenario: sostegno tirocinio/formazione interna senza docente
+- **Dato** un'ora con tipologia 32 senza codice fiscale docente
+- **Quando** si invia
+- **Allora** la riga resta non valida e non parte, come prima del ticket 362 (in attesa del chiarimento sugli "assimilati")
 
 ## GESTY-SIU-011 Codice fiscale dello studente
 Prima dell'invio Gesty ferma le righe il cui codice fiscale non ha la forma di un codice fiscale: sedici caratteri fra lettere e cifre (anche codici provvisori `STP`, `MICF`) oppure undici cifre. Non verifica il carattere di controllo. Lo stesso codice sbagliato è segnalato una volta sola per blocco. Uno studente senza codice fiscale deve avere almeno cognome e nome (ticket 189).
@@ -370,6 +409,7 @@ Punti in cui il codice di oggi non mantiene ciò che i requisiti dicono, o in cu
 | DIV-SIU-3 | Il blocco dei periodi trasmessi è diverso per tabella: tirocinio per tipologia e con inserimento libero; aula, PIP, formazione interna e sostegno per sola sezione e data, inserimento compreso. Sull'aula scatta anche su presenze con "Calcolare" tolto, che non partono mai, e su un salvataggio che non cambia nulla | Un invio di sola aula blocca il sostegno dello stesso giorno e viceversa (ticket 251); escludere un allievo da un giorno già inviato richiede l'autorizzazione anche se quella presenza non era partita |
 | DIV-SIU-4 | Il controllo giornaliero conta, per `MDI` e per decidere se il giorno ha presenze, anche le ore non svolte, che dal ticket 230 non partono | Modificare una lezione annullata dopo l'invio produce una difformità `MDI` su dati che SIUF non ha mai ricevuto |
 | DIV-SIU-6 | La sanificazione completa dei testi (`SANIFICATION.SANIFICA_TESTO` su tutti i campi) sta solo in `GRS_EXPORT`, cioè nella vista "Export Completo". Le viste di aula, PIP e sostegno, da cui si può inviare (ticket 251), leggono le procedure di ramo senza sanificazione; al salvataggio `ORARIO_SANIFICA_BI1` tratta contenuti e sede ma non la materia | Lo stesso giorno inviato da due viste diverse può partire con testi diversi; oltre agli apostrofi di GESTY-SIU-012, nella materia possono restare caratteri che la sanificazione toglierebbe |
+| DIV-SIU-11 | La vista `STUDENTI_PRESENZE_FORMAZIONE_INTERNA_NON_VALIDE` e la sua scheda "non valide" restano, ma dal ticket 362 il trigger valida anche le righe senza docente delle tipologie in elenco: sulle importazioni nuove la vista è quasi sempre vuota, e resta il solo caso del 32 senza docente. Le righe vecchie restano marcate non valide nella tabella anche se ora partono (la regola dell'estrazione le recupera dal 01/09/2026) | Un operatore che apre la vista delle non valide può trovarci ore che invece partono; nessun danno ai dati |
 | DIV-SIU-7 | `SIUF_COOP_CONFIG_BI_ATTIVO` disattiva solo la configurazione attiva dell'**altro** ambiente; `SIUF_COOPERAZIONE_APPLICATIVA_CONFIG_GET` legge la configurazione attiva con una lettura a valore singolo | Due configurazioni attive dello stesso ambiente per lo stesso ente sono ammesse, e da quel momento ogni invio dell'ente si ferma con l'errore di Firebird "multiple rows in singleton select" |
 | DIV-SIU-9 | La classificazione degli errori (`ClassificaErrore`) riconosce i testi del catalogo Extra Obbligo, non quelli visti sul canale ordinamentale: "la lezione duri (60 minuti)" (ticket 152), "Il valore di Ore Assenza Giustificata non può essere diverso da zero" (ticket 186, il controllo cerca "assenze giustificate") | Nel registro e nel controllo giornaliero questi rifiuti compaiono come "Altro" |
 | DIV-SIU-10 | `SIUF_MONITORAGGIO_CAMBIA_STATO` accetta qualunque passaggio fra `V`, `G` e `R`, anche da `R` a `G`, mentre la matrice degli stati del ticket 228 prevede per `R` solo il ritorno a `V` quando la difformità ricompare; l'autorizzazione è controllata solo nell'applicazione | Una difformità risolta può essere giustificata, e da una connessione diretta al database lo stato si cambia senza autorizzazione |
