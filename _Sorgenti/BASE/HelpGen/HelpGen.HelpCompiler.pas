@@ -31,6 +31,14 @@ uses
   SmartInspect.VCL.SiAuto,
   SmartInspect.VCL;
 
+const
+  // Suffisso del nome dei file con le note dell'ente: "<Modulo> - Note.docx".
+  // La guida ufficiale "<Modulo>.docx" viene sostituita a ogni aggiornamento,
+  // il file delle note resta dell'ente e gli aggiornamenti non lo toccano.
+  HelpNotesSuffix = ' - Note';
+  // Titolo del capitolo con cui le note vengono accodate alla guida
+  HelpNotesTitle = 'Note dell''ente';
+
 type
   THelpGenCompiler = class
   private
@@ -56,6 +64,7 @@ type
     DocServer: TdxRichEditDocumentServer;
     FFolderConfig: string;
     FTitlesFileName: string;
+    FCompilerFileName: string;
   private
     procedure LoadTitles;
     procedure LoadBlackList;
@@ -73,6 +82,9 @@ type
     function GetTopicId(const FileName: string): string;
     function GetTitle(const FileName: string): string;
     function GetFilesDOCX: TArray<string>;
+    function StileIntestazione(Document: IdxRichEditDocument): IdxRichEditParagraphStyle;
+    procedure AccodaNote(Document: IdxRichEditDocument; const FileNameDOCX: string);
+    function TrovaCompilatoreCHM: string;
   private
     procedure AddHyperLink(const keyword, FileName: String);
     procedure GenerateHHP;
@@ -91,10 +103,15 @@ type
     procedure GenerateFilesHyperlink;
     procedure GenerateFilesHTML;
     procedure GenerateFilesCHM;
-    procedure CompileCHM;
+    // Compila il progetto .hhp, attende la fine e restituisce il percorso del
+    // file .chm prodotto; solleva un'eccezione se la compilazione non riesce
+    function CompileCHM: string;
     procedure DeployCHM;
   public
     property logProc: TProc<string> read FlogProc write FlogProc;
+    // Percorso di hhc.exe; se vuoto viene cercato nella cartella
+    // "HTML Help Workshop" sotto i Programmi di Windows
+    property CompilerFileName: string read FCompilerFileName write FCompilerFileName;
   public
     property ProjectName: string read FProjectName write FProjectName;
     property Title: string read FTitle write FTitle;
@@ -114,11 +131,29 @@ type
     property TitlesFileName: string read FTitlesFileName;
   end;
 
+// Vero se il file, qualunque estensione abbia, e' un file di note dell'ente
+function IsHelpNotesFile(const FileName: string): boolean;
+// Nome del file delle note che accompagna una guida: stessa cartella e stessa
+// estensione, con il suffisso delle note. Un file di note resta invariato.
+function HelpNotesFileName(const GuideFileName: string): string;
+
 implementation
 
 uses
-  Winapi.ShellAPI,
   zMsg;
+
+function IsHelpNotesFile(const FileName: string): boolean;
+begin
+  result := TPath.GetFileNameWithoutExtension(FileName).EndsWith(HelpNotesSuffix, True);
+end;
+
+function HelpNotesFileName(const GuideFileName: string): string;
+begin
+  if IsHelpNotesFile(GuideFileName) then
+    result := GuideFileName
+  else
+    result := ChangeFileExt(GuideFileName, '') + HelpNotesSuffix + ExtractFileExt(GuideFileName);
+end;
 
 constructor THelpGenCompiler.Create(const aFolderDocs, aHelpRoot: string);
 begin
@@ -130,13 +165,14 @@ begin
   FTitle := '';
   FDefaultTopic := '';
   FLanguage := '0x410 Italian (Italy)';
+  FCompilerFileName := '';
 
   Root := aHelpRoot;
   FolderDocs := aFolderDocs;
 
   Titles := TStringList.Create;
   BlackList := TStringList.Create;
-  { TODO : Implementare }
+  // TODO: Implementare
   // Indexes := TDictionary<string, string>.Create; // keyword -> filename
   HyperLinks := TDictionary<string, string>.Create; // keyword -> filename
   Duplicati := TStringList.Create;
@@ -156,7 +192,7 @@ begin
 
   FreeAndNil(Titles);
   FreeAndNil(BlackList);
-  { TODO : Implementare }
+  // TODO: Implementare
   // FreeAndNil(Indexes);
   FreeAndNil(HyperLinks);
   FreeAndNil(Duplicati);
@@ -182,8 +218,66 @@ begin
       folder: string;
     begin
       folder := TPath.GetFileName(Path);
-      result := not folder.StartsWith('_');
+      // i file delle note dell'ente non sono pagine a se': vengono accodati
+      // alla guida a cui appartengono (AccodaNote)
+      result := (not folder.StartsWith('_')) and (not IsHelpNotesFile(SearchRec.Name));
     end);
+end;
+
+function THelpGenCompiler.StileIntestazione(Document: IdxRichEditDocument): IdxRichEditParagraphStyle;
+const
+  // la ricerca per nome distingue le maiuscole: si provano i nomi con cui lo
+  // stile di primo livello arriva da Word e dall'editor
+  NomiStile: array [0 .. 3] of string = ('heading 1', 'Heading 1', 'Titolo 1', 'Heading1');
+var
+  NomeStile: string;
+begin
+  for NomeStile in NomiStile do
+  begin
+    result := Document.ParagraphStyles[NomeStile];
+
+    if assigned(result) then
+      exit;
+  end;
+
+  result := nil;
+end;
+
+procedure THelpGenCompiler.AccodaNote(Document: IdxRichEditDocument; const FileNameDOCX: string);
+var
+  FileNameNote: string;
+  ParagrafoTitolo: IdxRichEditParagraph;
+  IntervalloTitolo: IdxRichEditDocumentRange;
+  Stile: IdxRichEditParagraphStyle;
+  Caratteri: IdxRichEditCharacterProperties;
+begin
+  FileNameNote := HelpNotesFileName(FileNameDOCX);
+
+  if not TFile.Exists(FileNameNote) then
+    exit;
+
+  Log('  + ' + FileNameNote);
+
+  // paragrafo nuovo in fondo alla guida, con il titolo del capitolo
+  ParagrafoTitolo := Document.AppendParagraph;
+  IntervalloTitolo := Document.AppendText(HelpNotesTitle);
+
+  Stile := StileIntestazione(Document);
+
+  if assigned(Stile) then
+    ParagrafoTitolo.Style := Stile
+  else
+  begin
+    Caratteri := Document.BeginUpdateCharacters(IntervalloTitolo);
+    try
+      Caratteri.Bold := True;
+    finally
+      Document.EndUpdateCharacters(Caratteri);
+    end;
+  end;
+
+  // AppendDocumentContent apre da se' un paragrafo nuovo prima del contenuto
+  Document.AppendDocumentContent(FileNameNote, TdxRichEditDocumentFormat.OpenXML);
 end;
 
 function THelpGenCompiler.GetTitle(const FileName: string): string;
@@ -433,6 +527,9 @@ begin
     DocServer.LoadDocument(FileNameDOCX);
     Document := DocServer.Document;
 
+    // prima dei collegamenti automatici, cosi' valgono anche per il testo delle note
+    AccodaNote(Document, FileNameDOCX);
+
     Document.BeginUpdate;
     try
 
@@ -487,17 +584,171 @@ begin
   result := ChangeFileExt(result, '.html');
 end;
 
-procedure THelpGenCompiler.CompileCHM;
+function THelpGenCompiler.TrovaCompilatoreCHM: string;
 const
-  HHC = '"C:\Program Files (x86)\HTML Help Workshop\hhc.exe"';
+  PercorsoRelativo = 'HTML Help Workshop\hhc.exe';
+  VariabiliProgrammi: array [0 .. 1] of string = ('ProgramFiles(x86)', 'ProgramFiles');
 var
-  HHPFile: string;
+  Variabile: string;
+  Cartella: string;
+  Candidato: string;
+  Cercati: string;
 begin
-  HHPFile := TPath.Combine(FolderOutput, FProjectName + '.hhp');
+  Cercati := '';
 
-  // Esegui il compilatore HTML Help
-  // hhc.exe restituisce 1 in caso di successo (strano ma vero)
-  ShellExecute(0, 'open', HHC, PChar(HHPFile), PChar(FolderOutput), SW_SHOWNORMAL);
+  if not FCompilerFileName.trim.IsEmpty then
+  begin
+    Candidato := FCompilerFileName.trim.DeQuotedString('"');
+
+    if TFile.Exists(Candidato) then
+      exit(Candidato);
+
+    Cercati := sLineBreak + Candidato;
+  end
+  else
+    for Variabile in VariabiliProgrammi do
+    begin
+      Cartella := System.SysUtils.GetEnvironmentVariable(Variabile);
+
+      if Cartella.IsEmpty then
+        continue;
+
+      Candidato := TPath.Combine(Cartella, PercorsoRelativo);
+
+      if TFile.Exists(Candidato) then
+        exit(Candidato);
+
+      if not Cercati.Contains(Candidato) then
+        Cercati := Cercati + sLineBreak + Candidato;
+    end;
+
+  if Cercati.IsEmpty then
+    Cercati := sLineBreak + '(cartella dei Programmi di Windows non determinata)';
+
+  raise Exception.Create('Compilatore della guida (hhc.exe di HTML Help Workshop) non trovato.' + sLineBreak + 'Cercato in:' + Cercati + sLineBreak +
+    'Installare HTML Help Workshop su questo computer e ripetere la compilazione.');
+end;
+
+function THelpGenCompiler.CompileCHM: string;
+const
+  MinutiAttesaMassima = 10;
+  // i dischi di rete registrano la data di modifica con precisione di due secondi
+  TolleranzaData = 2 / SecsPerDay;
+
+  procedure Errore(const Messaggio: string);
+  begin
+    Log('ERRORE: ' + Messaggio);
+    raise Exception.Create(Messaggio);
+  end;
+
+var
+  CompilatoreCHM: string;
+  HHPFile: string;
+  CHMFile: string;
+  RigaComando: string;
+  CartellaCorrente: string;
+  FileRegistro: string;
+  Sicurezza: TSecurityAttributes;
+  ManigliaRegistro: THandle;
+  RigaRegistro: string;
+  ErroriRegistro: string;
+  StartupInfo: TStartupInfo;
+  ProcessInformation: TProcessInformation;
+  CodiceUscita: DWORD;
+  Avvio: TDateTime;
+  Terminato: boolean;
+begin
+  Log('CompileCHM');
+
+  CompilatoreCHM := TrovaCompilatoreCHM;
+  HHPFile := TPath.Combine(FolderOutput, FProjectName + '.hhp');
+  CHMFile := TPath.Combine(FolderOutput, FProjectName + '.chm');
+  CartellaCorrente := ExcludeTrailingPathDelimiter(FolderOutput);
+  FileRegistro := TPath.Combine(FolderOutput, FProjectName + '.log');
+
+  if not TFile.Exists(HHPFile) then
+    Errore('Progetto della guida non trovato: ' + HHPFile);
+
+  // CreateProcess puo' modificare la riga di comando: serve una stringa propria
+  RigaComando := '"' + CompilatoreCHM + '" "' + HHPFile + '"';
+  UniqueString(RigaComando);
+
+  FillChar(StartupInfo, SizeOf(StartupInfo), 0);
+  StartupInfo.cb := SizeOf(StartupInfo);
+  StartupInfo.dwFlags := STARTF_USESHOWWINDOW;
+  StartupInfo.wShowWindow := SW_HIDE;
+
+  // i messaggi del compilatore (avvisi ed errori) finiscono in un file di
+  // registro accanto al progetto: la maniglia deve essere ereditabile
+  FillChar(Sicurezza, SizeOf(Sicurezza), 0);
+  Sicurezza.nLength := SizeOf(Sicurezza);
+  Sicurezza.bInheritHandle := True;
+  ManigliaRegistro := CreateFile(PChar(FileRegistro), GENERIC_WRITE, FILE_SHARE_READ, @Sicurezza, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+
+  if ManigliaRegistro <> INVALID_HANDLE_VALUE then
+  begin
+    StartupInfo.dwFlags := StartupInfo.dwFlags or STARTF_USESTDHANDLES;
+    StartupInfo.hStdOutput := ManigliaRegistro;
+    StartupInfo.hStdError := ManigliaRegistro;
+  end;
+
+  Avvio := Now;
+  CodiceUscita := 0;
+
+  if not CreateProcess(nil, PChar(RigaComando), nil, nil, ManigliaRegistro <> INVALID_HANDLE_VALUE, CREATE_NO_WINDOW, nil, PChar(CartellaCorrente), StartupInfo, ProcessInformation) then
+  begin
+    if ManigliaRegistro <> INVALID_HANDLE_VALUE then
+      CloseHandle(ManigliaRegistro);
+
+    Errore('Impossibile avviare il compilatore della guida (' + CompilatoreCHM + '): ' + SysErrorMessage(GetLastError));
+  end;
+
+  try
+    Terminato := WaitForSingleObject(ProcessInformation.hProcess, MinutiAttesaMassima * 60 * 1000) = WAIT_OBJECT_0;
+
+    if not Terminato then
+      TerminateProcess(ProcessInformation.hProcess, 0)
+    else
+      if not GetExitCodeProcess(ProcessInformation.hProcess, CodiceUscita) then
+        CodiceUscita := 0;
+  finally
+    CloseHandle(ProcessInformation.hThread);
+    CloseHandle(ProcessInformation.hProcess);
+
+    if ManigliaRegistro <> INVALID_HANDLE_VALUE then
+      CloseHandle(ManigliaRegistro);
+  end;
+
+  if not Terminato then
+    Errore(Format('Compilazione della guida interrotta: il compilatore non ha terminato entro %d minuti.', [MinutiAttesaMassima]));
+
+  // L'esito si legge dal file prodotto, non dal codice di uscita: hhc.exe
+  // restituisce 1 quando compila senza rilievi, ma esce con 0 anche quando
+  // produce il file segnalando avvisi (visto sul banco il 2026-12-06)
+  if not TFile.Exists(CHMFile) then
+    Errore(Format('Compilazione della guida non riuscita (codice di uscita %d): il file %s non e'' stato prodotto. Messaggi del compilatore in %s.', [CodiceUscita, CHMFile, FileRegistro]));
+
+  if TFile.GetLastWriteTime(CHMFile) < Avvio - TolleranzaData then
+    Errore(Format('Compilazione della guida non riuscita (codice di uscita %d): il file %s non e'' stato aggiornato (forse e'' aperto in un''altra finestra). Messaggi del compilatore in %s.', [CodiceUscita, CHMFile, FileRegistro]));
+
+  // gli errori del compilatore si mostrano anche se il file e' stato
+  // prodotto: una pagina non compilata manca dalla guida senza altri segni
+  ErroriRegistro := '';
+
+  if TFile.Exists(FileRegistro) then
+    for RigaRegistro in TFile.ReadAllLines(FileRegistro, TEncoding.ANSI) do
+      if RigaRegistro.Contains('Error:') then
+        ErroriRegistro := ErroriRegistro + sLineBreak + RigaRegistro.trim;
+
+  if not ErroriRegistro.IsEmpty then
+    Errore('La guida e'' stata compilata, ma il compilatore ha segnalato errori:' + ErroriRegistro + sLineBreak + 'Registro completo: ' + FileRegistro);
+
+  if CodiceUscita <> 1 then
+    Log(Format('Guida compilata con avvisi (codice di uscita %d): vedere %s', [CodiceUscita, FileRegistro]));
+
+  Log('Guida compilata: ' + CHMFile);
+
+  result := CHMFile;
 end;
 
 procedure THelpGenCompiler.GenerateHHC;
@@ -615,16 +866,50 @@ begin
 end;
 
 procedure THelpGenCompiler.GenerateHHP;
+const
+  PrimoNumeroContesto = 1000;
+
+  // 'IDH_' + nome del file senza estensione, con i soli caratteri ammessi in
+  // un identificativo; se due pagine danno lo stesso nome si aggiunge un progressivo
+  function IdentificativoContesto(const NomeFile: string; Usati: TStrings): string;
+  var
+    Carattere: Char;
+    Base: string;
+    Progressivo: Integer;
+  begin
+    Base := 'IDH_';
+
+    for Carattere in TPath.GetFileNameWithoutExtension(NomeFile) do
+      if CharInSet(Carattere, ['A' .. 'Z', 'a' .. 'z', '0' .. '9', '_']) then
+        Base := Base + Carattere
+      else
+        Base := Base + '_';
+
+    result := Base;
+    Progressivo := 1;
+
+    while Usati.IndexOf(result) >= 0 do
+    begin
+      Inc(Progressivo);
+      result := Base + '_' + IntToStr(Progressivo);
+    end;
+
+    Usati.Add(result);
+  end;
+
 var
   SL: TStringList;
+  Identificativi: TStringList;
   Files: TStringDynArray;
   FileName: string;
+  Indice: Integer;
 begin
   Log('GenerateHHP');
 
   Files := TDirectory.GetFiles(IncludeTrailingBackslash(FolderHtml), '*.html', TSearchOption.soAllDirectories);
   TArray.Sort<string>(Files);
 
+  Identificativi := TStringList.Create;
   SL := TStringList.Create;
   try
     // Sezione OPTIONS
@@ -633,7 +918,12 @@ begin
     SL.Add('Compiled file=' + FProjectName + '.chm');
     SL.Add('Contents file=' + FProjectName + '.hhc');
     SL.Add('Index file=' + FProjectName + '.hhk');
-    SL.Add('Default topic=pages\' + FDefaultTopic);
+    // l'argomento predefinito e' un file: senza estensione hhc.exe non lo
+    // trova e chiude la compilazione con l'errore HHC5003
+    if ExtractFileExt(FDefaultTopic).IsEmpty then
+      SL.Add('Default topic=pages\' + FDefaultTopic + '.html')
+    else
+      SL.Add('Default topic=pages\' + FDefaultTopic);
     SL.Add('Display compile progress=Yes');
     SL.Add('Full-text search=Yes');
     SL.Add('Language=' + FLanguage);
@@ -646,13 +936,31 @@ begin
     for FileName in Files do
       SL.Add(ExtractRelativePath(ExcludeTrailingPathDelimiter(FolderHtml), FileName));
 
+    // Sezioni ALIAS e MAP: una voce per pagina, nello stesso ordine di [FILES],
+    // cosi' la guida si apre anche per numero di contesto
+    for FileName in Files do
+      IdentificativoContesto(FileName, Identificativi);
+
     SL.Add('');
-    // Sezione INFOTYPES (opzionale)
+    SL.Add('[ALIAS]');
+
+    for Indice := 0 to High(Files) do
+      SL.Add(Identificativi[Indice] + '=' + ExtractRelativePath(ExcludeTrailingPathDelimiter(FolderHtml), Files[Indice]));
+
+    SL.Add('');
+    SL.Add('[MAP]');
+
+    for Indice := 0 to High(Files) do
+      SL.Add('#define ' + Identificativi[Indice] + ' ' + IntToStr(PrimoNumeroContesto + Indice));
+
+    SL.Add('');
+    // Sezione INFOTYPES (facoltativa)
     SL.Add('[INFOTYPES]');
 
     SL.SaveToFile(TPath.Combine(FolderOutput, FProjectName + '.hhp'), TEncoding.ANSI);
   finally
     FreeAndNil(SL);
+    FreeAndNil(Identificativi);
   end;
 end;
 

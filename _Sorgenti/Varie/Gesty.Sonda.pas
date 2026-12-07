@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-10-27
+// Ultima modifica: 2026-12-06
 // ---------------------------------------------------------------------------
 
 // ***************************************************************************
@@ -22,7 +22,9 @@
 // insegna tre cose di Gesty:
 //
 //   - il menu: le azioni di ActionList e ModuliActions della form principale,
-//     cercate per nome, senza dipendere da MainForm;
+//     cercate per nome, senza dipendere da MainForm, piu' la voce
+//     SondaAbbassaAmministratore, che toglie i diritti di amministratore
+//     alla sessione come Ctrl+F12 (la sonda non simula i modificatori);
 //   - gli indirizzi per ruolo delle form generate dal dizionario LZ:
 //     "vista:<Modulo>.<Dataset>" per un TzDbView, "scheda:..." per un
 //     TzDbCard, "dataset:..." per un TzFbDataSet, con il nome LZ del dataset
@@ -64,7 +66,50 @@ uses
   zDbCard,
   Sonda.Server,
   Sonda.Ispezione,
-  Sonda.zBase;
+  Sonda.zBase,
+  ConfigModule,
+  MDI_Lib;
+
+type
+  // Comandi che esistono solo sul banco: la sonda li vede come voci di menu e
+  // li esegue per nome, come le azioni di TMain.
+  TComandiSondaGesty = class(TComponent)
+  private
+    FAbbassaAmministratore: TAction;
+    procedure AbbassaAmministratoreExecute(Sender: TObject);
+  public
+    constructor Create(AOwner: TComponent); override;
+    property AbbassaAmministratore: TAction read FAbbassaAmministratore;
+  end;
+
+var
+  ComandiSondaGesty: TComandiSondaGesty;
+
+constructor TComandiSondaGesty.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  // proprietaria la form principale: la sonda risolve gli indirizzi partendo
+  // dalle form aperte, e l'azione si raggiunge come Main.SondaAbbassaAmministratore
+  FAbbassaAmministratore := TAction.Create(Application.MainForm);
+  FAbbassaAmministratore.Name := 'SondaAbbassaAmministratore';
+  FAbbassaAmministratore.Caption := 'Sonda: abbassa i diritti di amministratore';
+  FAbbassaAmministratore.OnExecute := AbbassaAmministratoreExecute;
+end;
+
+// Lo stesso effetto di Ctrl+F12 premuto da amministratore (TConfig, gestore
+// delle scorciatoie): la sessione torna a quella di un utente normale e le
+// form aperte rileggono le politiche di accesso. La sonda non puo' premere
+// Ctrl+F12 perche' il gestore legge Ctrl dalla tastiera vera. Il comando
+// abbassa soltanto: per rialzare i diritti serve la password, che la sonda
+// non inserisce mai.
+procedure TComandiSondaGesty.AbbassaAmministratoreExecute(Sender: TObject);
+begin
+  if Config.zSystem.IsAdmin then
+  begin
+    Config.zSystem.ResetAdmin;
+    FormCollection.UpdatePolicies;
+  end;
+end;
 
 const
   RuoloVista = 'vista';
@@ -145,6 +190,9 @@ begin
   try
     AggiungiAzioni(Application.MainForm, 'ActionList', Azioni);
     AggiungiAzioni(Application.MainForm, 'ModuliActions', Azioni);
+    if ComandiSondaGesty = nil then
+      ComandiSondaGesty := TComandiSondaGesty.Create(Application);
+    Azioni.Add(ComandiSondaGesty.AbbassaAmministratore);
     Result := Azioni.ToArray;
   finally
     Azioni.Free;

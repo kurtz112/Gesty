@@ -1500,11 +1500,23 @@ begin
 end;
 
 procedure TBaseForm.HelpExecute(Sender: TObject);
+var
+  FileGuida: string;
+  Argomento: string;
 begin
-  if HelpType = HtContext then
-    Application.HelpContext(HelpContext)
+  FileGuida := Application.HelpFile;
+
+  if (not FileGuida.IsEmpty) and FileExists(FileGuida) then
+  begin
+    // Pagina della form dentro il file CHM: stesso percorso con cui
+    // THelpGenCompiler la genera (pages\<HelpFolder>\<HelpFilename>.html),
+    // scritto con le barre dritte come vuole HTML Help
+    Argomento := FileGuida + '::/pages/' + HelpFolder + '/' + ChangeFileExt(HelpFilename, '.html');
+    HtmlHelp(GetDesktopWindow, PChar(Argomento), HH_DISPLAY_TOPIC, 0);
+  end
   else
-    Application.HelpKeyword(HelpKeyword);
+    // senza il file CHM l'utente vede comunque l'elenco delle guide
+    GuideExecute(Sender);
 end;
 
 procedure TBaseForm.actScreenshotExecute(Sender: TObject);

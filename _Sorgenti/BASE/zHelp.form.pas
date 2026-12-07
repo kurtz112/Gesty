@@ -145,6 +145,7 @@ uses
   ConfigModule,
   Gesty.Authorizations,
   HelpGen.Editor,
+  HelpGen.HelpCompiler,
   zoffice.pdf.form,
   SmartInspect.Vcl,
   SmartInspect.Vcl.SiAuto;
@@ -225,8 +226,18 @@ begin
 end;
 
 procedure TzHelpForm.NuovaGuidaExecute(Sender: TObject);
+var
+  FileName: string;
 begin
-  doGeneraHelp('', HelpSubject);
+  // La guida ufficiale la scrive il produttore e viene sostituita a ogni
+  // aggiornamento: solo l'amministratore la crea. Gli altri scrivono le note
+  // dell'ente della form chiamante, in un file che gli aggiornamenti non toccano.
+  if config.IsAdmin then
+    FileName := ''
+  else
+    FileName := IncludeTrailingPathDelimiter(zHelpConfig.HelpFolder) + IncludeTrailingPathDelimiter(HelpSubject.HelpFolder) + ChangeFileExt(HelpSubject.HelpFilename, '') + HelpNotesSuffix + '.docx';
+
+  doGeneraHelp(FileName, HelpSubject);
 end;
 
 procedure TzHelpForm.ModificaGuidaExecute(Sender: TObject);
@@ -235,8 +246,13 @@ var
 begin
   if IsHelpSelected then
   begin
-    FileName := SelectedHelp.FullName;
     FileName := ChangeFileExt(SelectedHelp.FullName, '.docx');
+
+    // Chi non e' amministratore non modifica la guida ufficiale: sulla guida
+    // si apre il file delle sue note (l'editor lo crea al primo salvataggio,
+    // come per una guida nuova). Un file di note resta quello selezionato.
+    if not config.IsAdmin then
+      FileName := HelpNotesFileName(FileName);
 
     doGeneraHelp(FileName, HelpSubject);
   end;
@@ -386,6 +402,23 @@ end;
 
 procedure TzHelpForm.FillTreeList;
 
+  // Nome mostrato nell'elenco: per i file delle note dell'ente il suffisso
+  // del nome diventa una descrizione leggibile ("Aule - Note dell'ente.pdf")
+  function DescrizioneFile(zHelp: TzFile): string;
+  var
+    Posizione: Integer;
+  begin
+    Result := zHelp.Name;
+
+    if IsHelpNotesFile(zHelp.FullName) then
+    begin
+      Posizione := Result.toLower.LastIndexOf(string(HelpNotesSuffix).toLower);
+
+      if Posizione >= 0 then
+        Result := Result.Substring(0, Posizione) + ' - ' + HelpNotesTitle + Result.Substring(Posizione + Length(HelpNotesSuffix));
+    end;
+  end;
+
   procedure EnumFolder(Folder: TzFolder; parent: TcxTreeListNode);
   var
     sub: TzFolder;
@@ -403,7 +436,7 @@ procedure TzHelpForm.FillTreeList;
     for zHelp in Folder.Files do
     begin
       fileNode := tree.AddChild(folderNode);
-      fileNode.Texts[0] := zHelp.Name;
+      fileNode.Texts[0] := DescrizioneFile(zHelp);
 
       if zHelp.FileExt.toLower = '.pdf' then
         fileNode.ImageIndex := 1
