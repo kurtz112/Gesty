@@ -219,8 +219,12 @@ begin
     begin
       folder := TPath.GetFileName(Path);
       // i file delle note dell'ente non sono pagine a se': vengono accodati
-      // alla guida a cui appartengono (AccodaNote)
-      result := (not folder.StartsWith('_')) and (not IsHelpNotesFile(SearchRec.Name));
+      // alla guida a cui appartengono (AccodaNote).
+      // Si escludono solo le cartelle di servizio che cominciano con due
+      // trattini bassi (__Template): le guide comuni stanno in _Comuni e
+      // devono entrare nel CHM, altrimenti i rimandi delle altre guide non
+      // trovano la pagina
+      result := (not folder.StartsWith('__')) and (not IsHelpNotesFile(SearchRec.Name));
     end);
 end;
 

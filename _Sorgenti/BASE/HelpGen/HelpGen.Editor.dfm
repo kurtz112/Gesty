@@ -2538,6 +2538,10 @@ object HelpGenEditor: THelpGenEditor
         end
         item
           Visible = True
+          ItemName = 'dxBarLargeButtonPubblicaDocumentazione'
+        end
+        item
+          Visible = True
           ItemName = 'dxBarLargeButton18'
         end
         item
@@ -2740,6 +2744,10 @@ object HelpGenEditor: THelpGenEditor
     end
     object dxBarLargeButton19: TdxBarLargeButton
       Action = CopiaFileCHM
+      Category = 0
+    end
+    object dxBarLargeButtonPubblicaDocumentazione: TdxBarLargeButton
+      Action = PubblicaDocumentazione
       Category = 0
     end
     object dxBarLargeButtonSaveAs: TdxBarLargeButton
@@ -5244,6 +5252,12 @@ object HelpGenEditor: THelpGenEditor
       Caption = 'Copia File CHM'
       ImageIndex = 190
       OnExecute = CopiaFileCHMExecute
+    end
+    object PubblicaDocumentazione: TAction
+      Caption = 'Pubblica Tutta la Documentazione'
+      Hint = 'PDF di tutte le guide e compilazione del file CHM'
+      ImageIndex = 176
+      OnExecute = PubblicaDocumentazioneExecute
     end
   end
   object image16: TcxImageList

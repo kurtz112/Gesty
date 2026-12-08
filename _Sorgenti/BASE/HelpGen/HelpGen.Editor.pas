@@ -632,6 +632,8 @@ type
     CopiaFileCHM: TAction;
     dxBarLargeButton18: TdxBarLargeButton;
     dxBarLargeButton19: TdxBarLargeButton;
+    PubblicaDocumentazione: TAction;
+    dxBarLargeButtonPubblicaDocumentazione: TdxBarLargeButton;
     procedure actNovitaExecute(Sender: TObject);
     procedure ApriCartellaExecute(Sender: TObject);
     procedure ApriConWordExecute(Sender: TObject);
@@ -650,6 +652,7 @@ type
     procedure GeneraGuidaExecute(Sender: TObject);
     procedure PdfExecute(Sender: TObject);
     procedure PdfUpdate(Sender: TObject);
+    procedure PubblicaDocumentazioneExecute(Sender: TObject);
     procedure SalvaGuidaExecute(Sender: TObject);
     procedure SalvaGuidaUpdate(Sender: TObject);
     procedure SaveAsBeforeExecute(Sender: TObject);
@@ -682,6 +685,11 @@ type
   private
     procedure ForceFileFolder(const FileName: string);
     procedure ExportPDF(const silent: Boolean = false);
+    procedure EsportaPdf(const FileNamePdf: string);
+    function GuideUfficiali: TArray<string>;
+    procedure RipristinaGuidaAperta;
+    function NomeProgettoCHM: string;
+    function CompilaFileCHM: string;
     function GeneraFileName(HelpFileName: string): string;
     procedure GeneraHelpDefault;
     procedure GeneraHelpClaude;
@@ -1144,7 +1152,6 @@ end;
 
 procedure THelpGenEditor.ExportPDF(const silent: Boolean = false);
 var
-  Options: TdxPSPDFReportExportOptions;
   FileName: string;
 begin
 
@@ -1155,38 +1162,192 @@ begin
   try
     FileName := ChangeFileExt(HelpFileName, '.pdf');
 
-    Options := TdxPSPDFReportExportOptions.Create;
+    StartWait('Attendere...', true);
     try
-      Options.Author := '';
-      Options.Creator := '';
-      Options.Keywords := '';
-      Options.Subject := '';
-      Options.Title := '';
-      //
-      Options.CompressStreams := true;
-      Options.DefaultFileName := FileName;
-      Options.OpenDocumentAfterExport := false; //
-      // Options.SecurityOptions
-      // Options.SignatureOptions
-
-      Options.EmbedFonts := true;
-      Options.UseCIDFonts := true;
-      Options.UseJPEGCompression := true;
-
-      StartWait('Attendere...', true);
-      try
-        Printer.ExportToPDF(FileName, false, Options);
-      finally
-        StopWait;
-      end;
+      EsportaPdf(FileName);
     finally
-      FreeAndNil(Options);
+      StopWait;
     end;
 
     if not silent then
       ConfirmOk('File ' + ExtractFileName(FileName) + ' generato.');
   finally
     Pdf.Enabled := true;
+  end;
+end;
+
+// PDF del documento caricato nell'editor, con le opzioni di "Pubblica Guida Pdf"
+procedure THelpGenEditor.EsportaPdf(const FileNamePdf: string);
+var
+  Options: TdxPSPDFReportExportOptions;
+begin
+  Options := TdxPSPDFReportExportOptions.Create;
+  try
+    Options.Author := '';
+    Options.Creator := '';
+    Options.Keywords := '';
+    Options.Subject := '';
+    Options.Title := '';
+    //
+    Options.CompressStreams := true;
+    Options.DefaultFileName := FileNamePdf;
+    Options.OpenDocumentAfterExport := false; //
+    // Options.SecurityOptions
+    // Options.SignatureOptions
+
+    Options.EmbedFonts := true;
+    Options.UseCIDFonts := true;
+    Options.UseJPEGCompression := true;
+
+    Printer.ExportToPDF(FileNamePdf, false, Options);
+  finally
+    FreeAndNil(Options);
+  end;
+end;
+
+// Le guide ufficiali della cartella della documentazione: tutti i .docx,
+// esclusi i file delle note dell'ente (li pubblica l'ente stesso), le cartelle
+// di servizio che cominciano con due trattini bassi (__Template) e i file
+// temporanei che Word lascia accanto a un documento aperto (~$)
+function THelpGenEditor.GuideUfficiali: TArray<string>;
+var
+  Cartella: string;
+begin
+  Cartella := IncludeTrailingPathDelimiter(zHelpConfig.HelpFolder);
+
+  if not TDirectory.Exists(Cartella) then
+    exit(nil);
+
+  result := TDirectory.GetFiles(Cartella, '*.docx', TSearchOption.soAllDirectories,
+    function(const Path: string; const SearchRec: TSearchRec): Boolean
+    var
+      NomeFile: string;
+    begin
+      NomeFile := SearchRec.Name;
+      result := (not TPath.GetFileName(ExcludeTrailingPathDelimiter(Path)).StartsWith('__')) and
+        (not NomeFile.StartsWith('~$')) and (not IsHelpNotesFile(NomeFile));
+    end);
+end;
+
+// Dopo la pubblicazione l'editor torna sulla guida che era aperta
+procedure THelpGenEditor.RipristinaGuidaAperta;
+begin
+  if (not FHelpFileName.IsEmpty) and FileExists(FHelpFileName) then
+    dxRichEditControl.Document.LoadDocument(FHelpFileName, TdxRichEditDocumentFormat.Undefined)
+  else
+    if FileExists(zHelpConfig.TemplateFileName) then
+      dxRichEditControl.Document.LoadDocument(zHelpConfig.TemplateFileName, TdxRichEditDocumentFormat.Undefined);
+
+  if not FHelpFileName.IsEmpty then
+  begin
+    dxRichEditControl.Options.DocumentSaveOptions.CurrentFileName := FHelpFileName;
+    dxRichEditControl.Options.DocumentSaveOptions.CurrentFormat := dxRichEditControl.DocumentModel.AutodetectDocumentFormat(FHelpFileName);
+  end;
+
+  dxRichEditControl.DocumentModelModified := false;
+end;
+
+// Nome del progetto e titolo del CHM: il nome dell'eseguibile (Gesty).
+// Application.Title non va bene: il programma ci scrive il titolo della form
+// attiva ("Gesty - Riunioni"), che finiva nel titolo della finestra della guida
+function THelpGenEditor.NomeProgettoCHM: string;
+begin
+  result := TPath.GetFileNameWithoutExtension(Application.ExeName);
+end;
+
+// Genera le pagine dai .docx della documentazione e compila il CHM.
+// Restituisce il file prodotto; in caso di errore solleva l'eccezione del compilatore
+function THelpGenEditor.CompilaFileCHM: string;
+var
+  Compiler: THelpGenCompiler;
+begin
+  Compiler := THelpGenCompiler.Create(zHelpConfig.HelpFolder, zHelpConfig.HelpGenWorkingFolder);
+  try
+    Compiler.ProjectName := NomeProgettoCHM;
+    Compiler.Title := NomeProgettoCHM;
+    Compiler.DefaultTopic := 'index';
+
+    Compiler.GenerateFilesCHM;
+    result := Compiler.CompileCHM;
+  finally
+    FreeAndNil(Compiler);
+  end;
+end;
+
+// Pubblica Tutta la Documentazione: PDF di ogni guida ufficiale, poi il CHM.
+// Le guide si caricano una alla volta in questo editor, perche' il PDF lo
+// produce la sua stampante; alla fine si torna sulla guida che era aperta.
+// Un errore su una guida non ferma le altre: gli errori si elencano alla fine
+procedure THelpGenEditor.PubblicaDocumentazioneExecute(Sender: TObject);
+var
+  Guide: TArray<string>;
+  Guida: string;
+  Errori: TStringList;
+  Pubblicate: Integer;
+  FileCHM: string;
+  Messaggio: string;
+begin
+  if dxRichEditControl.DocumentModelModified then
+  begin
+    ConfirmOk('Salvate la guida aperta prima di pubblicare tutta la documentazione: il comando apre le guide una alla volta in questo editor.');
+    exit;
+  end;
+
+  Guide := GuideUfficiali;
+
+  if Length(Guide) = 0 then
+  begin
+    ConfirmOk('Nessuna guida da pubblicare in ' + zHelpConfig.HelpFolder);
+    exit;
+  end;
+
+  if not ConfirmOkCancel(Format('Si rigenerano i PDF di %d guide e si compila il file CHM. Le note dell''ente non vengono toccate. Procedere?', [Length(Guide)])) then
+    exit;
+
+  PubblicaDocumentazione.Enabled := false;
+  Errori := TStringList.Create;
+  try
+    Pubblicate := 0;
+    FileCHM := '';
+
+    StartWait('Attendere...', true);
+    try
+      try
+        for Guida in Guide do
+          try
+            dxRichEditControl.Document.LoadDocument(Guida, TdxRichEditDocumentFormat.OpenXml);
+            EsportaPdf(ChangeFileExt(Guida, '.pdf'));
+            inc(Pubblicate);
+          except
+            on E: Exception do
+              Errori.Add(ExtractRelativePath(IncludeTrailingPathDelimiter(zHelpConfig.HelpFolder), Guida) + ': ' + E.Message);
+          end;
+      finally
+        RipristinaGuidaAperta;
+      end;
+
+      try
+        FileCHM := CompilaFileCHM;
+      except
+        on E: Exception do
+          Errori.Add('File CHM: ' + E.Message);
+      end;
+    finally
+      StopWait;
+    end;
+
+    Messaggio := Format('PDF pubblicati: %d guide su %d.', [Pubblicate, Length(Guide)]);
+
+    if not FileCHM.IsEmpty then
+      Messaggio := Messaggio + sLineBreak + 'File CHM compilato: ' + FileCHM + sLineBreak + 'Per distribuirlo usate Copia File CHM.';
+
+    if Errori.Count > 0 then
+      Messaggio := Messaggio + sLineBreak + sLineBreak + 'Errori:' + sLineBreak + Errori.Text;
+
+    ConfirmOk(Messaggio);
+  finally
+    FreeAndNil(Errori);
+    PubblicaDocumentazione.Enabled := true;
   end;
 end;
 
@@ -1492,34 +1653,22 @@ end;
 
 procedure THelpGenEditor.CompilaCHMExecute(Sender: TObject);
 var
-  Compiler: THelpGenCompiler;
+  FileCHM: string;
 begin
-  StartWait('Attendere...', true);
+  CompilaCHM.Enabled := false;
   try
-    CompilaCHM.Enabled := false;
+    StartWait('Attendere...', true);
     try
-      Compiler := THelpGenCompiler.Create(zHelpConfig.HelpFolder, zHelpConfig.HelpGenWorkingFolder);
-      try
-        Compiler.ProjectName := TPath.GetFileNameWithoutExtension(Application.ExeName);
-        Compiler.Title := Application.Title;
-        Compiler.DefaultTopic := 'index';
-
-        // Compiler.logProc := procedure(s: string)
-        // begin
-        // memoLog.Lines.Add(s);
-        // end;
-
-        Compiler.GenerateFilesCHM;
-        Compiler.CompileCHM;
-      finally
-        FreeAndNil(Compiler);
-      end;
+      FileCHM := CompilaFileCHM;
     finally
-      CompilaCHM.Enabled := true;
+      StopWait;
     end;
   finally
-    StopWait;
+    CompilaCHM.Enabled := true;
   end;
+
+  // senza questo messaggio una compilazione riuscita non lasciava alcun segno
+  ConfirmOk('File CHM compilato: ' + FileCHM + sLineBreak + 'Per distribuirlo usate Copia File CHM.');
 end;
 
 procedure THelpGenEditor.CopiaFileCHMExecute(Sender: TObject);
@@ -1534,8 +1683,8 @@ begin
 
     Compiler := THelpGenCompiler.Create(zHelpConfig.HelpFolder, zHelpConfig.HelpGenWorkingFolder);
     try
-      Compiler.ProjectName := TPath.GetFileNameWithoutExtension(Application.ExeName);
-      Compiler.Title := Application.Title;
+      Compiler.ProjectName := NomeProgettoCHM;
+      Compiler.Title := NomeProgettoCHM;
       Compiler.DefaultTopic := 'index';
 
       StartWait('Attendere...', true);
