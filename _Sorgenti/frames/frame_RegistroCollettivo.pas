@@ -1243,8 +1243,17 @@ begin
 
   s := TcxComboBox(Sender).EditValue;
 
-  if not TryStrToInt(s, MinutiAssenza) then
-    MinutiAssenza := 0;
+  // R/A ammesso fra 0 e 60 minuti (vincolo CHK1_STUDENTI_PRESENZE_COLLETT_): prima un valore
+  // fuori intervallo arrivava al database, dava il messaggio tecnico del vincolo e restava
+  // nella cella. Ora si ferma qui, prima di toccare la presenza in memoria; la cella vuota vale 0.
+  if Trim(s) = '' then
+    MinutiAssenza := 0
+  else if not TryStrToInt(Trim(s), MinutiAssenza) or (MinutiAssenza < 0) or (MinutiAssenza > 60) then
+  begin
+    MessageDlg('I minuti di assenza (R/A) devono essere un numero intero fra 0 e 60.', mtWarning, [mbOK], 0);
+    PostMessage(Self.Handle, cmd_DisplayTree, 0, 0);
+    exit;
+  end;
 
   Studente := SelectedStudente;
   Ora := treeRegistro.FocusedColumn.Tag;
@@ -1257,7 +1266,10 @@ procedure TFrameRegistroCollettivo.FirmaExecute(Sender: TObject);
 begin
   inherited;
   RegistroStudenti.FirmaRegistroCollettivo(IdProgetto, IdCorso, DataLezione);
-  DisplayTree(true);
+  // la firma blocca anche le presenze degli studenti, ma lo stato per ora (PresenzeBloccate,
+  // NuovePresenzeDaSalvare) si rilegge solo rieseguendo PREP: con il solo DisplayTree la griglia
+  // restava modificabile e Salva non registrava nulla. Ricarico completo come dopo Blocca Presenze.
+  PostMessage(Self.Handle, cmd_CaricaProgetto, 0, 0);
 end;
 
 procedure TFrameRegistroCollettivo.FirmaUpdate(Sender: TObject);
