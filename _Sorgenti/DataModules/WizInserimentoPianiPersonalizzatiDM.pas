@@ -97,6 +97,10 @@ begin
 
   if idProgetto <> -1 then
     Piano.FieldByName('ID_PROGETTO').AsInteger := idProgetto;
+
+  // la data di inizio del progetto era passata alla procedura ma non veniva proposta nel piano
+  if DataInizioProgetto > 0 then
+    Piano.FieldByName('DATA_INIZIO').AsDateTime := DataInizioProgetto;
 end;
 
 procedure TWizInserimentoPianiPersonalizzati.PianoAfterPost(DataSet: TDataSet);

@@ -555,6 +555,7 @@ procedure TProgetti.ProgettiNewRecord(DataSet: TDataSet);
 var
   Ente, Sede: integer;
   Raggruppamento: string;
+  CartaIntestataPredefinita: Variant;
 begin
   inherited;
   common.GetEnteAndSedeDefault(Ente, Sede, Raggruppamento);
@@ -562,6 +563,17 @@ begin
   DataSet.FieldByName('ID_SEDE').value := Sede;
   DataSet.FieldByName('QUESTIONARI_RAGGRUPPAMENTI').value := Raggruppamento;
   DataSet.FieldByName('ANNO_FORMATIVO').value := common.AnnoFormativoCorrente;
+
+  // la carta intestata e' obbligatoria: si propone quella predefinita dell'ente, se ne ha una
+  // (prima restava vuota anche quando l'ente ne aveva una predefinita)
+  if Ente <> -1 then
+  begin
+    CartaIntestataPredefinita := Config.Database.ExecSQLScalar(
+      'SELECT FIRST 1 ENTI_CARTA_INTESTATA.TIPO_CARTA_INTESTATA FROM ENTI_CARTA_INTESTATA ' +
+      'WHERE ENTI_CARTA_INTESTATA.ID_ENTE = :ID_ENTE AND ENTI_CARTA_INTESTATA.CARTA_INTESTATA_DEFAULT = TRUE', [Ente]);
+    if not VarIsNull(CartaIntestataPredefinita) and not VarIsEmpty(CartaIntestataPredefinita) then
+      DataSet.FieldByName('CARTA_INTESTATA').value := CartaIntestataPredefinita;
+  end;
 end;
 
 // Mantis #100 - 2026-09-18: anteprima live del canale SIUF (EOB/ORD) mentre
