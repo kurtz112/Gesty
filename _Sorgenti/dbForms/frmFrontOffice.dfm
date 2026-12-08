@@ -26,6 +26,7 @@ inherited FormFrontOffice: TFormFrontOffice
       Caption = 'Modifica Ticket'
       ImageIndex = 1980
       OnExecute = ModificaTicketExecute
+      OnUpdate = ModificaTicketUpdate
     end
     object RichiedeRisposta: TAction
       AutoCheck = True

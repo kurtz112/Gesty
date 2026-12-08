@@ -50,6 +50,7 @@ type
     procedure UpdateAssegnaTicket(out Visible: boolean);
     procedure InoltraComunicazione;
     procedure ModificaTicket;
+    function TicketModificabile: boolean;
 
     procedure SetRichiedeRisposta(Checked: boolean);
     procedure UpdateRichiedeRisposta(out Checked, Visible: boolean);
@@ -321,7 +322,7 @@ begin
       // chi ha gia' un ticket aperto su questo contatto non si assegna due volte
       if FGiaAssegnati.Contains(IdOperatore) then
       begin
-        FElenco.Items[Indice] := Nominativo + ' (gia'' assegnato)';
+        FElenco.Items[Indice] := Nominativo + ' (gi' + #224 + ' assegnato)';
         FElenco.ItemEnabled[Indice] := False;
       end
       else
@@ -604,7 +605,7 @@ begin
   Gruppo := TGroupBox.Create(Self);
   Gruppo.Parent := Self;
   Gruppo.SetBounds(12, 356, 736, 166);
-  Gruppo.Caption := ' Nuova anagrafica, se la persona non e'' nell''elenco ';
+  Gruppo.Caption := ' Nuova anagrafica, se la persona non ' + #232 + ' nell''elenco ';
 
   FCognome := CreaCasella(Gruppo, 'Cognome', 12, 22, 230);
   FNome := CreaCasella(Gruppo, 'Nome', 254, 22, 230);
@@ -856,7 +857,7 @@ begin
   Cerca([Trim(FCognome.Text) + ' ' + Trim(FNome.Text), FTelefono.Text, FMail.Text, CodiceFiscale]);
 
   if FIdRisultati.Count > 0 then
-    if MessageDlg(Format('Ci sono %d anagrafiche simili, elencate sopra. Se la persona e'' fra queste, ' +
+    if MessageDlg(Format('Anagrafiche simili trovate: %d, elencate sopra. Se la persona ' + #232 + ' fra queste, ' +
       'selezionarla e premere "Collega l''anagrafica selezionata".' + sLineBreak + sLineBreak +
       'Creare comunque una nuova anagrafica?', [FIdRisultati.Count]), mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
       exit;
@@ -1333,6 +1334,16 @@ begin
   end;
 
   WriteMail(Mail, SMTPServerParams, Common.GetMailRisorse);
+end;
+
+// 2026-12-08: Modifica Ticket si abilita solo se il contatto selezionato ha almeno un ticket
+function TFrontOffice.TicketModificabile: boolean;
+var
+  Front_Office_Contatti_Ticket: TzFbDataSet;
+begin
+  Front_Office_Contatti_Ticket := GetDataSet('Front_Office_Contatti_Ticket');
+
+  result := Assigned(Front_Office_Contatti_Ticket) and Front_Office_Contatti_Ticket.Active and not Front_Office_Contatti_Ticket.IsEmpty;
 end;
 
 procedure TFrontOffice.ModificaTicket;

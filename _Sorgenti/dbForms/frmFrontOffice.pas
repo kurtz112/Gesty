@@ -41,6 +41,7 @@ type
     procedure AssegnaTicketExecute(Sender: TObject);
     procedure AssegnaTicketUpdate(Sender: TObject);
     procedure ModificaTicketExecute(Sender: TObject);
+    procedure ModificaTicketUpdate(Sender: TObject);
     procedure RichiedeRispostaExecute(Sender: TObject);
     procedure RichiedeRispostaUpdate(Sender: TObject);
     procedure SbloccaDatiAnagrafeExecute(Sender: TObject);
@@ -136,6 +137,14 @@ begin
   FrontOffice.UpdateAssegnaTicket(Visible);
 
   AssegnaTicket.Visible := Visible;
+end;
+
+// 2026-12-08: senza ticket il pulsante restava attivo e non faceva nulla
+procedure TFormFrontOffice.ModificaTicketUpdate(Sender: TObject);
+begin
+  inherited;
+
+  ModificaTicket.Enabled := FrontOffice.TicketModificabile;
 end;
 
 procedure TFormFrontOffice.ModificaTicketExecute(Sender: TObject);
