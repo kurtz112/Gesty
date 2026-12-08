@@ -444,8 +444,15 @@ var
   Comp: IzBaseComponent;
 begin
   Result := nil;
-  if Supports(Component, IzBaseComponent, Comp) then
-    Result := Comp.GetToolbar;
+
+  // una barra passata direttamente (TSedeBarFilter.ApplyTo(dxBarManagerBar, ...) del
+  // Calendario Aule) e' gia' la barra: prima non implementava IzBaseComponent e il filtro
+  // usciva senza creare la casella
+  if Component is TdxBar then
+    Result := TdxBar(Component)
+  else
+    if Supports(Component, IzBaseComponent, Comp) then
+      Result := Comp.GetToolbar;
 end;
 
 // Popola un TcxImageComboBoxProperties da un TzFbDataSet lookup.

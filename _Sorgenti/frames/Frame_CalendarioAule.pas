@@ -184,6 +184,7 @@ type
   private
     FIdSede: Integer;
     FStartDate: TDate;
+    FInizializzazioneFiltri: boolean;
     StampaInCorso: boolean;
 
     procedure SetStartDate(const Value: TDate);
@@ -222,6 +223,7 @@ uses
   dmScheduler.Tools,
   Gesty.Types,
   zSystem,
+  dmCommon,
   Gesty_Filters;
 
 {$R *.dfm}
@@ -249,7 +251,9 @@ begin
 
   FVistaGiornalieraSettimanale := vgsGiornaliera;
 
-  FStartDate := StartOfTheWeek(Date);
+  // con il periodo Giorno si apre su oggi: prima si apriva sul lunedi' della settimana
+  FStartDate := Date;
+  FInizializzazioneFiltri := False;
   VaiAlGiorno.Caption := DateToStr(StartDate);
 end;
 
@@ -379,7 +383,9 @@ begin
             raise Exception.Create('Errore struttura: Data: ' + DateToStr(Evento.DataCalendario) + ' - Ora: ' + TimeToStr(Evento.OraInizio));
 
           { TODO : qui }
-          node.Texts[ColonnaSuperiore.ItemIndex] := ' ' + Evento.Titolo.Substring(0, 30).Trim + slinebreak + slinebreak + Evento.Nominativo;
+          // un solo a capo fra titolo e persona: con la riga vuota in mezzo il testo superava
+          // le quattro righe della cella e si leggeva solo il nome
+          node.Texts[ColonnaSuperiore.ItemIndex] := ' ' + Evento.Titolo.Substring(0, 30).Trim + slinebreak + Evento.Nominativo;
 
           // node.Texts[ColonnaSuperiore.ItemIndex] := ' ' + Evento.Titolo;
           // node.Texts[ColonnaInferiore.ItemIndex] := ' ' + Evento.Nominativo;
@@ -496,13 +502,19 @@ var
   DalGiorno, AlGiorno: TDate;
   aula: string;
 begin
-  DalGiorno := StartDate;
-
   case VistaGiornalieraSettimanale of
-    vgsGiornaliera:
-      AlGiorno := StartDate;
     vgsSettimanale:
-      AlGiorno := EndOfTheWeek(StartDate);
+      begin
+        // la settimana e' sempre intera, dal lunedi' alla domenica: prima partiva dal giorno
+        // scelto e con Oggi o Seleziona Giorno di venerdi' mostrava solo tre giorni
+        DalGiorno := StartOfTheWeek(StartDate);
+        AlGiorno := EndOfTheWeek(StartDate);
+      end;
+  else
+    begin
+      DalGiorno := StartDate;
+      AlGiorno := StartDate;
+    end;
   end;
 
   aula := SelectedAula;
@@ -560,10 +572,19 @@ end;
 procedure TFrameCalendarioAule.Show;
 begin
 
-  LoadCalendario;
+  // prima il filtro Sede, poi il caricamento: il prospetto parte gia' limitato alla sede
+  // predefinita, come indica la casella, e si carica una volta sola. Durante la creazione
+  // della casella SedeChanged registra solo il valore senza ricaricare
+  FInizializzazioneFiltri := True;
+  try
+    TSedeBarFilter.ApplyTo(dxBarManagerBar, SedeChanged, ivDefault, 0);
+  finally
+    FInizializzazioneFiltri := False;
+  end;
 
-  // Tools.AddFiltroSede(dxBarManagerBar, SedeChanged, ivDefault, 0);
-  TSedeBarFilter.ApplyTo(dxBarManagerBar, SedeChanged, ivDefault, 0);
+  FIdSede := Common.SedeDefault;
+
+  LoadCalendario;
 
   dxLayoutGroupTab.ItemIndex := 0;
 end;
@@ -763,7 +784,9 @@ end;
 procedure TFrameCalendarioAule.SetIdSede(const Value: Integer);
 begin
   FIdSede := Value;
-  LoadCalendario;
+
+  if not FInizializzazioneFiltri then
+    LoadCalendario;
 end;
 
 procedure TFrameCalendarioAule.TreeBeforePrint;
@@ -779,19 +802,24 @@ begin
   tree.Styles.Content := PrintTreeStyle;
   tree.Styles.Footer := nil;
 
-  tree.Bands[0].Width := 700;
-  tree.Columns[0].Width := 700;
+  // l'aula prende circa il doppio di una mezz'ora: prima 700 contro 100 lasciava alle celle
+  // degli impegni lo spazio di un carattere
+  tree.Bands[0].Width := 250;
+  tree.Columns[0].Width := 250;
 
   for i := 1 to tree.ColumnCount - 1 do
   begin
-    tree.Columns[i].Width := 100;
+    tree.Columns[i].Width := 120;
     tree.Columns[i].Caption.Text := StringReplace(tree.Columns[i].Caption.Text, ' - ', slinebreak, []);
   end;
 
+  // tre righe per cella: titolo su due righe e persona
   for i := 0 to tree.ColumnCount - 1 do
-    tree.Columns[i].Position.LineCount := 1;
+    tree.Columns[i].Position.LineCount := 3;
 
-  dxComponentPrinterLinkTree.OptionsSize.AutoWidth := true;
+  // larghezza vera delle colonne, su piu' pagine in orizzontale: comprimere 33 colonne in una
+  // pagina lasciava a ogni mezz'ora tre lettere
+  dxComponentPrinterLinkTree.OptionsSize.AutoWidth := False;
 end;
 
 procedure TFrameCalendarioAule.TreeAfterPrint;
@@ -822,40 +850,15 @@ begin
 end;
 
 procedure TFrameCalendarioAule.dxComponentPrinterLinkTreeInitializeCell(Sender: TcxTreeListCustomReportLink; ANode: TcxTreeListNode; AColumn: TcxTreeListColumn; AnItem: TAbstractdxReportCellData);
-var
-  Evento: TEvento;
-  s: string;
-
-  function MaxLength(IsAula: boolean; Width: Integer): Integer;
-  begin
-
-    if IsAula then
-    begin
-      if Width >= 150 then
-        result := 35
-      else
-        result := 24;
-    end
-    else
-    begin
-      if Width >= 40 then
-        result := 6
-      else
-        result := 4;
-    end;
-  end;
-
 begin
-
-  // il wordWrap delle celle sbaglia con singole parole lunghe. Es. 'Apprendistato'
-
-  if AnItem is TdxReportCellText then
+  // prima il testo veniva tagliato a 4 o 6 caratteri (24 o 35 per l'aula) e, con il carattere
+  // di stampa grande, nelle celle restava un carattere solo. Ora il testo resta intero e va a
+  // capo dentro la cella; una parola piu' lunga della cella viene tagliata al bordo
+  if AnItem is TdxReportCellString then
   begin
-    s := TdxReportCellText(AnItem).Text.Trim;
-    // s:= '123456789a123456789b123456789c123456789d123456789e';
-
-    s := s.Substring(0, MaxLength(AColumn.ItemIndex = 0, TdxReportCellText(AnItem).Width));
-    TdxReportCellText(AnItem).Text := s;
+    TdxReportCellString(AnItem).Text := TdxReportCellString(AnItem).Text.Trim;
+    TdxReportCellString(AnItem).Multiline := True;
+    TdxReportCellString(AnItem).EndEllipsis := False;
   end;
 end;
 

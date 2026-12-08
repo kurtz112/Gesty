@@ -564,6 +564,8 @@ var
   Aula: TAula;
   event: TcxSchedulerEvent;
   Evento: TEvento;
+  EventiUniti: TDictionary<string, TcxSchedulerEvent>;
+  Chiave: string;
 
   procedure AddCustomFields(const FieldName, ValueType: string);
   var
@@ -599,39 +601,74 @@ begin
 
     /// ////
 
-    for Aula in ElencoAule do
-      for Evento in Aula.Eventi do
-      begin
-        event := cxSchedulerStorage.createEvent;
-        event.Start := Evento.DataCalendario + Evento.OraInizio;
-        event.Finish := Evento.DataCalendario + Evento.OraFine;
+    // la procedura restituisce un impegno per ogni mezz'ora: le mezz'ore consecutive dello
+    // stesso impegno (stessa aula, stesso tipo e stesso identificativo) diventano un evento solo,
+    // prima una lezione di tre ore compariva come sei riquadri
+    EventiUniti := TDictionary<string, TcxSchedulerEvent>.Create;
+    try
+      for Aula in ElencoAule do
+        for Evento in Aula.Eventi do
+        begin
+          Chiave := '';
 
-        event.Caption := Evento.Titolo;
+          if Evento.IdEvento > 0 then
+          begin
+            Chiave := Evento.Aula + '|' + Evento.TipoEvento.ToString + '|' + Evento.IdEvento.ToString + '|' + FormatDateTime('yyyymmdd', Evento.DataCalendario);
 
-        if not Evento.Nominativo.IsEmpty then
-          event.Location := Evento.Nominativo;
+            if EventiUniti.TryGetValue(Chiave, event) then
+            begin
+              if SameDateTime(event.Finish, Evento.DataCalendario + Evento.OraInizio) then
+              begin
+                event.Finish := Evento.DataCalendario + Evento.OraFine;
+                event.SetCustomFieldValueByName('ORA_FINE', Evento.OraFine);
+                Continue;
+              end;
 
-        event.Message := Evento.Titolo;
+              if SameDateTime(event.Start, Evento.DataCalendario + Evento.OraFine) then
+              begin
+                event.Start := Evento.DataCalendario + Evento.OraInizio;
+                event.SetCustomFieldValueByName('ORA_INIZIO', Evento.OraInizio);
+                Continue;
+              end;
+            end;
+          end;
 
-        event.SetCustomFieldValueByName('AULA', Evento.Aula);
-        event.SetCustomFieldValueByName('DESC_AULA', Evento.DescAula);
-        event.SetCustomFieldValueByName('COLORE', Evento.Colore);
-        event.SetCustomFieldValueByName('SCHEDULER_TIPO_EVENTO', Evento.TipoEvento.ToString);
-        event.SetCustomFieldValueByName('MODIFICABILE', Evento.Modificabile);
-        event.SetCustomFieldValueByName('DATA_CALENDARIO', Evento.DataCalendario);
-        event.SetCustomFieldValueByName('ORA_INIZIO', Evento.OraInizio);
-        event.SetCustomFieldValueByName('ORA_FINE', Evento.OraFine);
-        event.SetCustomFieldValueByName('ID_RISORSA', Evento.IdRisorsa);
-        event.SetCustomFieldValueByName('NOMINATIVO_O_RAGIONE_SOCIALE', Evento.Nominativo);
-        event.SetCustomFieldValueByName('TITOLO_EVENTO', Evento.Titolo);
-        event.SetCustomFieldValueByName('ID_ORARIO', Evento.IdOrario);
-        event.SetCustomFieldValueByName('ID_PRENOTAZIONE_AULA', Evento.IdPrenotazioneAula);
-        event.SetCustomFieldValueByName('ID_RIUNIONE', Evento.IdRiunione);
-        event.SetCustomFieldValueByName('ID_GIORNO_CHIUSURA', Evento.IdGiornoChiusura);
-        event.SetCustomFieldValueByName('ID_INAGIBILITA_AULA', Evento.IdInagibilitaAula);
+          event := cxSchedulerStorage.createEvent;
+          event.Start := Evento.DataCalendario + Evento.OraInizio;
+          event.Finish := Evento.DataCalendario + Evento.OraFine;
 
-        event.Post;
-      end;
+          event.Caption := Evento.Titolo;
+
+          if not Evento.Nominativo.IsEmpty then
+            event.Location := Evento.Nominativo;
+
+          event.Message := Evento.Titolo;
+
+          event.SetCustomFieldValueByName('AULA', Evento.Aula);
+          event.SetCustomFieldValueByName('DESC_AULA', Evento.DescAula);
+          event.SetCustomFieldValueByName('COLORE', Evento.Colore);
+          event.SetCustomFieldValueByName('SCHEDULER_TIPO_EVENTO', Evento.TipoEvento.ToString);
+          event.SetCustomFieldValueByName('MODIFICABILE', Evento.Modificabile);
+          event.SetCustomFieldValueByName('DATA_CALENDARIO', Evento.DataCalendario);
+          event.SetCustomFieldValueByName('ORA_INIZIO', Evento.OraInizio);
+          event.SetCustomFieldValueByName('ORA_FINE', Evento.OraFine);
+          event.SetCustomFieldValueByName('ID_RISORSA', Evento.IdRisorsa);
+          event.SetCustomFieldValueByName('NOMINATIVO_O_RAGIONE_SOCIALE', Evento.Nominativo);
+          event.SetCustomFieldValueByName('TITOLO_EVENTO', Evento.Titolo);
+          event.SetCustomFieldValueByName('ID_ORARIO', Evento.IdOrario);
+          event.SetCustomFieldValueByName('ID_PRENOTAZIONE_AULA', Evento.IdPrenotazioneAula);
+          event.SetCustomFieldValueByName('ID_RIUNIONE', Evento.IdRiunione);
+          event.SetCustomFieldValueByName('ID_GIORNO_CHIUSURA', Evento.IdGiornoChiusura);
+          event.SetCustomFieldValueByName('ID_INAGIBILITA_AULA', Evento.IdInagibilitaAula);
+
+          event.Post;
+
+          if not Chiave.IsEmpty then
+            EventiUniti.AddOrSetValue(Chiave, event);
+        end;
+    finally
+      FreeAndNil(EventiUniti);
+    end;
   finally
     cxSchedulerStorage.EndUpdate;
   end;

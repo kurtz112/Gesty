@@ -492,7 +492,7 @@ inherited FrameCalendarioAule: TFrameCalendarioAule
       AssignedValues = [svFont]
       Font.Charset = DEFAULT_CHARSET
       Font.Color = clWindowText
-      Font.Height = -19
+      Font.Height = -11
       Font.Name = 'Segoe UI'
       Font.Style = []
     end
