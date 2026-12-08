@@ -167,7 +167,8 @@ var
   sp: TFDStoredproc;
 begin
   SiMain.EnterMethod(Self, 'RichiestaInformazioni');
-  SiMain.LogStringList('ContentFields', ctx.Request.ContentFields);
+  // ZC 08.12.2026: niente valori del modulo nel registro (dati personali), solo il numero dei campi
+  SiMain.LogInteger('ContentFields.Count', ctx.Request.ContentFields.Count);
 
   AdminConnect;
   try
@@ -246,13 +247,18 @@ procedure TCAPAC.InserimentoCandidatura(ctx: TzContext);
     result := URL.Substring(idx + 1);
   end;
 
+  // ZC 08.12.2026: controlla lo stato HTTP; una pagina d'errore non va salvata come curriculum
   function DownloadFile(const URL, DestFileName: String): boolean;
   var
     FileStream: TStream;
+    Risposta: IHTTPResponse;
   begin
     FileStream := TFileStream.Create(DestFileName, fmCreate);
     try
-      NetHTTPClient.Get(URL, FileStream);
+      Risposta := NetHTTPClient.Get(URL, FileStream);
+      result := Risposta.StatusCode = 200;
+      if not result then
+        SiMain.LogError(Format('Scaricamento del curriculum non riuscito: risposta HTTP %d', [Risposta.StatusCode]));
     finally
       FreeAndNil(FileStream);
     end;
@@ -263,21 +269,22 @@ var
   id: Integer;
   sp: TFDStoredproc;
   urlFile, tmpFileName, FileName, fullFileName: string;
+  CurriculumScaricato: boolean;
 begin
   SiMain.EnterMethod(Self, 'InserimentoCandidatura');
-  SiMain.LogStringList('ContentFields', ctx.Request.ContentFields);
+  // ZC 08.12.2026: niente valori del modulo, URL e nome del curriculum nel registro (dati personali)
+  SiMain.LogInteger('ContentFields.Count', ctx.Request.ContentFields.Count);
 
   urlFile := ctx.Request.ContentFields.Values['Allega il Curricululm Vitae (è consentito solo file .pdf e con una dimensione massima di 20MB)'];
-  SiMain.LogString('urlFile', urlFile);
 
   FileName := GetFileName(urlFile);
-  SiMain.LogString('FileName', FileName);
 
   // scaricare il file in un temporaneo
   tmpFileName := TPath.GetTempFileName;
   try
+    CurriculumScaricato := False;
     if not urlFile.IsEmpty then
-      DownloadFile(urlFile, tmpFileName);
+      CurriculumScaricato := DownloadFile(urlFile, tmpFileName);
 
     AdminConnect;
     try
@@ -324,7 +331,6 @@ begin
             fullFileName := sp.ParamByName('FULL_FILE_NAME').AsString;
 
             SiMain.LogInteger('Result', id);
-            SiMain.LogString('fullFileName', fullFileName);
           finally
             sp.Close;
           end;
@@ -332,7 +338,8 @@ begin
           FreeAndNil(sp);
         end;
 
-        if not fullFileName.IsEmpty then
+        // ZC 08.12.2026: la candidatura si registra anche se il curriculum non si scarica
+        if CurriculumScaricato and not fullFileName.IsEmpty then
         begin
           SiMain.LogVerbose('Copia file in corso...');
           folder := ExpandUNCFileName(ExcludeTrailingPathDelimiter(ExtractFilePath(fullFileName)));
