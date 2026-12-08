@@ -92,8 +92,13 @@ var
   sp: TSP_AULE_PRENOTAZIONI_AUTORIZZA;
 begin
   Assert(Assigned(Prenotazioni));
+  // ZC 08.12.2026: prima usciva in silenzio e chi premeva Autorizza senza righe
+  // selezionate non capiva perche' non succedeva nulla
   if Prenotazioni.Count = 0 then
+  begin
+    ConfirmOk('Selezionare almeno una prenotazione da autorizzare.', TMsgDlgType.mtInformation);
     exit;
+  end;
 
   if not ConfirmYesNo('Autorizzare le prenotazioni selezionate?') then
     exit;
