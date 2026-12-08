@@ -21,7 +21,8 @@ uses
   dbMaster,
   zFbDataSet,
   zDbCardDlg,
-  zDbViewDlg;
+  zDbViewDlg,
+  zMsg;
 
 type
   TWizInserimentoPianiPersonalizzati = class(TBaseDataModule)
@@ -91,6 +92,10 @@ begin
   FidProgetto := aProgetto;
   FDataInizioProgetto := aDataInizioProgetto;
 
+  // SetAutoCommit(false) non basta: senza una transazione avviata FireDAC conferma
+  // ogni Post da solo e Annulla non ha nulla da annullare (piano e iscrizione restavano)
+  StartTransaction;
+
   OpenDataSets;
 
   Piano.Insert;
@@ -121,6 +126,12 @@ var
 begin
   result := '';
 
+  // studente e progetto vengono dalle join della SELECT: dopo il Post RefreshRecord
+  // rilegge solo la tabella; ora il parametro vale l'id del piano e la riapertura li legge
+  Piano.CheckBrowseMode;
+  Piano.Close;
+  Piano.Open;
+
   StringList := TStringList.Create;
   try
     StringList.Add('Id Piano: ' + Piano.FieldByName('ID_PIANO_PERSONALIZZATO').asString);
@@ -143,14 +154,33 @@ begin
 end;
 
 function TWizInserimentoPianiPersonalizzati.AggiungiStudente: boolean;
+var
+  IdProgettoPiano: integer;
+  DataIscrizione: TDateTime;
 begin
   result := false;
+
+  // il progetto e' quello scelto nella scheda del piano, non quello passato all'apertura
+  // (-1 quando la creazione guidata parte da Piani Individuali: iscrizione con progetto -1 e data 30/12/1899)
+  if Piano.FieldByName('ID_PROGETTO').IsNull then
+  begin
+    ConfirmOk('Scegliere prima il progetto del piano.');
+    exit;
+  end;
+  IdProgettoPiano := Piano.FieldByName('ID_PROGETTO').AsInteger;
+
+  if not Piano.FieldByName('DATA_INIZIO').IsNull then
+    DataIscrizione := Piano.FieldByName('DATA_INIZIO').AsDateTime
+  else if DataInizioProgetto > 0 then
+    DataIscrizione := DataInizioProgetto
+  else
+    DataIscrizione := Date;
 
   StudentiProgetti.RevertSql(True);
   try
     StudentiProgetti.Insert;
-    StudentiProgetti.FieldByName('ID_PROGETTO').AsInteger := idProgetto;
-    StudentiProgetti.FieldByName('DATA_ISCRIZIONE').AsDateTime := DataInizioProgetto;
+    StudentiProgetti.FieldByName('ID_PROGETTO').AsInteger := IdProgettoPiano;
+    StudentiProgetti.FieldByName('DATA_ISCRIZIONE').AsDateTime := DataIscrizione;
     StudentiProgetti.FieldByName('DATA_RITIRO').AsDateTime := EncodeDate(9999, 12, 31);
 
     result := cardStudentiProgetti.Execute;

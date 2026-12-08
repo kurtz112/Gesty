@@ -63,7 +63,8 @@ implementation
 
 uses
   WizInserimentoPianiPersonalizzatiDM,
-  cxDBLookupComboBox;
+  cxDBLookupComboBox,
+  zMsg;
 
 {$R *.dfm}
 
@@ -117,7 +118,8 @@ end;
 function TWizInserimentoPianiPersonalizzatiForm.ConfermaAnnulla: Boolean;
 begin
   result := false;
-  if CloseQuery then
+  // CloseQuery chiedeva "Salvo le modifiche?" e con Si' confermava: incoerente con Annulla
+  if ConfirmYesNo('Annullare l''inserimento del piano? I dati inseriti non saranno salvati.') then
     result := WizInserimentoPianiPersonalizzati.ConfermaAnnulla;
 end;
 
