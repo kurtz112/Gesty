@@ -166,14 +166,6 @@ procedure TWizInserimentoStudente.Init;
 begin
   OpenDataSets;
   Studenti.Append;
-
-  if false then
-    if Config.zSystem.IsAdmin and Debug then
-    begin
-      Studenti.FieldByName('COGNOME').asString := 'ZEBRO';
-      Studenti.FieldByName('NOME').asString := 'LUCA';
-      Studenti.FieldByName('CODICE_FISCALE').asString := 'ZBRLCU71B11L872Z';
-    end;
 end;
 
 procedure TWizInserimentoStudente.ProgettiNewRecord(DataSet: TDataSet);
