@@ -239,34 +239,49 @@ end;
 
 procedure TFormBudget.FiltraProgetto(const DataSetName: string; FilterValue: String);
 var
-  i: integer;
   pivot: TzDbPivot;
   field: TcxDBPivotGridField;
+  Filtra: Boolean;
 begin
   pivot := GetPivot(DataSetName);
+  if not assigned(pivot) then
+    exit;
+
+  // I dataset delle due analisi (Coan_Costi_Ricavi_Per_Progetto e
+  // Coan_Costi_Ricavi_Per_Esercizio) espongono il nome del progetto nel campo
+  // PROGETTO: con DENOMINAZIONE_PROGETTO, che non esiste, la condizione nasceva
+  // senza campo e la pivot si svuotava con qualunque testo
+  field := pivot.FieldByName('PROGETTO');
+  if not assigned(field) then
+    field := pivot.FieldByName('DENOMINAZIONE_PROGETTO');
+
+  Filtra := (not FilterValue.Trim.IsEmpty) and assigned(field);
 
   pivot.cxDBPivotGrid.BeginUpdate;
   try
-    pivot.FullExpand;
-
     pivot.cxDBPivotGrid.DataController.Filter.PercentWildcard := '*';
     pivot.cxDBPivotGrid.DataController.Filter.Options := pivot.cxDBPivotGrid.DataController.Filter.Options + [fcoCaseInsensitive];
 
     pivot.cxDBPivotGrid.DataController.Filter.Active := False;
     pivot.cxDBPivotGrid.DataController.Filter.Clear;
 
-    if not FilterValue.IsEmpty then
+    if Filtra then
     begin
-      field := pivot.FieldByName('DENOMINAZIONE_PROGETTO');
+      // Aree aperte solo quando si cerca, per mostrare i progetti trovati
+      pivot.FullExpand;
 
-      pivot.cxDBPivotGrid.DataController.Filter.Root.AddItem(field, foLike, '*' + FilterValue + '*', FilterValue);
+      pivot.cxDBPivotGrid.DataController.Filter.Root.AddItem(field, foLike, '*' + FilterValue.Trim + '*', FilterValue.Trim);
       pivot.cxDBPivotGrid.DataController.Filter.Active := true;
     end;
   finally
     pivot.cxDBPivotGrid.EndUpdate;
   end;
 
-  pivot.ApplyBestFit;
+  // Casella vuota: pivot completa con le aree chiuse, come all'apertura
+  if Filtra then
+    pivot.ApplyBestFit
+  else
+    pivot.FullCollapse;
 end;
 
 procedure TFormBudget.ApriProgetto(const idProgetto: integer);
@@ -319,12 +334,20 @@ end;
 procedure TFormBudget.ApriProgettoDaGroupItem(pivot: TzDbPivot; GroupItem: TcxPivotGridGroupItem; var Handled: Boolean);
 var
   id: Variant;
+  CampoIdProgetto: TcxDBPivotGridField;
 begin
   if assigned(GroupItem) and assigned(GroupItem.field) and MatchText(TcxDBPivotGridField(GroupItem.field).DataBinding.FieldName, ['PROGETTO', 'DENOMINAZIONE_PROGETTO', 'DESC_COMPLETA_PROGETTO']) then
   begin
     // ID_PROGETTO è un campo di servizio nascosto del dataset: se manca,
     // GetGroupItemValue restituisce Null e il doppio clic resta senza effetto
-    id := pivot.GetGroupItemValue(GroupItem, 'ID_PROGETTO');
+    // GroupItem.RecordIndex e' l'indice della pivot sui record filtrati, non quello
+    // del DataController: TzDbPivot.GetGroupItemValue lo usa come indice grezzo e,
+    // con la ricerca attiva, leggeva l'ID di un altro progetto. La proprieta'
+    // Values del campo della pivot converte l'indice (GetInternalRecordIndex)
+    id := Null;
+    CampoIdProgetto := pivot.FieldByName('ID_PROGETTO');
+    if assigned(CampoIdProgetto) and (GroupItem.RecordIndex >= 0) then
+      id := CampoIdProgetto.Values[GroupItem.RecordIndex];
     if not VarIsNull(id) then
     begin
       ApriProgetto(id);
