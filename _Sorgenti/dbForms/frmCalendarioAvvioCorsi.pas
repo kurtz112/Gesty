@@ -521,6 +521,10 @@ begin
   AbilitaTimeEdit(edOra_Fine_1_Dom, checkDomenica.Checked);
   AbilitaTimeEdit(edOra_Inizio_2_Dom, checkDomenica.Checked);
   AbilitaTimeEdit(edOra_Fine_2_Dom, checkDomenica.Checked);
+
+  // la spunta decide se il giorno entra in Genera: prima il modulo dati si allineava solo
+  // al cambio di un orario, e una spunta tolta o messa da sola non aveva effetto
+  EditValueChanged(Sender);
 end;
 
 procedure TFormCalendarioAvvioCorsi.InitValues;
@@ -585,13 +589,9 @@ begin
   edOra_Inizio_2_Dom.Clear;
   edOra_Fine_2_Dom.Clear;
 
-  edNumero_Ore_Lun.Text := '0';
-  edNumero_Ore_Mar.Text := '0';
-  edNumero_Ore_Mer.Text := '0';
-  edNumero_Ore_Gio.Text := '0';
-  edNumero_Ore_Ven.Text := '0';
-  edNumero_Ore_Sab.Text := '0';
-  edNumero_Ore_Dom.Text := '0';
+  // totali e valori del modulo dati coerenti con gli orari appena scritti: prima i sette
+  // totali venivano rimessi a '0' dopo il calcolo, e Tot. Ore partiva sempre da zero
+  EditValueChanged(nil);
 end;
 
 procedure TFormCalendarioAvvioCorsi.edTitoloCorsoPropertiesEditValueChanged(Sender: TObject);

@@ -294,13 +294,13 @@ procedure TCalendarioAvvioCorsi.Verifica;
   begin
 
     if (OraInizio1 <> 0) and (OraFine1 <> 0) and (OraInizio1 >= OraFine1) then
-      raise Exception.Create(Giorno + ': data 1 inizio maggiore di data 1 fine.');
+      raise Exception.Create(Giorno + ': nella prima fascia l''ora di fine deve essere successiva all''ora di inizio.');
 
     if (OraInizio2 <> 0) and (OraFine2 <> 0) and (OraInizio2 >= OraFine2) then
-      raise Exception.Create(Giorno + ': data 2 inizio maggiore di data 2 fine.');
+      raise Exception.Create(Giorno + ': nella seconda fascia l''ora di fine deve essere successiva all''ora di inizio.');
 
     if (OraInizio1 <> 0) and (OraInizio2 <> 0) and (OraFine1 >= OraInizio2) then
-      raise Exception.Create(Giorno + ': data 1 fine maggiore di data 2 inizio.');
+      raise Exception.Create(Giorno + ': la seconda fascia deve cominciare dopo la fine della prima.');
   end;
 
 begin
