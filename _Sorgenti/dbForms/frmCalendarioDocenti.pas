@@ -39,6 +39,7 @@ type
     procedure CreateDataModule; override;
     procedure DestroyDataModule; override;
   public
+    procedure Aggiorna; override;
     procedure Stampa; override;
   end;
 
@@ -78,6 +79,14 @@ procedure TFormCalendarioDocenti.FormShow(Sender: TObject);
 begin
   inherited;
   FrameCalendarioDocenti.Show;
+end;
+
+procedure TFormCalendarioDocenti.Aggiorna;
+begin
+  // 2026-12-08: il calendario non ha elenchi del dizionario da rileggere,
+  // quindi Aggiorna della base non faceva nulla. Si rilegge il periodo mostrato (senza inherited: i
+  // dataset del modulo dati si aprono solo durante la lettura).
+  FrameCalendarioDocenti.Ricarica;
 end;
 
 procedure TFormCalendarioDocenti.Stampa;

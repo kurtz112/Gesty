@@ -188,6 +188,7 @@ type
     CalendarioLezioniDocenti: TCalendarioLezioniDocenti;
 
     procedure Show;
+    procedure Ricarica;
     procedure Stampa;
     procedure Esporta(const FileName: string);
 
@@ -422,7 +423,9 @@ begin
         if CalendarioLezioniDocenti.GetLezione(tree.HitTest.HitNode, tree.HitTest.HitColumn, Lezione) then
           // ConfirmOk('Modificare IdOrario: ' + Lezione.IdOrario.ToString);
           if dmCalendarioDocenti.CalendarioDocenti.ApriOrario(Lezione.IdOrario) then
-            LoadTree;
+            // 2026-12-08: dopo la modifica si rilegge dal database
+            // (LoadTree ridisegnava dalla memoria e mostrava ancora i dati vecchi)
+            Ricarica;
     end;
 end;
 
@@ -615,8 +618,17 @@ begin
     IdOrario := Scheduler.SelectedEvents[0].GetCustomFieldValueByName('ID_ORARIO');
 
     if IdOrario <> -1 then
-      dmCalendarioDocenti.CalendarioDocenti.ApriOrario(IdOrario);
+      if dmCalendarioDocenti.CalendarioDocenti.ApriOrario(IdOrario) then
+        // Il calendario si rilegge a scheda chiusa, con un messaggio, perche' rileggere
+        // ricrea gli eventi mentre il programma e' ancora dentro il doppio clic su uno di essi
+        Ricarica;
   end;
+end;
+
+procedure TFrameCalendarioDocenti.Ricarica;
+begin
+  // Stesso percorso della scelta di un docente: rilegge dal database mantenendo docente, periodo e vista
+  PostMessage(Self.Handle, msg_SelezioneDocente, 0, SelectedDocente);
 end;
 
 procedure TFrameCalendarioDocenti.Stampa;
