@@ -1,8 +1,8 @@
 ---
 area: Firma dei contratti
 progetto: Gesty
-aggiornato: 2026-12-03
-rilascio: OUT/20261203-riorganizzazione-api-http-gesty/006
+aggiornato: 2026-12-08
+rilascio: OUT/20261208-attivita-rinviate-gesty-278-263/004
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -25,7 +25,7 @@ Le regole stanno in tre posti. Nel database: procedure `OBJ_FILES_FIRMA_REGISTRA
 
 **Fuori da quest'area**, con una specifica propria quando un lavoro le toccherà: protocollo e conservazione dei documenti (`OBJ_FILES` in generale), invio PEC, fatture, firma delle convenzioni e dei contratti di fornitura (stesso motore, regole non verificate qui), il vecchio circuito di firma `OBJ_FIRME_ELETTRONICHE` (citato solo dove pesa ancora).
 
-**Origine.** Ricavata il 2026-10-30 dai metadati del database master (`GESTY`, fotografia del 2026-10-30 13:19), dalle restrizioni del database `CAPAC` (fotografia del 2026-10-24), dal codice in `D:\AI\SRC\Gesty_Group\_Sorgenti` e `D:\AI\SRC\zPack`, dalle preanalisi dei ticket 61, 66, 84, 87, 90, 92, 107, 111, 130, 185, 194, 222, 227, 232, 254, 289; aggiornata con il ticket 378. Le regole non rilette sul codice citano il ticket da cui vengono.
+**Origine.** Ricavata il 2026-10-30 dai metadati del database master (`GESTY`, fotografia del 2026-10-30 13:19), dalle restrizioni del database `CAPAC` (fotografia del 2026-10-24), dal codice in `D:\AI\SRC\Gesty_Group\_Sorgenti` e `D:\AI\SRC\zPack`, dalle preanalisi dei ticket 61, 66, 84, 87, 90, 92, 107, 111, 130, 185, 194, 222, 227, 232, 254, 289; aggiornata con il ticket 378 e, il 2026-12-08, con i rilasci già in produzione `OUT/20261203-attivita-rinviate-gesty-097-254-135-152/003` (Firma spenta su un contratto non salvato con l'incarico già iniziato, voce R-254, GESTY-FIR-010) e `OUT/20261203-riorganizzazione-api-http-gesty/007` (configurazione del fornitore controllata prima della chiamata, GESTY-FIR-014). Le regole non rilette sul codice citano il ticket da cui vengono.
 
 ## Stati di una pratica di firma
 
@@ -181,7 +181,7 @@ La coda "da inviare" elenca le pratiche in stato `A`. All'invio i firmatari si r
 
 **Scadenza della busta (ticket 341).** Per un contratto (`CON`) il docente deve firmare entro l'inizio dell'incarico: la busta scade alle 23:59:59 del giorno di `INCARICHI.DATA_INIZIO_INCARICO`, contate sull'orologio del database dal momento dell'invio. Il tetto è la scadenza configurata nei parametri del fornitore (`EXPIRATION_IN_SECONDS_AFTER_SENDING`, 14 giorni su CAPAC): se l'incarico inizia fra più giorni, vale il tetto. L'incarico di massima (`CDM`) non ha questo limite e usa sempre la scadenza configurata. Con una scadenza più breve di `BEFORE_EXPIRATION_IN_DAYS` + 1 giorni i promemoria del fornitore vengono spenti, perché Namirial altrimenti rifiuta la busta con l'errore ERR0176.
 
-L'incarico non può essere già iniziato (data di inizio precedente a oggi): la pratica non nasce, l'azione Firma si ferma con "L'incarico è già iniziato: il contratto doveva essere firmato entro la data di inizio e non si può più inviare a firma.". Se l'incarico inizia mentre la pratica aspetta (stato `I` o `A`), all'invio la pratica passa in `S` con il messaggio "Scaduta prima dell'invio: l'incarico è iniziato il gg/mm/aaaa e il contratto non è più firmabile. Non è stata inviata a Namirial.", senza chiamare il fornitore; l'invio delle altre pratiche selezionate continua e a fine giro i motivi si mostrano in un solo errore. Il momento del passaggio in `S` resta sulla pratica (`DATA_ORA_SCADENZA`, GESTY-FIR-023).
+L'incarico non può essere già iniziato (data di inizio precedente a oggi): la pratica non nasce, l'azione Firma si ferma con "L'incarico è già iniziato: il contratto doveva essere firmato entro la data di inizio e non si può più inviare a firma.". Su un contratto non ancora salvato fra gli allegati il controllo avviene prima del salvataggio: il pulsante Firma resta visibile ma spento, con il motivo, e il PDF non viene salvato come allegato, così non restano allegati senza pratica (voce R-254, dal 03.12.2026). Se l'incarico inizia mentre la pratica aspetta (stato `I` o `A`), all'invio la pratica passa in `S` con il messaggio "Scaduta prima dell'invio: l'incarico è iniziato il gg/mm/aaaa e il contratto non è più firmabile. Non è stata inviata a Namirial.", senza chiamare il fornitore; l'invio delle altre pratiche selezionate continua e a fine giro i motivi si mostrano in un solo errore. Il momento del passaggio in `S` resta sulla pratica (`DATA_ORA_SCADENZA`, GESTY-FIR-023).
 
 ### Scenario: incarico che inizia fra poche ore
 - **Dato** una pratica in stato `A` per un incarico che inizia oggi
@@ -262,6 +262,13 @@ Cognome, nome, e-mail e telefono dei firmatari non contengono spazi ai bordi né
 Ogni chiamata al fornitore (invio `FIRMA`, verifica `STATO`, scaricamento `DOWNLOAD`) lascia una richiesta in `OBJ_FILES_FIRMA_LOG_REQUEST`, scritta prima della chiamata, e la sua risposta in `OBJ_FILES_FIRMA_LOG_RESPONSE`, con codice HTTP ed eventuale errore. Le chiamate fuori da una pratica (prova di connessione) restano senza pratica.
 
 Ogni risposta del fornitore fuori dall'esito riuscito (2xx) è un errore, in ogni passo dell'invio e della verifica: caricamento del PDF, preparazione, invio della busta, stato della busta, elenco e scaricamento dei file. Lo è anche una risposta riuscita senza il dato atteso: un caricamento senza identificativo del file, un invio senza identificativo della busta. Se il fornitore non risponde (rete, tempo scaduto) il codice registrato è 0.
+
+Prima di ogni chiamata si controlla la configurazione del fornitore: senza indirizzo del servizio o senza token di accesso la chiamata non parte e l'operazione si ferma con "eSignAnyWhere: indirizzo del servizio non configurato (URL_BASE)." o "eSignAnyWhere: token di accesso non configurato (AUTH_TOKEN).", così il PDF del contratto non esce verso il fornitore. La prova di connessione, se il fornitore rifiuta, riporta il codice HTTP e la risposta del servizio invece di un errore generico (dal 03.12.2026).
+
+### Scenario: token mancante
+- **Dato** un ente con il fornitore attivo e il token di accesso vuoto
+- **Quando** si invia una pratica approvata
+- **Allora** l'invio si ferma con "eSignAnyWhere: token di accesso non configurato (AUTH_TOKEN)." e il fornitore non viene chiamato
 
 Oltre al registro sul database, ogni chiamata passa dal registro comune su disco (`RegistroApi.ini` accanto al programma, sezione `[ESIGN]`), con richiesta, risposta e tempi; per i contratti si tengono le sole chiamate fallite, pochi giorni. Il token di accesso vi compare mascherato. Il contenuto delle risposte non finisce più nel registro diagnostico del programma.
 

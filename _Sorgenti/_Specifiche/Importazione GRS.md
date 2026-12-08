@@ -1,8 +1,8 @@
 ---
 area: Importazione GRS
 progetto: Gesty
-aggiornato: 2026-12-07
-rilascio: Ticket_Gesty/383 - Nuova funzionalità per la gestione delle giornate di chiusur/001
+aggiornato: 2026-12-08
+rilascio: OUT/20261208-attivita-rinviate-gesty-278-263/004
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -25,7 +25,7 @@ Le regole stanno quasi tutte nel database: procedure `GRS_IMPORT_FILES_ADD`, `GR
 
 **Fuori da quest'area**, con una specifica propria: le presenze degli allievi in sé (stati, minuti, "Calcolare", registro, firma), in *Presenze allievi e registro*; il rilevamento delle ore dei docenti, in `Rilevamento ore.md` (qui compare solo quello che l'importazione genera); l'invio a SIUF, il blocco dei periodi trasmessi, la sezione e il codice fiscale del docente nel tracciato, il controllo giornaliero di importazioni e invii, in *Trasmissione a SIUF*; le importazioni Untis e OmniaTime, in un'altra bozza; i riepiloghi del sostegno (ticket 233).
 
-**Origine.** Ricavata il 2026-10-30 dal database master `GESTY` (fotografia dei metadati delle 13:19 dello stesso giorno), dai sorgenti in `SRC\Gesty_Group\_Sorgenti` (`dmGRS.pas`, `frmGRS.pas`) e dal dizionario LZ in `SRC\Gesty_Group\LZ` (modulo `GRS`), e dalle preanalisi dei ticket 83, 127, 166, 167, 182, 191, 206, 215, 216, 228, 233, 237, 259, 260, 271, 275, 307. Il ticket 171 non ha una preanalisi: il difetto dei codocenti non contati è la voce R-171, già consegnata. Dove una regola viene solo da un ticket e non è stata riletta sul codice, il requisito cita il ticket.
+**Origine.** Ricavata il 2026-10-30 dal database master `GESTY` (fotografia dei metadati delle 13:19 dello stesso giorno), dai sorgenti in `SRC\Gesty_Group\_Sorgenti` (`dmGRS.pas`, `frmGRS.pas`) e dal dizionario LZ in `SRC\Gesty_Group\LZ` (modulo `GRS`), e dalle preanalisi dei ticket 83, 127, 166, 167, 182, 191, 206, 215, 216, 228, 233, 237, 259, 260, 271, 275, 307. Il ticket 171 non ha una preanalisi: il difetto dei codocenti non contati è la voce R-171, già consegnata. Aggiornata il 2026-12-08 con il ticket 321 (GESTY-GRS-021, in produzione dal 04.11.2026). Dove una regola viene solo da un ticket e non è stata riletta sul codice, il requisito cita il ticket.
 
 ## GESTY-GRS-001 File che si importano
 Dalla sezione GRS si importano tre tracciati, con colonne in ordine fisso e la prima riga d'intestazione saltata:
@@ -293,7 +293,7 @@ Un file si può rielaborare ("Elabora") quante volte serve, per esempio dopo ave
 - **Allora** la sua riga viene elaborata, le altre restano come erano
 
 ## GESTY-GRS-021 Eliminazione di un file e di quello che ha prodotto
-"Elimina" toglie, dopo due conferme, il file con le sue righe e quello che ha generato e che nessun altro file usa: presenze collettive, lezioni create dal file rimaste senza presenze e non nate da un'importazione dell'orario, rilevamenti, presenze e ore di sostegno con il loro rilevamento, presenze di formazione interna. Le lezioni nate da un'importazione dell'orario tornano al docente dell'orario, con il suo incarico. Una sola presenza nata da un file non si cancella da sola: si cancella l'intero file (DIV-PRE-8, che vale identica per il sostegno, ticket 275).
+"Elimina" toglie, dopo due conferme, il file con le sue righe e quello che ha generato e che nessun altro file usa: presenze collettive, lezioni create dal file rimaste senza presenze e non nate da un'importazione dell'orario, rilevamenti, presenze e ore di sostegno con il loro rilevamento, presenze di formazione interna. Le lezioni nate da un'importazione dell'orario tornano al docente dell'orario, con il suo incarico. Se la stessa lezione compare in più importazioni dell'orario (Untis o altri file), vale il docente dell'importazione più recente; prima l'eliminazione si fermava con l'errore "multiple rows in singleton select" (ticket 321, decisione del 04.11.2026). Una sola presenza nata da un file non si cancella da sola: si cancella l'intero file (DIV-PRE-8, che vale identica per il sostegno, ticket 275).
 
 ### Scenario: file sbagliato
 - **Dato** un file elaborato che ha creato sei lezioni nuove con le loro presenze

@@ -1,8 +1,8 @@
 ---
 area: Trasmissione a SIUF
 progetto: Gesty
-aggiornato: 2026-12-07
-rilascio: Ticket_Gesty/362 - CF Docente Tirocinio E Formazione Interna SIUF/001
+aggiornato: 2026-12-08
+rilascio: OUT/20261208-attivita-rinviate-gesty-278-263/004
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -25,7 +25,7 @@ Le regole stanno in due posti. La scelta delle righe da trasmettere è nel datab
 
 **Fuori da quest'area**, con una specifica propria: le presenze degli allievi in sé (stati, minuti, registro, blocco del registro firmato, generazione delle presenze d'ufficio), nella bozza in corso *Presenze allievi e registro*. Qui compare solo ciò che decide se una presenza parte, come parte e quando non si può più toccare. Fuori anche le importazioni GRS da ClasseViva, Untis e OmniaTime (qui compare solo l'importazione del registro SIUF, che usa lo stesso percorso di elaborazione), il rilevamento ore dei docenti (`Rilevamento ore.md`) e l'esportazione in foglio elettronico verso il GRS. Le presenze di tirocinio già trasmesse sono già descritte in GESTY-TIR-020 di `Tirocini.md`: qui si richiama la regola, non si ripete.
 
-**Origine.** Ricavata il 2026-10-30 dal database master `GESTY` (fotografia dei metadati dello stesso giorno), dai sorgenti in `SRC\Gesty_Group\_Sorgenti` e dal dizionario LZ in `SRC\Gesty_Group\LZ`, e dalle preanalisi dei ticket 56, 81, 93, 98, 100, 110, 126, 152, 179, 186, 189, 191, 228, 230, 251; aggiornata il 2026-12-03 con il ticket 382 e l'allegato A del decreto GRS n. 10848, e il 2026-12-07 con il ticket 383 e la comunicazione dello Staff IeFP del 30/11/2026 sulle chiusure e con il ticket 362 e il comunicato regionale del 23/11/2026 sul codice fiscale docente di tirocinio e formazione interna. Dove una regola viene solo da un ticket o dalla risposta di AT SIUF e non è verificabile sul codice, il requisito cita il ticket.
+**Origine.** Ricavata il 2026-10-30 dal database master `GESTY` (fotografia dei metadati dello stesso giorno), dai sorgenti in `SRC\Gesty_Group\_Sorgenti` e dal dizionario LZ in `SRC\Gesty_Group\LZ`, e dalle preanalisi dei ticket 56, 81, 93, 98, 100, 110, 126, 152, 179, 186, 189, 191, 228, 230, 251; aggiornata il 2026-12-03 con il ticket 382 e l'allegato A del decreto GRS n. 10848, e il 2026-12-07 con il ticket 383 e la comunicazione dello Staff IeFP del 30/11/2026 sulle chiusure e con il ticket 362 e il comunicato regionale del 23/11/2026 sul codice fiscale docente di tirocinio e formazione interna, e il 2026-12-08 con il controllo sulle lezioni già trasmesse della voce R-097 (GESTY-SIU-017), in produzione dal 03.12.2026. Dove una regola viene solo da un ticket o dalla risposta di AT SIUF e non è verificabile sul codice, il requisito cita il ticket.
 
 ## GESTY-SIU-001 Chi invia e che cosa parte
 Il comando "Invia SIUF" della sezione GRS è visibile e utilizzabile solo da chi ha l'autorizzazione "SIUF - Cooperazione Applicativa" (`Gesty_Authorizations.SIUF_COOPERAZIONE_APPLICATIVA`). Parte l'intero contenuto della vista su cui si preme il comando, nel periodo e con i filtri di progetto, corso e studente impostati: non le sole righe selezionate. Prima di partire Gesty chiede conferma indicando ambiente (Test o Produzione), ente e periodo "dal ... al ..." del filtro. Le viste da cui si invia sono "Export Completo" (`GRS.ExportGRS`, tutti i rami insieme) e le viste di aula, PIP e sostegno (ticket 251); il tirocinio parte solo da "Export Completo".
@@ -298,7 +298,14 @@ Un giorno è **trasmesso** per un progetto quando nel registro degli invii esist
 - **Allora** non lo è
 
 ## GESTY-SIU-017 Presenze di un periodo trasmesso
-Su un giorno trasmesso, inserire, modificare o cancellare presenze di aula, PIP, formazione interna e sostegno richiede l'autorizzazione `SIUF.ModificaPresenzeTrasmesse`, concessa su valutazione dai responsabili dell'ente (ticket 100, 251). Per l'aula sono escluse le ore non svolte, che non arrivano a SIUF (ticket 237). Il tirocinio segue GESTY-TIR-020: inserimento sempre libero, modifica e cancellazione controllate per tipologia. Il controllo vale per ogni canale di scrittura: maschere, importazioni GRS e SIUF, generazioni automatiche. Le lezioni dell'orario (`ORARIO`) non hanno questo controllo (ticket 237, R-097).
+Su un giorno trasmesso, inserire, modificare o cancellare presenze di aula, PIP, formazione interna e sostegno richiede l'autorizzazione `SIUF.ModificaPresenzeTrasmesse`, concessa su valutazione dai responsabili dell'ente (ticket 100, 251). Per l'aula sono escluse le ore non svolte, che non arrivano a SIUF (ticket 237). Il tirocinio segue GESTY-TIR-020: inserimento sempre libero, modifica e cancellazione controllate per tipologia. Il controllo vale per ogni canale di scrittura: maschere, importazioni GRS e SIUF, generazioni automatiche.
+
+Dal 03.12.2026 (voce R-097, rilascio `OUT/20261203-attivita-rinviate-gesty-097-254-135-152/002`, trigger `ORARIO_CHECK_SIUF`) la stessa autorizzazione serve anche per le lezioni dell'orario (`ORARIO`) di un giorno trasmesso, quando la lezione è svolta e ha presenze: cancellarla, annullarla o cambiare un dato che finisce nel tracciato (progetto, corso, docente, codocente, materia, contenuti, tipologia, data, orari, sede, o l'incarico se cambia il codice fiscale del docente trasmesso). Se la lezione passa a un altro progetto o giorno, conta anche la destinazione. Le lezioni non svolte o senza presenze e la sola firma del registro restano libere. Prima le lezioni non avevano questo controllo (ticket 237).
+
+### Scenario: lezione trasmessa annullata
+- **Dato** una lezione svolta del 15/10 con presenze, giorno trasmesso, e un utente senza `SIUF.ModificaPresenzeTrasmesse`
+- **Quando** segna la lezione come non svolta
+- **Allora** il salvataggio si ferma con l'errore di autorizzazione `SIUF.ModificaPresenzeTrasmesse`
 
 ### Scenario: correzione di un'assenza già trasmessa
 - **Dato** un'assenza del 15/10, giorno trasmesso, e un utente senza `SIUF.ModificaPresenzeTrasmesse`

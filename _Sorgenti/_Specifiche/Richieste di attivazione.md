@@ -1,8 +1,8 @@
 ---
 area: Richieste di attivazione
 progetto: Gesty
-aggiornato: 2026-10-30
-rilascio: OUT/20261030-specifiche-vive-dei-progetti/008
+aggiornato: 2026-12-08
+rilascio: OUT/20261208-attivita-rinviate-gesty-278-263/004
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -23,7 +23,7 @@ Questa specifica descrive le regole che Gesty rispetta quando si chiede di attiv
 
 **Fuori da quest'area**, con una specifica propria quando un lavoro le toccherà: candidature (`CANDIDATURE_GENERA_RISORSA`), inserimento manuale di una persona o di un'azienda dalla scheda Risorse, gestione degli inquadramenti e degli incarichi dopo la generazione, invio dei documenti alla firma elettronica.
 
-**Origine.** Ricavata il 2026-10-30 dal codice del database master (fotografia dei metadati del 2026-10-30), dai sorgenti in `SRC` e dal dizionario `GESTY.LZ` dello stesso giorno, con i conteggi letti sul database CAPAC (fotografia del 2026-10-24) e le preanalisi dei ticket 39, 107, 132, 223, 236. Ogni regola è stata riletta sul codice; dove la fonte è solo un ticket, il requisito lo dice.
+**Origine.** Ricavata il 2026-10-30 dal codice del database master (fotografia dei metadati del 2026-10-30), dai sorgenti in `SRC` e dal dizionario `GESTY.LZ` dello stesso giorno, con i conteggi letti sul database CAPAC (fotografia del 2026-10-24) e le preanalisi dei ticket 39, 107, 132, 223, 236. Ogni regola è stata riletta sul codice; dove la fonte è solo un ticket, il requisito lo dice. Aggiornata il 2026-12-08 con le correzioni già in produzione: rilascio `OUT/20261117-richieste-attivazione-difetti-netti/001` (DIV-ATT-3 e DIV-ATT-4 corrette, DIV-ATT-6 ridotta; GESTY-ATT-006 e 008) e rilascio `OUT/20261122-collaudo-capac-dati-ticket-341/002` (data di fine validità degli allegati, ticket 341; GESTY-ATT-008).
 
 ## GESTY-ATT-001 Chi vede le richieste
 Un utente vede le richieste di cui è il richiedente (la risorsa collegata al suo utente) e, se ha almeno una delle autorizzazioni `RichiesteAttivazione.Inserimento`, `RichiesteAttivazione.Valutazione`, `RichiesteAttivazione.Approvazione`, vede tutte le richieste. Il filtro sta nella vista, quindi vale per ogni elenco, per la procedura guidata e per le stampe che la usano.
@@ -106,7 +106,12 @@ Prima di proseguire la procedura controlla il codice fiscale e la partita IVA (p
 - **Allora** compare "Partita Iva non specificato per l'azienda."
 
 ## GESTY-ATT-006 Richiesta già presente per la stessa persona
-Se esiste già una richiesta con lo stesso codice fiscale, la procedura non ne crea una seconda: riapre quella esistente, la riporta a Inserita e ne aggiorna richiedente, esigenza e data della richiesta (oggi). Gli altri dati restano quelli già scritti e si correggono nelle pagine successive.
+Se esiste già una richiesta con lo stesso codice fiscale, la procedura non ne crea una seconda: riapre quella esistente, la riporta a Inserita e ne aggiorna richiedente, esigenza e data della richiesta (oggi). Gli altri dati restano quelli già scritti e si correggono nelle pagine successive. Se nessuna richiesta ha quel codice fiscale e la partita IVA è indicata, si cerca una richiesta con la stessa partita IVA e, se ce ne sono più di una, si riapre la più recente (dal 17.11.2026, rilascio `OUT/20261117-richieste-attivazione-difetti-netti/001`; prima la ricerca per partita IVA non partiva mai). La ricerca per codice fiscale legge ancora un valore singolo (DIV-ATT-6).
+
+### Scenario: azienda già richiesta con un altro codice fiscale
+- **Dato** una richiesta di tipo azienda con partita IVA 01234567890 e codice fiscale 01234567890
+- **Quando** si avvia una nuova richiesta con la stessa partita IVA e un codice fiscale diverso
+- **Allora** si riapre la richiesta esistente invece di crearne una seconda
 
 ### Scenario: reinserimento di una richiesta respinta
 - **Dato** una richiesta respinta per il codice fiscale RSSMRA80A01F205X
@@ -122,9 +127,23 @@ I dati obbligatori dipendono dal tipo (`RICHIESTE_ATTIV_CAMPI_NOT_NULL`): per tu
 - **Allora** sesso, data di nascita, comune, stato di nascita e cittadinanza sono già compilati
 
 ## GESTY-ATT-008 Allegati obbligatori
-La procedura guidata non si chiude con Fine finché mancano gli allegati richiesti (`RICHIESTE_ATTIV_VERIFICA_ALLEG`), e li elenca ("Mancano i seguenti allegati: ..."). Ogni allegato deve avere il tipo. Quali tipi servono lo dice la tabella dei tipi di allegato (`ZZ_TIPO_ALLEGATI`): quelli per le persone, quelli in più per le persone che hanno bisogno del permesso di soggiorno, quelli per le aziende, quelli per il casellario giudiziario quando è stato fornito un certificato o una dichiarazione. Gli allegati di una richiesta annullata con Annulla non restano, perché la procedura lavora in una transazione sola che si conferma solo con Fine.
+La procedura guidata non si chiude con Fine finché mancano gli allegati richiesti (`RICHIESTE_ATTIV_VERIFICA_ALLEG`), e li elenca ("Mancano i seguenti allegati: ..."). Ogni allegato deve avere il tipo. Quali tipi servono lo dice la tabella dei tipi di allegato (`ZZ_TIPO_ALLEGATI`): quelli per le persone, quelli in più per le persone che hanno bisogno del permesso di soggiorno, quelli per le aziende, quelli per il casellario giudiziario quando è stato fornito un certificato o una dichiarazione. I tipi per il casellario si aggiungono agli altri, non li sostituiscono: con casellario `C` o `D` servono gli allegati normali più quelli del casellario, con `O`, `N` o vuoto solo quelli normali. Per chi ha bisogno del permesso di soggiorno ("Permesso di soggiorno richiesto", `PERMESSO_DI_SOGGIORNO_RICHIESTO`) il valore si salva come lo indica l'utente, e se non è indicato vale "no". Gli allegati di una richiesta annullata con Annulla non restano, perché la procedura lavora in una transazione sola che si conferma solo con Fine.
 
-Nella configurazione di CAPAC servono per le persone curriculum, scheda fiscale e codice fiscale; per le aziende visura camerale, scheda fiscale e consenso al trattamento (ticket 223). Le regole sul permesso di soggiorno e sul casellario non scattano mai (DIV-ATT-3, DIV-ATT-4).
+Un allegato già caricato, di un tipo che chiede la data di fine validità (`ZZ_TIPO_ALLEGATI.DATA_SCADENZA_OBBLIGATORIA`, per esempio la carta d'identità), blocca Fine come un allegato mancante finché la data non è indicata: compare nell'elenco con "(indicare la data di scadenza del documento)". La regola vale solo per gli allegati presenti: un tipo che non è fra quelli richiesti non diventa obbligatorio (ticket 341, GESTY-STA-023).
+
+Nella configurazione di CAPAC servono per le persone curriculum, scheda fiscale e codice fiscale; per le aziende visura camerale, scheda fiscale e consenso al trattamento (ticket 223). A CAPAC nessun tipo è marcato per il casellario.
+
+Fino al 17.11.2026 (rilascio `OUT/20261117-richieste-attivazione-difetti-netti/001`) le regole sul permesso di soggiorno e sul casellario non scattavano mai: il flag del permesso non si salvava, e con casellario `C` o `D` si chiedevano solo i tipi del casellario e nessun altro allegato (a CAPAC 98 persone e 3 aziende).
+
+### Scenario: casellario fornito
+- **Dato** una richiesta di tipo persona con casellario `C`, senza curriculum
+- **Quando** si preme Fine
+- **Allora** l'elenco degli allegati mancanti comprende "CURRICULUM VITAE", oltre agli eventuali tipi del casellario
+
+### Scenario: carta d'identità senza data
+- **Dato** una richiesta con tutti gli allegati richiesti e una carta d'identità allegata senza data di fine validità
+- **Quando** si preme Fine
+- **Allora** compare "Mancano i seguenti allegati:" con la carta d'identità seguita da "(indicare la data di scadenza del documento)"
 
 ### Scenario: curriculum mancante
 - **Dato** una richiesta di tipo persona con scheda fiscale e codice fiscale allegati, senza curriculum
@@ -247,10 +266,8 @@ Punti in cui il codice di oggi non mantiene ciò che i requisiti dicono, in cui 
 |---|---|---|
 | DIV-ATT-1 | Il reinserimento (GESTY-ATT-006) riapre la richiesta con lo stesso codice fiscale in qualunque stato e la riporta a Inserita. Il controllo `RICHIESTE_ATTIVAZIONE_BU0` scatta solo quando il nuovo stato è Approvata e `RICHIESTE_ATTIVAZIONE_BI0` solo sull'inserimento: riportare a Inserita non chiede nessuna autorizzazione | Un utente con la sola autorizzazione di inserimento può riportare indietro una richiesta approvata e non ancora generata, senza avviso. Oggi su CAPAC non ce ne sono (0 approvate senza risorsa), ma il caso esiste fra l'approvazione e la generazione |
 | DIV-ATT-2 | Il reinserimento non svuota data di approvazione, esiti e data limite. All'approvazione successiva, se la data di attivazione è vuota, `ApprovaRichiestaAttivazione` usa la vecchia data di approvazione, cioè il giorno del respingimento, prima della data limite e di oggi | Una persona respinta e poi riproposta può essere attivata con la data del vecchio respingimento, anche mesi prima |
-| DIV-ATT-3 | "Permesso di soggiorno richiesto" (`PERMESSO_DI_SOGGIORNO_RICHIESTO`) è nascosto nella procedura guidata e visibile nella scheda di convalida, ma il trigger della vista `RICHIESTE_ATTIV_ELENCO_BIUD0` non lo scrive né in inserimento né in modifica | Il valore resta sempre falso (CAPAC: 1.677 richieste su 1.677): gli allegati previsti per chi ha bisogno del permesso non vengono mai chiesti e il collaboratore generato nasce sempre senza il flag. Chi lo spunta in convalida lo vede sparire al salvataggio |
-| DIV-ATT-4 | In `RICHIESTE_ATTIV_VERIFICA_ALLEG` la condizione sul casellario è un'uguaglianza (`RICHIESTE_CASELLARIO_GIUDIZIARIO = (CASELLARIO IN ('C','D'))`), non "anche questi se fornito": con certificato o dichiarazione restano richiesti solo i tipi marcati per il casellario | A CAPAC nessun tipo è marcato per il casellario: per le richieste con casellario C o D non è richiesto **nessun** allegato, nemmeno curriculum o visura (oggi 98 persone e 3 aziende); con casellario O o N il casellario non è mai richiesto |
 | DIV-ATT-5 | Al passaggio dalla pagina degli allegati la procedura guidata verifica gli allegati e prova a restare sulla pagina assegnando `ANewPage`, che però arriva per valore: il passaggio avviene lo stesso | L'avviso compare ma la procedura va avanti; il blocco vero c'è solo su Fine (GESTY-ATT-008), dove l'utente lo scopre a lavoro finito |
-| DIV-ATT-6 | In `RICHIESTE_ATTIV_CHECK_COD_FISC` la ricerca della richiesta già presente per partita IVA non si esegue mai: la prima ricerca restituisce -1 e non nullo, e la seconda parte solo se il valore è nullo. La ricerca per codice fiscale è inoltre a valore singolo | Un'azienda già richiesta con un codice fiscale diverso ma la stessa partita IVA genera una seconda richiesta. Con due richieste per lo stesso codice fiscale la procedura si fermerebbe con l'errore di Firebird "multiple rows in singleton select": a CAPAC i codici fiscali con più richieste sono 28, oggi mascherati perché la persona è già nel personale e il controllo precedente si ferma prima |
+| DIV-ATT-6 | Ridotta dal rilascio `OUT/20261117-richieste-attivazione-difetti-netti/001`, che ha fatto partire la ricerca per partita IVA (GESTY-ATT-006). Resta che in `RICHIESTE_ATTIV_CHECK_COD_FISC` la ricerca della richiesta già presente per codice fiscale è a valore singolo | Con due richieste per lo stesso codice fiscale la procedura si fermerebbe con l'errore di Firebird "multiple rows in singleton select": a CAPAC i codici fiscali con più richieste sono 28, oggi mascherati perché la persona è già nel personale e il controllo precedente si ferma prima |
 | DIV-ATT-7 | Il controllo di duplicato della persona è diverso nei due momenti: la procedura guidata rifiuta lo stesso codice fiscale (dal 06/06/2024, partita IVA a parte), la generazione solo lo stesso codice fiscale **con** la stessa partita IVA. Il ticket 223 descrive il controllo delle aziende come "codice fiscale già presente", mentre il codice chiede codice fiscale e partita IVA uguali | Una persona inserita a mano fra approvazione e generazione con una partita IVA diversa non ferma la generazione. Un'azienda con lo stesso codice fiscale e partita IVA diversa (o mancante) passa il controllo |
 | DIV-ATT-8 | L'avviso sull'e-mail (GESTY-ATT-009) è agganciato solo ai dataset `Richieste_Attivazione` e `RichiesteDaApprovare` del modulo Richieste Attivazione, non alla procedura guidata (dove l'e-mail si scrive), né agli elenchi da validare e da generare. La nota al cliente del ticket 107 dice che il programma "avvisa subito" | Chi inserisce la richiesta non vede l'avviso; lo vede solo chi corregge l'e-mail in approvazione. Va verificato sul banco se nell'elenco generale l'e-mail è modificabile |
 | DIV-ATT-9 | L'azione "Ricopia allegati nella risorsa" sta sugli allegati dell'elenco da generare, che contiene solo richieste senza risorsa: `RICHIESTE_ATTIV_COPIA_FILE` e `RICHIESTE_ATTIV_FILE_DA_COPIARE` escono subito quando la risorsa manca | L'azione non copia mai nulla, ma chiude con "File copiati." |
