@@ -592,17 +592,47 @@ end;
 
 procedure TFrameCalendarioAule.SchedulerDblClick(Sender: TObject);
 var
-  IdOrario: Integer;
+  params: TEventoParams;
+  TipoEvento: TSchedulerTipoEvento;
+  CampoId: string;
+  Id: Variant;
 begin
   inherited;
 
-  if Scheduler.SelectedEventCount > 0 then
-  begin
-    IdOrario := Scheduler.SelectedEvents[0].GetCustomFieldValueByName('ID_ORARIO');
+  if Scheduler.SelectedEventCount = 0 then
+    exit;
 
-    if IdOrario <> -1 then
-      dmCalendarioAule.CalendarioAule.ApriOrario(IdOrario);
+  // come nel prospetto (treeDblClick): la scheda si sceglie dal tipo di evento e si apre con
+  // SchedulerTools.ApriEvento. Prima si apriva sempre la scheda Orario con ApriOrario, che
+  // andava in errore ("Parametro 'ID_ORARIO' non trovato") anche sulle lezioni
+  TipoEvento := TSchedulerTipoEvento.FromString(VarToStr(Scheduler.SelectedEvents[0].GetCustomFieldValueByName('SCHEDULER_TIPO_EVENTO')));
+
+  case TipoEvento of
+    teOrarioLezione:
+      CampoId := 'ID_ORARIO';
+    teRiunione:
+      CampoId := 'ID_RIUNIONE';
+    tePrenotazioneAule:
+      CampoId := 'ID_PRENOTAZIONE_AULA';
+    teInagibilitaAula:
+      CampoId := 'ID_INAGIBILITA_AULA';
+    teChiusuraSede:
+      CampoId := 'ID_GIORNO_CHIUSURA';
+  else
+    exit;
   end;
+
+  Id := Scheduler.SelectedEvents[0].GetCustomFieldValueByName(CampoId);
+
+  if VarIsNull(Id) or (Id <= 0) then
+    exit;
+
+  params.Init;
+  params.TipoEvento := TipoEvento;
+  params.id := Id;
+
+  if SchedulerTools.ApriEvento(params) then
+    LoadCalendario;
 end;
 
 procedure TFrameCalendarioAule.Stampa;

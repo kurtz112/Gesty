@@ -96,7 +96,6 @@ inherited FrameCalendarioAule: TFrameCalendarioAule
       OptionsView.WorkStart = 0.291666666666666700
       OptionsView.WorkFinish = 0.999305555555555600
       ResourceNavigator.Visibility = snvNever
-      Storage = CalendarioDocenti.cxSchedulerStorage
       TabOrder = 4
       Visible = False
       OnDblClick = SchedulerDblClick
@@ -107,7 +106,7 @@ inherited FrameCalendarioAule: TFrameCalendarioAule
     object labelAula: TcxLabel
       Left = 10000
       Top = 10000
-      Caption = 'Docente: '
+      Caption = 'Aula: '
       ParentFont = False
       Style.Font.Charset = DEFAULT_CHARSET
       Style.Font.Color = clWindowText
@@ -416,7 +415,7 @@ inherited FrameCalendarioAule: TFrameCalendarioAule
     PreviewOptions.Caption = 'Anteprima'
     PreviewOptions.WindowState = wsMaximized
     PreviewOptions.PreviewBoundsRect = {00000000000000000004000020030000}
-    PrintTitle = 'Calendario Docenti'
+    PrintTitle = 'Calendario Aule'
     Version = 0
     Left = 200
     Top = 296
@@ -469,9 +468,9 @@ inherited FrameCalendarioAule: TFrameCalendarioAule
       PrinterPage.PageSize.Y = 297000
       PrinterPage._dxMeasurementUnits_ = 0
       PrinterPage._dxLastMU_ = 2
-      ReportDocument.Caption = 'Calendario Docente'
+      ReportDocument.Caption = 'Calendario Aula'
       ReportDocument.Creator = 'Gesty'
-      ReportTitle.Text = 'ReportTitle aaaaaaaaa'
+      ReportTitle.Text = 'Calendario Aula'
       TimeFormat = 0
       PrintRange.TimePrintFrom = 0.291666666666666700
       PrintRange.TimePrintTo = 0.999305555555555600
