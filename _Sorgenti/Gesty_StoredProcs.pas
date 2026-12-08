@@ -26104,6 +26104,32 @@ TSP_sia_Riepilogo_Residui = class (TzStoredProc)
     property Anomalie: TNullableString read fAnomalie;
 end;
 
+[TStoredProcedure('SIUF_CODICE_FISCALE_TUTOR')]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_siuf_Codice_Fiscale_Tutor = class (TzStoredProc)
+  private
+    fTipologia: TNullableString;
+    fCodice_Fiscale_Docente: TNullableString;
+    fDocente_Facoltativo: TNullableBoolean;
+    fCodice_Fiscale_Da_Inviare: TNullableString;
+  private
+    property Docente_Facoltativo_internal: TNullableBoolean read fDocente_Facoltativo write fDocente_Facoltativo;
+    property Codice_Fiscale_Da_Inviare_internal: TNullableString read fCodice_Fiscale_Da_Inviare write fCodice_Fiscale_Da_Inviare;
+  public
+    //
+    [TParamAttribute('TIPOLOGIA', ptInput, False)]
+    property Tipologia: TNullableString read fTipologia write fTipologia;
+    //
+    [TParamAttribute('CODICE_FISCALE_DOCENTE', ptInput, False)]
+    property Codice_Fiscale_Docente: TNullableString read fCodice_Fiscale_Docente write fCodice_Fiscale_Docente;
+    //
+    [TParamAttribute('DOCENTE_FACOLTATIVO', ptOutput, False)]
+    property Docente_Facoltativo: TNullableBoolean read fDocente_Facoltativo;
+    //
+    [TParamAttribute('CODICE_FISCALE_DA_INVIARE', ptOutput, False)]
+    property Codice_Fiscale_Da_Inviare: TNullableString read fCodice_Fiscale_Da_Inviare;
+end;
+
 [TStoredProcedure('SIUF_COOPERAZIONE_APPLICATIVA_CONFIG_GET')]
 {$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
 TSP_siuf_Cooperazione_Applicativa_Config_Get = class (TzStoredProc)
