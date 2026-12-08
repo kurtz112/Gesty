@@ -229,6 +229,7 @@ type
   private
     procedure AggiornaCalendario;
     procedure RiSelezionaAule;
+    procedure viewSlotLiberiShowCard(Sender: TObject; Inserting: boolean);
   protected
     procedure CreateDataModule; override;
     procedure DestroyDataModule; override;
@@ -318,6 +319,9 @@ begin
   // Tools.AddFiltroSede(viewSelezionaAule, PrenotazioniAule.ElencoAule);
 
   viewSlotLiberi.zDataSet := PrenotazioniAule.SlotLiberi;
+  // il doppio clic sulla griglia apre la scheda della view (OnShowCard), non OnDblClick:
+  // senza gestore si apriva la scheda generica dello slot invece della prenotazione
+  viewSlotLiberi.OnShowCard := viewSlotLiberiShowCard;
   viewRiepilogoOccupazioni.zDataSet := PrenotazioniAule.RiepilogoOccupazioni;
 
   FrameScheduler.Scheduler.OptionsView.ShowEventsWithoutResource := True;
@@ -565,6 +569,14 @@ procedure TFormPrenotazioniAule.viewSlotLiberiDblClick(Sender: TObject);
 begin
   inherited;
   PrenotaAula.Execute;
+end;
+
+procedure TFormPrenotazioniAule.viewSlotLiberiShowCard(Sender: TObject; Inserting: boolean);
+begin
+  // doppio clic (o Modifica) su uno slot libero: si prenota l'aula in quell'orario,
+  // come prevede la specifica Aule e prenotazioni
+  if not Inserting then
+    PrenotaAula.Execute;
 end;
 
 procedure TFormPrenotazioniAule.edAulaKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);

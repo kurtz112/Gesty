@@ -291,7 +291,9 @@ begin
   params.Data := SlotLiberi.FieldByName('DATA').Value;
   params.OraInizio := SlotLiberi.FieldByName('ORA_INIZIO').Value;
   params.OraFine := SlotLiberi.FieldByName('ORA_FINE').Value;
-  params.Aula := SlotLiberi.ParamByName('PARAM_AULA').Value; // Param non Field
+  // l'aula e' quella della riga scelta: il parametro PARAM_AULA e' vuoto quando si
+  // cerca per sede, e la scheda si apriva senza aula
+  params.Aula := SlotLiberi.FieldByName('AULA').AsString;
 
   result := SchedulerTools.ApriEvento(params);
 end;
