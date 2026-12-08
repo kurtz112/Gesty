@@ -220,7 +220,7 @@ begin
   if Blocca then
     msg := 'Si desidera bloccare nuovamente le presenze di questa giornata?'
   else
-    msg := 'Si desidera sbloccare le presenze di questa giornata?' + sLineBreak + 'Sar�''possibile modificarle fino al blocco successivo.';
+    msg := 'Si desidera sbloccare le presenze di questa giornata?' + sLineBreak + 'Sar' + #224 + ' possibile modificarle fino al blocco successivo.';
 
   if not ConfirmYesNo(msg) then
     exit;

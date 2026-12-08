@@ -592,7 +592,9 @@ begin
   if not DataSet.FieldByName('GRS').AsBoolean then
     exit; // sui progetti senza GRS il campo resta vuoto, come fa il trigger
 
-  Ordinamentale := (Sender.AsString = 'IeFP 2° ciclo') or
+  // il file e' senza BOM: il compilatore legge i letterali come ANSI e il simbolo di grado
+  // scritto per esteso non coincideva mai col valore del campo (canale EOB invece di ORD)
+  Ordinamentale := (Sender.AsString = 'IeFP 2' + #176 + ' ciclo') or
                    (Sender.AsString = 'Superiore') or
                    (Sender.AsString = 'Apprendistato');
 

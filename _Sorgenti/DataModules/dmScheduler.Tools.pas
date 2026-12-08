@@ -1436,7 +1436,7 @@ end;
 
 procedure TSchedulerTools.ExportToOutlook(Scheduler: TcxScheduler; const FileName: string);
 const
-  header = '"Oggetto","Data inizio","Ora inizio","Data fine","Ora fine","Giornata intera","Promemoria attivato/disattivato","Data promemoria","Ora promemoria","Organizzatore riunione","Partecipanti necessari","Partecipanti facoltativi","Risorse riunione","Categorie","Dati fatturazione","Descrizione","Indennit� trasferta","Luogo","Mostra ora come","Priorit�","Privato","Riservatezza"';
+  header = '"Oggetto","Data inizio","Ora inizio","Data fine","Ora fine","Giornata intera","Promemoria attivato/disattivato","Data promemoria","Ora promemoria","Organizzatore riunione","Partecipanti necessari","Partecipanti facoltativi","Risorse riunione","Categorie","Dati fatturazione","Descrizione","Indennit' + #224 + ' trasferta","Luogo","Mostra ora come","Priorit' + #224 + '","Privato","Riservatezza"';
 var
   exportFunc: TFunc<TcxSchedulerEvent, string>;
 

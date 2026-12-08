@@ -250,7 +250,7 @@ begin
     tePrenotazioneAule:
       Result := 'Prenotazione Aule';
     teInagibilitaAula:
-      Result := 'Inagibilità Aula';
+      Result := 'Inagibilit' + #224 + ' Aula';
     teChiusuraSede:
       Result := 'Chiusura Sede';
     tePresenzaPersonale:
@@ -258,7 +258,7 @@ begin
     teScadenza:
       Result := 'Scadenze';
     teAttivitaFuoriSede:
-      Result := 'Attività Fuori Sede';
+      Result := 'Attivit' + #224 + ' Fuori Sede';
   end;
 end;
 
