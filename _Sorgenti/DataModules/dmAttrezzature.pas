@@ -15,6 +15,7 @@ type
   private
   protected
     procedure Risorse_DotazioniAfterPost(DataSet: TDataSet);
+    procedure AttrezzatureAfterPost(DataSet: TDataSet);
     procedure AfterCreateDataSet(Const DataSetName: string; DataSet: TzFbDataSet); override;
   public
     procedure InviaMail;
@@ -34,12 +35,25 @@ uses
 { TAttrezzature }
 
 procedure TAttrezzature.AfterCreateDataSet(Const DataSetName: string; DataSet: TzFbDataSet);
-var
-  Field: TField;
 begin
   inherited;
   if SameText(DataSetName, 'Risorse_Dotazioni') then
-    DataSet.AfterPost := Risorse_DotazioniAfterPost;
+    DataSet.AfterPost := Risorse_DotazioniAfterPost
+  else if SameText(DataSetName, 'Attrezzature') then
+    DataSet.AfterPost := AttrezzatureAfterPost;
+end;
+
+// ZC 08.12.2026: dopo il salvataggio rilegge la riga dalla vista ATTREZZATURE_ELENCO.
+// Il numero dell'attrezzatura nuova lo restituisce gia' la RETURNING del trigger
+// ATTREZZATURE_ELENCO_BIUD0 (prima la riga restava a -1 fino ad Aggiorna, e le
+// assegnazioni inserite subito dopo violavano la chiave esterna); qui si rileggono
+// i campi calcolati dalla vista (data di inserimento, ente, sede, ultima assegnazione).
+// Senza un numero valido (trigger non ancora aggiornato) la riga non si rilegge:
+// la rilettura per chiave -1 non la troverebbe.
+procedure TAttrezzature.AttrezzatureAfterPost(DataSet: TDataSet);
+begin
+  if DataSet.FieldByName('ID_ATTREZZATURA').AsLargeInt > 0 then
+    RefreshRecord('Attrezzature');
 end;
 
 procedure TAttrezzature.Risorse_DotazioniAfterPost(DataSet: TDataSet);
