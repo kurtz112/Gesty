@@ -77,8 +77,9 @@ begin
   //
   if pkMode then
   begin
-
-    view := getView('Anagrafe');
+    // ZC 08.12.2026: GetView cerca per nome del dataset, che nel modulo LZ e' Anagrafe_Elenco:
+    // con 'Anagrafe' non trovava la vista e l'apertura da collegamento mostrava tutto l'elenco
+    view := getView('Anagrafe_Elenco');
     if Assigned(view) then
     begin
       view.ClearFilter(False);
