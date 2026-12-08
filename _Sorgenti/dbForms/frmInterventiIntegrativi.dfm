@@ -179,23 +179,25 @@ inherited FormInterventiIntegrativi: TFormInterventiIntegrativi
     Top = 168
     object Precedente: TAction
       Caption = 'Precedente'
-      Hint = 'settimana precedente'
+      Hint = 'giorno precedente'
       ImageIndex = 171
       OnExecute = PrecedenteExecute
     end
     object Successiva: TAction
       Caption = 'Successiva'
-      Hint = 'settimana successiva'
+      Hint = 'giorno successivo'
       ImageIndex = 163
       OnExecute = SuccessivaExecute
     end
     object Oggi: TAction
       Caption = 'Oggi'
+      Hint = 'vai a oggi'
       ImageIndex = 483
       OnExecute = OggiExecute
     end
     object VaiAlGiorno: TAction
       Caption = 'VaiAlGiorno'
+      Hint = 'scegli il giorno'
       ImageIndex = 475
       OnExecute = VaiAlGiornoExecute
     end

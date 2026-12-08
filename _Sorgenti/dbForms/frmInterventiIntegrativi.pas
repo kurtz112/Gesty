@@ -188,7 +188,7 @@ begin
   inherited;
 
   if InterventiIntegrativi.CloseQuery then
-    DataLezione := IncDay(DataLezione, -1);
+    DataLezione := Date;
 end;
 
 procedure TFormInterventiIntegrativi.PrecedenteExecute(Sender: TObject);

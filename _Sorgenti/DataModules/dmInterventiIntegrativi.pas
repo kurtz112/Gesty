@@ -159,7 +159,7 @@ begin
 
   lkStudenti.RevertSQL(False);
   lkStudenti.ParamByName('ID_PROGETTO').Value := InterventiIntegrativi.FieldByName('ID_PROGETTO').Value;
-  lkStudenti.ParamByName('ID_CORSO').Value := InterventiIntegrativi.FieldByName('ID_CORSO').Value;
+  lkStudenti.ParamByName('ID_ORA_INTERVENTO_INTEGRATIVO').Value := InterventiIntegrativi.FieldByName('ID_ORA_INTERVENTO_INTEGRATIVO').Value;
   lkStudenti.ParamByName('DATA').Value := InterventiIntegrativi.FieldByName('DATA_LEZIONE').Value;
   lkStudenti.Active := True;
   try
@@ -169,6 +169,10 @@ begin
       begin
         Presenze.Append;
         Presenze.FieldByName('ID_STUDENTE').Value := lkStudenti.FieldByName('ID_STUDENTE').Value;
+        // La presenza sta sull'iscrizione dello studente, non sul progetto di finanziamento dell'intervento
+        Presenze.FieldByName('ID_PROGETTO').Value := lkStudenti.FieldByName('ID_PROGETTO').Value;
+        Presenze.FieldByName('ID_CORSO').Value := lkStudenti.FieldByName('ID_CORSO').Value;
+        Presenze.FieldByName('IDENTIFICATIVO_DOTE').Value := lkStudenti.FieldByName('IDENTIFICATIVO_DOTE').Value;
         Presenze.Post;
       end);
 
