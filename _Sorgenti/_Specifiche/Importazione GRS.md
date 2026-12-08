@@ -2,7 +2,7 @@
 area: Importazione GRS
 progetto: Gesty
 aggiornato: 2026-12-08
-rilascio: OUT/20261208-attivita-rinviate-gesty-278-263/004
+rilascio: OUT/20261203-attivita-rinviate-gesty-164-089/002
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -260,6 +260,24 @@ Le righe di sostegno (14, 32) con docente riconosciuto producono un'ora di soste
 - **Quando** lo si elabora
 - **Allora** l'elaborazione si ferma con il messaggio di sovrapposizione (GESTY-RIL-006); collegando l'incarico della 4°C a quello della 4°A e rielaborando, il file passa (ticket 215, 216)
 
+## GESTY-GRS-024 Anomalie del sostegno
+Nel sostegno le assenze non sono ammesse e un'ora ha al massimo tre allievi: per la segreteria un'assenza o un quarto allievo sono un errore di firma su ClasseViva (ticket 233, R-089). A fine elaborazione Gesty controlla ogni ora di sostegno che ha una presenza scritta dal file, con tutte le sue presenze, anche quelle arrivate da altri file sulla stessa ora (sostegno trasversale), e segnala due anomalie: `SAS`, un allievo assente o assente giustificato; `S3P`, più di tre allievi presenti. L'elaborazione non si ferma e le presenze restano come nel file. Ogni anomalia nuova lascia una riga "da verificare" nel registro dei controlli SIUF (`SIUF_MONITORAGGIO_REGISTRO`, origine `GRS`, con il file, l'allievo per `SAS`, il docente e il numero di presenti) e compare fra le difformità della sezione GRS, dove si giustifica o si risolve come le altre (GESTY-SIU-020). L'anomalia è dell'ora e dell'allievo, non del file: rielaborando lo stesso file, o un altro file sulla stessa ora, un'anomalia già aperta o giustificata non si ripete; se non c'è più, perché la presenza è stata corretta, si aggiunge una riga "risolta". Eliminare il file non chiude le anomalie che aveva segnalato. Il controllo giornaliero SIUF non guarda queste anomalie, né le chiude.
+
+### Scenario: più di tre allievi con la stessa docente
+- **Dato** un file con sette allievi presenti con Cavallo il 07/10 alle 11:00
+- **Quando** lo si elabora
+- **Allora** l'ora di sostegno nasce con sette presenze, e nel registro compare un'anomalia `S3P` "7 allievi presenti con CAVALLO CRISTINA MARIA" da verificare
+
+### Scenario: file rielaborato
+- **Dato** un file con un allievo assente giustificato su un'ora di sostegno, già elaborato
+- **Quando** lo si elabora di nuovo
+- **Allora** nel registro resta una sola riga `SAS` da verificare per quell'ora e quell'allievo
+
+### Scenario: assenza corretta
+- **Dato** un'anomalia `SAS` aperta e la presenza corretta in Gesty
+- **Quando** si rielabora il file
+- **Allora** nel registro si aggiunge una riga `R` "Non più rilevata all'elaborazione del file GRS"
+
 ## GESTY-GRS-017 Allievi non iscritti al trasversale
 Prima di scrivere, Gesty controlla le righe di sostegno ancora da elaborare: se nella stessa ora lo stesso docente ha allievi iscritti al trasversale e allievi che non lo sono, l'ora finirebbe su due progetti. In quel caso l'elaborazione non parte e un solo messaggio elenca gli allievi da iscrivere (al massimo quattro, poi "e altri N"), ciascuno con la prima data e ora, il docente e il trasversale (ticket 271).
 
@@ -328,7 +346,7 @@ Dalla sezione GRS ogni vista di esportazione si salva in `.xlsx` con le sedici c
 
 ## Divergenze note
 
-Punti in cui il codice di oggi non mantiene ciò che i requisiti dicono, o in cui due parti del codice applicano la stessa regola in modo diverso. Raccolte in R-185; con la correzione il requisito si aggiorna e questa sezione si accorcia. Quelle segnate "dedotto" vengono dalla lettura del codice e vanno provate sul banco. Restano in sospeso, senza essere divergenze: la segnalazione nell'importazione degli allievi assenti al sostegno e delle ore con più di tre allievi (R-089, ticket 233) e l'instradamento dei servizi individuali sul registro individuale (ticket 182).
+Punti in cui il codice di oggi non mantiene ciò che i requisiti dicono, o in cui due parti del codice applicano la stessa regola in modo diverso. Raccolte in R-185; con la correzione il requisito si aggiorna e questa sezione si accorcia. Quelle segnate "dedotto" vengono dalla lettura del codice e vanno provate sul banco. Resta in sospeso, senza essere una divergenza, l'instradamento dei servizi individuali sul registro individuale (ticket 182).
 
 | Codice | Divergenza | Conseguenza |
 |---|---|---|

@@ -2,7 +2,7 @@
 area: Trasmissione a SIUF
 progetto: Gesty
 aggiornato: 2026-12-08
-rilascio: OUT/20261208-attivita-rinviate-gesty-278-263/004
+rilascio: OUT/20261203-attivita-rinviate-gesty-164-089/002
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -349,7 +349,7 @@ Ogni mattina (GestyScript pianificato alle 7:00, procedura `SIUF_MONITORAGGIO_ES
 | `INR` | l'ultimo invio del giorno è fallito, con il tipo di errore |
 | `MDI` | lezione o presenza modificata dopo l'ultimo invio riuscito |
 
-Il controllo non modifica lezioni e non invia nulla. Ogni difformità trovata lascia una riga nel registro (`SIUF_MONITORAGGIO_REGISTRO`), anche se è la stessa del giorno prima; il registro non si modifica né si cancella. Lo stato di una difformità è quello della sua ultima riga: `V` da verificare, `G` giustificata (con motivazione obbligatoria, e resta tale finché i valori non cambiano), `R` risolta (quando il controllo non la trova più, o per scelta dell'operatrice). L'esito per classe è "tutto OK" quando non restano difformità `V`. Giustificare, risolvere e riaprire richiedono "SIUF - Cooperazione Applicativa". Sostegno, interventi integrativi, formazione interna e tirocinio non sono controllati. Un invio riuscito conta se la sua sezione è il codice regionale del progetto o il piano formativo di una sua iscrizione (GESTY-SIU-016): `INM` per "progetto senza codice regionale" scatta solo se il progetto non ha nemmeno un piano formativo. Il controllo non verifica che ogni sezione dell'aula di apprendistato abbia il suo invio: basta un invio riuscito di una qualunque delle sezioni del progetto.
+Il controllo non modifica lezioni e non invia nulla. Ogni difformità trovata lascia una riga nel registro (`SIUF_MONITORAGGIO_REGISTRO`), anche se è la stessa del giorno prima; il registro non si modifica né si cancella. Lo stato di una difformità è quello della sua ultima riga: `V` da verificare, `G` giustificata (con motivazione obbligatoria, e resta tale finché i valori non cambiano), `R` risolta (quando il controllo non la trova più, o per scelta dell'operatrice). L'esito per classe è "tutto OK" quando non restano difformità `V`. Giustificare, risolvere e riaprire richiedono "SIUF - Cooperazione Applicativa". Sostegno, interventi integrativi, formazione interna e tirocinio non sono controllati. Lo stesso registro riceve anche le decisioni prese all'importazione (`IMP`) e le anomalie del sostegno scritte dall'elaborazione dei file GRS (`SAS` allievo assente, `S3P` più di tre presenti, origine `GRS`, GESTY-GRS-024): il controllo giornaliero non le aggiunge ai giorni da controllare, non le chiude come risolte e non le conta nell'esito delle classi né fra le difformità aperte dell'esecuzione; si giustificano e si risolvono a mano come le altre (ticket 233). Un invio riuscito conta se la sua sezione è il codice regionale del progetto o il piano formativo di una sua iscrizione (GESTY-SIU-016): `INM` per "progetto senza codice regionale" scatta solo se il progetto non ha nemmeno un piano formativo. Il controllo non verifica che ogni sezione dell'aula di apprendistato abbia il suo invio: basta un invio riuscito di una qualunque delle sezioni del progetto.
 
 ### Scenario: giustificazione senza motivazione
 - **Dato** una difformità `V`
