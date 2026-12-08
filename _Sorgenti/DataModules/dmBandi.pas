@@ -16,6 +16,8 @@ type
     procedure EseguiParere(const IdBando: Int64; const Livello, Esito, Motivazione: string);
     procedure EseguiRiapertura(const IdBando: Int64; const Motivo: string);
     procedure EsprimiParere(const Esito, Titolo, Domanda: string);
+    procedure RileggiDataSet(const NomeDataSet: string; const IdBando: Int64);
+    procedure RileggiDopoAzione(const IdBando: Int64);
   public
     procedure ParereFavorevole;
     procedure ParereContrario;
@@ -39,6 +41,7 @@ uses
   FireDAC.Comp.Client,
   ConfigModule,
   zFbDataSet,
+  zBaseLib,
   zMsg;
 
 {$R *.dfm}
@@ -46,6 +49,7 @@ uses
 const
   DATASET_DA_VALUTARE = 'Da_Valutare';
   DATASET_BANDI = 'Bandi';
+  DATASET_PARERI = 'Pareri';
 
 procedure EseguiInTransazione(Query: TFDQuery);
 var
@@ -109,10 +113,50 @@ begin
   end;
 end;
 
+// ZC 08.12.2026: rilegge un dataset del modulo, se la schermata lo ha aperto, e riporta
+// il cursore sul bando su cui si e' appena agito (in Valutazioni, se il bando non c'e'
+// piu', resta la riga che ReOpen ha ritrovato). LocateNonSQL e non Locate: con
+// UseSqlLocate acceso Locate riaprirebbe il dataset filtrato sul solo bando cercato
+procedure TBandi.RileggiDataSet(const NomeDataSet: string; const IdBando: Int64);
+var
+  DataSet: TzFbDataSet;
+begin
+  DataSet := FindDataSet(NomeDataSet);
+  if (not Assigned(DataSet)) or (not DataSet.Active) then
+    Exit;
+
+  DataSet.DisableControls;
+  try
+    DataSet.ReOpen(True);
+    if DataSet.FindField('ID_BANDO') <> nil then
+      DataSet.LocateNonSQL('ID_BANDO', IdBando, []);
+  finally
+    DataSet.EnableControls;
+  end;
+end;
+
+// ZC 08.12.2026: prima, dopo un parere o una riapertura, si chiamava RefreshDataSets,
+// ma gli elenchi restavano quelli di prima (Valutazioni con la riga del livello appena
+// espresso, Pareri senza l'annullamento, Stato del bando invariato) finche' l'operatore
+// non premeva Aggiorna. Ora si rileggono i tre elenchi toccati dall'azione, prima il
+// bando e poi i suoi pareri, che ne dipendono
+procedure TBandi.RileggiDopoAzione(const IdBando: Int64);
+begin
+  StartWait('Attendere...', True);
+  try
+    RileggiDataSet(DATASET_BANDI, IdBando);
+    RileggiDataSet(DATASET_PARERI, IdBando);
+    RileggiDataSet(DATASET_DA_VALUTARE, IdBando);
+  finally
+    StopWait;
+  end;
+end;
+
 procedure TBandi.EsprimiParere(const Esito, Titolo, Domanda: string);
 var
   DataSet: TzFbDataSet;
   Motivazione: TStringList;
+  IdBando: Int64;
 begin
   DataSet := GetDataSet(DATASET_DA_VALUTARE);
   if DataSet.IsEmpty then
@@ -120,6 +164,7 @@ begin
     ConfirmOk('Nessun bando da valutare selezionato.');
     Exit;
   end;
+  IdBando := DataSet.FieldByName('ID_BANDO').AsLargeInt;
 
   Motivazione := TStringList.Create;
   try
@@ -134,12 +179,12 @@ begin
       Exit;
     end;
 
-    EseguiParere(DataSet.FieldByName('ID_BANDO').AsLargeInt, DataSet.FieldByName('LIVELLO_VALUTAZIONE').AsString, Esito, Trim(Motivazione.Text));
+    EseguiParere(IdBando, DataSet.FieldByName('LIVELLO_VALUTAZIONE').AsString, Esito, Trim(Motivazione.Text));
   finally
     FreeAndNil(Motivazione);
   end;
 
-  RefreshDataSets;
+  RileggiDopoAzione(IdBando);
 end;
 
 procedure TBandi.ParereFavorevole;
@@ -156,6 +201,7 @@ procedure TBandi.RiapriValutazione;
 var
   DataSet: TzFbDataSet;
   Motivo: TStringList;
+  IdBando: Int64;
 begin
   DataSet := GetDataSet(DATASET_BANDI);
   if DataSet.IsEmpty then
@@ -163,6 +209,7 @@ begin
     ConfirmOk('Nessun bando selezionato.');
     Exit;
   end;
+  IdBando := DataSet.FieldByName('ID_BANDO').AsLargeInt;
 
   Motivo := TStringList.Create;
   try
@@ -175,12 +222,12 @@ begin
       Exit;
     end;
 
-    EseguiRiapertura(DataSet.FieldByName('ID_BANDO').AsLargeInt, Trim(Motivo.Text));
+    EseguiRiapertura(IdBando, Trim(Motivo.Text));
   finally
     FreeAndNil(Motivo);
   end;
 
-  RefreshDataSets;
+  RileggiDopoAzione(IdBando);
 end;
 
 end.
