@@ -47,7 +47,7 @@ type
     procedure PeriodiRefreshTirocinio(DataSet: TDataSet);
     procedure RendicontazionePresenzeBeforeEdit(DataSet: TDataSet);
     procedure IndennitaMeseBeforeOpen(DataSet: TDataSet);
-    procedure lkPeriodiNewRecord(DataSet: TDataSet);
+    procedure PeriodiNewRecord(DataSet: TDataSet);
     function GetAziendaOspitante: integer;
     function IdTirocinioSelezionato: integer;
   public
@@ -134,11 +134,16 @@ uses
 {$R *.dfm}
 
 procedure TTirocini.DataModuleCreate(Sender: TObject);
+var
+  MesePrecedente: TDateTime;
 begin
   inherited;
 
-  FAnno_Indennita := YearOf(Date);
-  FMese_Indennita := MonthOf(Date) - 1;
+  // 08.12.2026: in apertura il mese precedente a oggi (GESTY-TIR-017). Prima era MonthOf(Date) - 1
+  // con l'anno in corso: a gennaio dava il mese 0, invece di dicembre dell'anno prima (DIV-TIR-9).
+  MesePrecedente := IncMonth(Date, -1);
+  FAnno_Indennita := YearOf(MesePrecedente);
+  FMese_Indennita := MonthOf(MesePrecedente);
   RendicontazioneParams.Init(AggiornaCalendarioRendicontazione);
 
   ReportsManager.WordBeforeShow := Procedure(FileName: String; dxRichEditControl: TdxRichEditControl)
@@ -256,6 +261,8 @@ begin
   else
     if SameText(DataSetName, 'Studenti_Tirocini_Periodi') then
     begin
+      // 08.12.2026: anche la voce Periodi propone l'inizio del periodo (GESTY-TIR-005), non solo la finestra di Elenco Periodi
+      DataSet.OnNewRecord := PeriodiNewRecord;
       DataSet.AfterPost := PeriodiRefreshTirocinio;
       DataSet.AfterDelete := PeriodiRefreshTirocinio;
     end
@@ -302,7 +309,7 @@ begin
     Exit;
 
   lkPeriodi := GetDataSet('lkPeriodi');
-  lkPeriodi.OnNewRecord := lkPeriodiNewRecord;
+  lkPeriodi.OnNewRecord := PeriodiNewRecord;
 
   lkPeriodi.RevertSQL(false);
   lkPeriodi.ParamByName('ID_TIROCINIO').AsInteger := Tirocini.FieldByName('ID_TIROCINIO').AsInteger;
@@ -428,17 +435,16 @@ begin
   end;
 end;
 
-procedure TTirocini.lkPeriodiNewRecord(DataSet: TDataSet);
+procedure TTirocini.PeriodiNewRecord(DataSet: TDataSet);
 var
   Tirocini: TzFbDataSet;
-  lkPeriodi: TzFbDataSet;
 begin
-  // Tirocini Periodi: default data inizio = data fine tirocinio
+  // Periodo nuovo: inizio proposto il giorno dopo la fine del tirocinio (GESTY-TIR-005).
+  // 08.12.2026: scrive sul dataset che riceve, cosi' vale sia per lkPeriodi sia per Studenti_Tirocini_Periodi
   Tirocini := GetDataSet('Tirocini');
-  lkPeriodi := GetDataSet('lkPeriodi');
 
   if not Tirocini.FieldByName('DATA_FINE_TIROCINIO').IsNull then
-    lkPeriodi.FieldByName('DATA_INIZIO').Value := IncDay(Tirocini.FieldByName('DATA_FINE_TIROCINIO').Value, 1);
+    DataSet.FieldByName('DATA_INIZIO').Value := IncDay(Tirocini.FieldByName('DATA_FINE_TIROCINIO').Value, 1);
 end;
 
 procedure TTirocini.PeriodiRefreshTirocinio(DataSet: TDataSet);
@@ -871,7 +877,7 @@ begin
 
   GiornoPresenza := DataSet.FieldByName('DATA_LEZIONE').AsDateTime;
   SegnalaSettimaneOltreTetto(Tirocini.FieldByName('ID_STUDENTE').AsInteger, GiornoPresenza, GiornoPresenza,
-                             'La presenza e'' stata salvata comunque: verificare i giorni indicati.');
+                             'La presenza è stata salvata comunque: verificare i giorni indicati.');
 end;
 
 function TTirocini.IdTirocinioSelezionato: integer;
@@ -888,9 +894,12 @@ end;
 
 procedure TTirocini.RendicontazionePresenzeBeforeEdit(DataSet: TDataSet);
 begin
-  // se la data è al di fuori dal periodo del tirocinio
-  if DataSet.FieldByName('ATTIVA').Value = false then
-    abort;
+  // giorno fuori dal periodo del tirocinio, oppure (08.12.2026) giorno non ancora trascorso:
+  // la rendicontazione non si modifica. Prima il giorno futuro era bloccato solo nella cella
+  // della griglia, e il pulsante Modifica lo lasciava salvare (GESTY-TIR-013)
+  if (DataSet.FieldByName('ATTIVA').Value = false) or
+     (DataSet.FieldByName('DATA_PRESENZA').AsDateTime > Date) then
+    Abort;
 end;
 
 procedure TTirocini.CreaUtenteSistemaStudente;

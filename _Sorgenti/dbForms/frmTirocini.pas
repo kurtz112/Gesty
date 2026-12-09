@@ -110,7 +110,6 @@ type
   private
   private
     procedure TirociniCardAfterCreateDbControl(Sender: TObject; const FieldName: string; cxCustomEdit: TcxCustomEdit);
-    procedure ObiettivoButtonClick(Sender: TObject; AButtonIndex: Integer);
     procedure PeriodiButtonClick(Sender: TObject; AButtonIndex: Integer);
     procedure Studenti_Tirocini_CalendarioGetContentStyle(Sender: TcxCustomGridTableView; ARecord: TcxCustomGridRecord; AItem: TcxCustomGridTableItem; var AStyle: TcxStyle);
   protected
@@ -160,8 +159,11 @@ begin
   for I := 1 to 12 do
     edMese.Properties.Items.Add(FormatSettings.LongMonthNames[I]);
 
-  edMese.ItemIndex := MonthOf(Date) - 1;
-  edAnno.Value := YearOf(Date);
+  // 08.12.2026: mese e anno vengono dal modulo dati, che e' quello che Elabora ed Esporta usano.
+  // Prima la tendina mostrava il mese in corso mentre il modulo restava sul mese precedente:
+  // Elabora lavorava su un mese diverso da quello a video.
+  edMese.ItemIndex := Tirocini.Mese_Indennita - 1;
+  edAnno.Value := Tirocini.Anno_Indennita;
 
   // dx.InitProperties(ctLookup, edProgetto.Properties);
   // edProgetto.Text := '';
@@ -342,11 +344,6 @@ begin
   Tirocini.NuovaAziendaOspitantePerProgettoFormativo;
 end;
 
-procedure TFormTirocini.ObiettivoButtonClick(Sender: TObject; AButtonIndex: Integer);
-begin
-  inherited;
-  ConfirmOk('ok');
-end;
 
 procedure TFormTirocini.PeriodiButtonClick(Sender: TObject; AButtonIndex: Integer);
 begin
@@ -415,13 +412,8 @@ var
 begin
   inherited;
 
-  if SameText(FieldName, 'OBIETTIVO') then
-  begin
-    cxCustomEdit.ActiveProperties.Buttons.Add.Kind := bkEllipsis;
-    cxCustomEdit.ActiveProperties.OnButtonClick := ObiettivoButtonClick;
-  end
-  else
-    if SameText(FieldName, 'ELENCO_PERIODI') then
+  // 08.12.2026: tolto il pulsante "..." su OBIETTIVO, che mostrava solo "ok" (residuo di prova)
+  if SameText(FieldName, 'ELENCO_PERIODI') then
     begin
       cxCustomEdit.ActiveProperties.Buttons.Add.Kind := bkEllipsis;
       cxCustomEdit.ActiveProperties.OnButtonClick := PeriodiButtonClick;

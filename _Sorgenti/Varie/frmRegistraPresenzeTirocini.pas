@@ -232,6 +232,8 @@ end;
 procedure TFormRegistraPresenzeTirocini.PrimoGiornoDaRendicontareExecute(Sender: TObject);
 begin
   Tirocini.SelezionaPrimoGiornoNonRendicontato;
+  // 08.12.2026: la didascalia della data segue il giorno scelto, come per Precedente e Successivo
+  UpdateSelezionaGiornoCaption;
 end;
 
 procedure TFormRegistraPresenzeTirocini.GeneraPresenzeExecute(Sender: TObject);

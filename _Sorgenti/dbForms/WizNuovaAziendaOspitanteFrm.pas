@@ -209,7 +209,7 @@ begin
 
     if Wizard.ActivePage = pageContatti then
       if WizNuovaAziendaOspitante.Contatti.IsEmpty then // raffinare
-        ConfirmOk('Nessun contatto/tutor aziendale inserita.');
+        ConfirmOk('Nessun contatto o tutor aziendale inserito.');
 
     if ANewPage = pageFinish then
       memoRiepilogo.Lines.Text := WizNuovaAziendaOspitante.GetRiepilogo;

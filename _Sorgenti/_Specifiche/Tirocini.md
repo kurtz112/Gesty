@@ -216,7 +216,7 @@ Ogni presenza, generata o scritta a mano, rispetta queste regole:
 - la tipologia è tirocinio (`2`), tirocinio in presenza (`30`) o in smart working (`31`);
 - una presenza "presente" e da calcolare non si sovrappone alle altre presenze dello stesso studente (aula, individuali e le altre), con il controllo comune `STUDENTI_PRESENZE_CHECK_SOVRAPP`.
 
-Nella griglia della rendicontazione un giorno non attivo del calendario non si modifica.
+Nella rendicontazione settimanale un giorno non attivo del calendario e un giorno non ancora trascorso non si modificano, né dalla griglia né dal pulsante Modifica (dal 2026-12-08 il blocco sta nel dataset, non solo nella cella).
 
 ### Scenario: presenza durante una sospensione
 - **Dato** una sospensione dal 01/08 al 31/08
@@ -281,7 +281,7 @@ Fonte di finanziamento e indennità mensile si copiano nella riga di indennità 
 - **Allora** la riga di dicembre resta "Comune di Limbiate"
 
 ## GESTY-TIR-019 Cancellazioni protette
-Una riga di indennità con data di pagamento non si cancella dalla maschera ("Impossibile eliminare un'indennita' gia' pagata (Data pagamento non vuota)."). Un tirocinio non si cancella se ha indennità con importo diverso da zero ("Risultano pagamenti indennità effettuati per questo tirocinio,"), né se ha presenze. Cancellando un tirocinio senza importi e senza presenze se ne cancellano anche indennità, calendario e periodi.
+Una riga di indennità con data di pagamento non si cancella dalla maschera ("Impossibile eliminare un'indennità già pagata (data di pagamento presente)."). Un tirocinio non si cancella se ha indennità con importo diverso da zero ("Impossibile eliminare il tirocinio: risultano indennità con importo per questo tirocinio."), né se ha presenze. Cancellando un tirocinio senza importi e senza presenze se ne cancellano anche indennità, calendario e periodi.
 
 ### Scenario: tirocinio con presenze
 - **Dato** un tirocinio con presenze registrate
@@ -322,7 +322,7 @@ Punti in cui il codice di oggi non mantiene ciò che i requisiti dicono, o in cu
 | DIV-TIR-6 | Il trigger `STUDENTI_TIROCINI_ELENCO_BIUD0` passa alla tabella i campi con predefinito (`MAX_ORE_GIORNALIERE`, `MAX_ORE_SETTIMANALE`, documenti, `BUONO_PASTO`, ...) anche quando sono vuoti, quindi il predefinito della tabella non scatta mai: l'unica difesa è il programma, che rimette i predefiniti del dizionario LZ prima del nuovo record (correzione in `zFbDataSet.pas`, ticket 153). Nella scheda "Tirocinio" `MAX_ORE_GIORNALIERE` è ancora nascosto | Ogni scrittura sulla vista che non passi dal dataset di Gesty (importazioni, area web, procedure future) con quei campi vuoti fallisce con `validation error for column "STUDENTI_TIROCINI"."MAX_ORE_GIORNALIERE"` (ticket 62, 96, 116, 153); l'operatore non vede il valore che verrà salvato |
 | DIV-TIR-7 | Su `STUDENTI_TIROCINI` nessun vincolo o trigger controlla che la data di inizio non sia successiva alla data di fine (i periodi invece lo controllano) | Un tirocinio con le date invertite si salva; il calendario generato e le presenze restano vuoti senza un messaggio. Da verificare se la scheda LZ lo impedisce |
 | DIV-TIR-8 | `STUDENTI_TIROCINI_PRIMO_GG_SCAD` cerca il primo giorno del calendario senza presenze senza guardare se il giorno è attivo; il calendario ha una riga per ogni giorno | Il "primo giorno non rilevato" può essere un sabato o una domenica non lavorati, o un giorno di chiusura, già prima della vera lacuna |
-| DIV-TIR-9 | In apertura il mese delle indennità è `MonthOf(Date) - 1` con l'anno corrente (`TTirocini.DataModuleCreate`) | A gennaio il mese proposto è 0, che il dominio `MESE` rifiuta, invece di dicembre dell'anno precedente. Da verificare sul banco che cosa mostra la maschera |
+| DIV-TIR-9 | Risolta il 2026-12-08: in apertura il mese delle indennità è il mese precedente a oggi, con il suo anno (a gennaio dicembre dell'anno prima), e la maschera mostra lo stesso mese del modulo dati che Elabora ed Esporta usano | Nessuna |
 | DIV-TIR-10 | Il vincolo `CHK1_STUDENTI_TIROCINI_INDENNIT` ammette solo anni fino a quello corrente | A dicembre non si possono creare in anticipo le indennità di gennaio, mentre nello stesso anno l'elaborazione anticipata è ammessa e usata (ticket 51: settembre e ottobre elaborati a luglio) |
 | DIV-TIR-11 | La vista `STUDENTI_TIROCINI_ELENCO_INDENN` mostra l'indennità mensile del tirocinio (valore vivo) accanto alla fonte della riga (valore congelato); il trigger della vista, inserendo una riga dalla maschera, non scrive l'indennità mensile, che resta 0 nella riga | Dopo un cambio di indennità mensile i mesi già pagati mostrano l'importo nuovo con la fonte vecchia (ticket 51, punto 2.2, ancora vero); il dettaglio dentro il tirocinio, che legge la tabella, mostra valori diversi per lo stesso mese |
 | DIV-TIR-12 | La cancellazione di un'indennità è protetta sulla data di pagamento, quella del tirocinio sull'importo diverso da zero | Un tirocinio con una riga pagata a importo zero si cancella, e la riga con lui. Inoltre il messaggio di indennità pagata riporta l'identificativo da `NEW`, che in cancellazione è vuoto |
