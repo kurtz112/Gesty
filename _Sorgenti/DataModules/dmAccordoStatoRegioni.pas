@@ -501,7 +501,7 @@ begin
   CorsoDiUnGiorno := DataInizio = DataFine;
   if not CorsoDiUnGiorno then
     if not ConfirmYesNo(Format('Il corso va dal %s al %s e non ha ancora le giornate.' + sLineBreak + sLineBreak +
-      'Generarle ora? Mattina dalle 09:00, pomeriggio dalle 14:00; gli orari si possono correggere nella scheda Giornate.',
+      'Generarle ora? Lezioni dalle 09:00, fino a 4 ore al mattino, poi dalle 14:00; gli orari si possono correggere nella scheda Giornate, o rigenerare con Genera giornate scegliendo le ore del mattino.',
       [DateToStr(DataInizio), DateToStr(DataFine)])) then
     begin
       ProposteRifiutate.Add(IdProgettoAsr);
@@ -553,26 +553,41 @@ var
   IdProgettoAsr: Int64;
   Orari: array of string;
   OraMattina, OraPomeriggio: TDateTime;
+  OreMattina: Integer;
 begin
   IdProgettoAsr := CorsoGefosCorrente;
   if IdProgettoAsr = 0 then
     Exit;
 
-  SetLength(Orari, 2);
+  // Le ore al mattino prima della pausa erano fisse a 4: con 4 ore al giorno il pomeriggio
+  // non si usava mai. Il valore predefinito resta 4, cosi' premendo solo OK nulla cambia
+  SetLength(Orari, 3);
   Orari[0] := '09:00';
   Orari[1] := '14:00';
-  if not InputQuery('Genera giornate', ['Inizio della mattina', 'Inizio del pomeriggio'], Orari) then
+  Orari[2] := '4';
+  if not InputQuery('Genera giornate',
+    ['Inizio della mattina', 'Inizio del pomeriggio (dopo la pausa)', 'Ore al mattino prima della pausa'], Orari) then
     Exit;
   if not TryStrToTime(Orari[0], OraMattina) or not TryStrToTime(Orari[1], OraPomeriggio) then
   begin
     ConfirmOk('Orari non validi: scriverli nella forma 09:00.', mtWarning);
     Exit;
   end;
+  if not TryStrToInt(Orari[2], OreMattina) or (OreMattina < 1) or (OreMattina > 8) then
+  begin
+    ConfirmOk('Ore al mattino non valide: scrivere un numero intero da 1 a 8.', mtWarning);
+    Exit;
+  end;
+  if OraPomeriggio < OraMattina + OreMattina / 24 then
+  begin
+    ConfirmOk('Il pomeriggio deve cominciare dopo la fine della mattina.', mtWarning);
+    Exit;
+  end;
 
   EseguiGefos(
     procedure(Gefos: TGefosCooperazioneApplicativa)
     begin
-      ConfirmOk(Gefos.GeneraGiornate(IdProgettoAsr, OraMattina, OraPomeriggio, 4));
+      ConfirmOk(Gefos.GeneraGiornate(IdProgettoAsr, OraMattina, OraPomeriggio, OreMattina));
     end);
   AggiornaDatiGefos;
 end;

@@ -57,6 +57,7 @@ type
     GefosConfermaConclusione: TAction;
     GefosAggiornaTipologie: TAction;
     procedure GefosAggiornaTipologieExecute(Sender: TObject);
+    procedure GefosAzioneUpdate(Sender: TObject);
     procedure GefosComunicaAvvioExecute(Sender: TObject);
     procedure GefosComunicaEsitiExecute(Sender: TObject);
     procedure GefosConfermaConclusioneExecute(Sender: TObject);
@@ -315,6 +316,22 @@ end;
 
 // Comandi GEFOS: le azioni compaiono sulle viste tramite le ToolActions del dizionario LZ
 // (patch "Gefos comandi e dati") e il lavoro lo fa il DataModule
+
+procedure TFormAccordoStatoRegioni.GefosAzioneUpdate(Sender: TObject);
+var
+  DataSet: TDataSet;
+begin
+  DataSet := nil;
+
+  // FindDataSet e non GetDataSet: l'OnUpdate scatta a ogni battito dell'ActionList
+  if Assigned(AccordoStatoRegioni) then
+    DataSet := AccordoStatoRegioni.FindDataSet('Progetti_Asr_Sicurezza');
+
+  // Corso nuovo non ancora salvato (dsInsert): nel database non esiste, non si comunica
+  // niente a GEFOS. Per un corso gia' salvato resta il messaggio di CorsoGefosCorrente
+  TAction(Sender).Enabled := Assigned(DataSet) and DataSet.Active and (not DataSet.IsEmpty) and
+    (DataSet.State <> dsInsert);
+end;
 
 procedure TFormAccordoStatoRegioni.GefosDatiCorsoExecute(Sender: TObject);
 begin

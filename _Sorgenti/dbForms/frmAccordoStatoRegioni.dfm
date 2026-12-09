@@ -93,6 +93,7 @@ inherited FormAccordoStatoRegioni: TFormAccordoStatoRegioni
       Hint = 'Controlla corso, giornate e partecipanti senza inviare niente'
       ImageIndex = 2044
       OnExecute = GefosControllaCorsoExecute
+      OnUpdate = GefosAzioneUpdate
     end
     object GefosComunicaAvvio: TAction
       Category = 'GEFOS'
@@ -100,6 +101,7 @@ inherited FormAccordoStatoRegioni: TFormAccordoStatoRegioni
       Hint = 'Crea corso, edizioni e partecipanti in GEFOS e comunica l'#39'avvio'
       ImageIndex = 1744
       OnExecute = GefosComunicaAvvioExecute
+      OnUpdate = GefosAzioneUpdate
     end
     object GefosComunicaEsiti: TAction
       Category = 'GEFOS'
@@ -107,6 +109,7 @@ inherited FormAccordoStatoRegioni: TFormAccordoStatoRegioni
       Hint = 'Comunica a GEFOS gli esiti dei partecipanti'
       ImageIndex = 1744
       OnExecute = GefosComunicaEsitiExecute
+      OnUpdate = GefosAzioneUpdate
     end
     object GefosConfermaConclusione: TAction
       Category = 'GEFOS'
@@ -114,6 +117,7 @@ inherited FormAccordoStatoRegioni: TFormAccordoStatoRegioni
       Hint = 'Conferma a GEFOS la conclusione del corso (irreversibile)'
       ImageIndex = 1744
       OnExecute = GefosConfermaConclusioneExecute
+      OnUpdate = GefosAzioneUpdate
     end
     object GefosAggiornaTipologie: TAction
       Category = 'GEFOS'
