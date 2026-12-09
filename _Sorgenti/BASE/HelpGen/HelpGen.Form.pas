@@ -163,6 +163,7 @@ type
     FSearchEdit: TcxButtonEdit;
     FButtonEdit: TcxButton;
     FButtonEditNotes: TcxButton;
+    FButtonClose: TcxButton;
     FLeftPane: TPanel;
     FSplitter: TcxSplitter;
     FTree: TcxTreeList;
@@ -216,6 +217,7 @@ type
     procedure ButtonPrintClick(Sender: TObject);
     procedure ButtonEditClick(Sender: TObject);
     procedure ButtonEditNotesClick(Sender: TObject);
+    procedure ButtonCloseClick(Sender: TObject);
     procedure RichEditHyperlinkClick(Sender: TObject; const Args: TdxRichEditHyperlinkClickEventArgs);
     procedure UpdateZoom;
     procedure ZoomBarChange(Sender: TObject);
@@ -449,6 +451,7 @@ begin
   Inc(Left, FButtonPrint.Width + 16);
 
   Right := FToolbar.ClientWidth - 4;
+  PlaceRight(FButtonClose);
   PlaceRight(FButtonEditNotes);
   PlaceRight(FButtonEdit);
 
@@ -489,8 +492,9 @@ begin
   FButtonPrint := NewToolbarButton('Stampa', 'print', 64, ButtonPrintClick);
   FButtonEdit := NewToolbarButton('Modifica guida', 'edit', 110, ButtonEditClick);
   FButtonEditNotes := NewToolbarButton('Modifica note', 'bo_note', 110, ButtonEditNotesClick);
+  FButtonClose := NewToolbarButton('Chiudi', 'action_exit', 64, ButtonCloseClick);
 
-  FSearchEdit := TcxButtonEdit.Create(Self);
+  FSearchEdit :=TcxButtonEdit.Create(Self);
   FSearchEdit.Parent := FToolbar;
   FSearchEdit.Properties.Buttons[0].Kind := bkGlyph;
   dx.GetBitmap(FSearchEdit.Properties.Buttons[0].Glyph, dx.Immagini, dx.IndiceIcona('actions_find'));
@@ -1082,7 +1086,13 @@ begin
     FPrinterLink.PrinterPage.Margins.Bottom := 12700;
   end;
 
-  FPrinterLink.Print(true);
+  // La stampa apre prima l'anteprima, da cui l'utente stampa
+  FPrinterLink.Preview(true);
+end;
+
+procedure THelpForm.ButtonCloseClick(Sender: TObject);
+begin
+  Close;
 end;
 
 procedure THelpForm.ButtonEditClick(Sender: TObject);
