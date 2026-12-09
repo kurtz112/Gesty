@@ -117,6 +117,8 @@ begin
     StringList.Add('Id Azienda: ' + Aziende.FieldByName('ID_AZIENDA').asString);
     StringList.Add('Ragione Sociale: ' + Aziende.FieldByName('RAGIONE_SOCIALE').asString);
     StringList.Add('Codice Fiscale: ' + Aziende.FieldByName('CODICE_FISCALE').asString);
+    // ZC 09.12.2026: il riepilogo mostrava solo il codice fiscale
+    StringList.Add('Partita IVA: ' + Aziende.FieldByName('PARTITA_IVA').asString);
 
     result := StringList.Text;
   finally

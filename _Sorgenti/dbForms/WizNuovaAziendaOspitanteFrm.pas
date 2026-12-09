@@ -205,7 +205,7 @@ begin
 
     if Wizard.ActivePage = pageSediOperative then
       if WizNuovaAziendaOspitante.SediOperative.IsEmpty then
-        ConfirmOk('Nessuna sede operativa inserita.');
+        ConfirmOk('Nessuna sede operativa inserita: per concludere la procedura serve almeno una sede.');
 
     if Wizard.ActivePage = pageContatti then
       if WizNuovaAziendaOspitante.Contatti.IsEmpty then // raffinare
