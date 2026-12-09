@@ -91,6 +91,7 @@ uses
   Files.lib,
   WizInserimentoStudenteDM,
   zFbDataSet,
+  zMsg,
   cxFilter;
 
 {$R *.dfm}
@@ -115,7 +116,8 @@ end;
 function TWizInserimentoStudenteForm.ConfermaAnnulla: Boolean;
 begin
   result := False;
-  if CloseQuery then
+  // CloseQuery chiedeva "Salvo le modifiche?" e con Si' confermava: incoerente con Annulla
+  if ConfirmYesNo('Annullare l''inserimento dello studente? I dati inseriti non saranno salvati.') then
     result := WizInserimentoStudente.ConfermaAnnulla;
 end;
 
@@ -153,7 +155,8 @@ begin
   Height := 800;
   Width := 980;
 
-  Caption := 'Inserimento Destinatario Corso';
+  // Allineato al titolo del dizionario LZ (TzWizards) e al pulsante Inserimento Studente
+  Caption := 'Inserimento Studente';
   ReportGroup := 'Wizard Inserimento Studente';
 
   setPageIndex([pageWelcome,

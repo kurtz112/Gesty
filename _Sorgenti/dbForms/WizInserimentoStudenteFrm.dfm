@@ -241,7 +241,7 @@ inherited WizInserimentoStudenteForm: TWizInserimentoStudenteForm
       object viewFigureProfessionali: TzDbView
         Left = 0
         Top = 0
-        Width = 450
+        Width = 320
         Height = 552
         Align = alLeft
         Color = clBtnFace
@@ -259,7 +259,7 @@ inherited WizInserimentoStudenteForm: TWizInserimentoStudenteForm
         ToolFilters = <>
       end
       object cxSplitter1: TcxSplitter
-        Left = 450
+        Left = 320
         Top = 0
         Width = 8
         Height = 552

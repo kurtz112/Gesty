@@ -125,7 +125,8 @@ begin
 
   idProgetto := Dataset.FieldByName('ID_PROGETTO').asInteger;
   idStudente := Dataset.FieldByName('ID_STUDENTE').asInteger;
-  DataIscrizione := Date;
+  // La rettifica parte dalla data di iscrizione attuale e non da oggi
+  DataIscrizione := Dataset.FieldByName('DATA_ISCRIZIONE').AsDateTime;
 
   if not InputDate('Data Iscrizione', 'Data Iscrizione', DataIscrizione) then
     Exit;
@@ -163,7 +164,11 @@ begin
 
   idProgetto := Dataset.FieldByName('ID_PROGETTO').asInteger;
   idStudente := Dataset.FieldByName('ID_STUDENTE').asInteger;
-  DataRitiro := Date;
+  // parte dal ritiro attuale; se l'iscrizione e' ancora aperta (31/12/9999) o il ritiro precede
+  // l'iscrizione propone la data di oggi
+  DataRitiro := Dataset.FieldByName('DATA_RITIRO').AsDateTime;
+  if (DataRitiro >= EncodeDate(9999, 12, 31)) or (DataRitiro < Dataset.FieldByName('DATA_ISCRIZIONE').AsDateTime) then
+    DataRitiro := Date;
 
   if not InputDate('Data Ritiro', 'Data Ritiro', DataRitiro) then
     Exit;
@@ -342,7 +347,15 @@ end;
 // ── Mantis #73 - attestati sicurezza ─────────────────────────────────────────
 
 procedure TStudenti.Studenti_Attestati_Sicurezza_NewRecord(Dataset: TDataset);
+var
+  Studenti: TDataset;
 begin
+  // il dataset filtra su :ID_STUDENTE ma il campo si chiama ID_ANAGRAFICA e il master non ha
+  // un campo omonimo: l'attestato nuovo nasceva senza allievo e il salvataggio veniva rifiutato.
+  Studenti := getDataSet('STUDENTI');
+  if not Studenti.IsEmpty then
+    Dataset.FieldByName('ID_ANAGRAFICA').AsInteger := Studenti.FieldByName('ID_STUDENTE').AsInteger;
+
   // Ogni riga inserita a mano e' un attestato esterno, valido.
   Dataset.FieldByName('FONTE').AsString := 'EST';
   Dataset.FieldByName('STATO').AsString := 'VAL';
