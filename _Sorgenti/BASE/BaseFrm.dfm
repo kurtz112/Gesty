@@ -141,10 +141,6 @@ object BaseForm: TBaseForm
         end
         item
           Visible = True
-          ItemName = 'dxBarSubItemGuide'
-        end
-        item
-          Visible = True
           ItemName = 'dxBarButton2'
         end
         item
@@ -359,10 +355,6 @@ object BaseForm: TBaseForm
       Action = actSalvaComponenti
       Category = 0
     end
-    object dxBarSubItemGuide: TdxBarButton
-      Action = Guide
-      Category = 0
-    end
     object dxBarButtonAI: TdxBarButton
       Action = AI
       Category = 0
@@ -415,12 +407,6 @@ object BaseForm: TBaseForm
       ImageIndex = 1898
       OnExecute = actRicaricaPoliticheExecute
     end
-    object Guide: TAction
-      Category = 'File'
-      Caption = 'Guide'
-      ImageIndex = 1048
-      OnExecute = GuideExecute
-    end
     object ControllerEditDatamodule: TAction
       Category = 'Controller'
       Caption = 'Edit Datamodule'
@@ -471,8 +457,8 @@ object BaseForm: TBaseForm
     end
     object Help: TAction
       Category = 'File'
-      Caption = 'Help'
-      ImageIndex = 1275
+      Caption = 'Guida'
+      ImageIndex = 1048
       ShortCut = 112
       OnExecute = HelpExecute
     end

@@ -738,7 +738,7 @@ type
     procedure ResetDocumentState;
     procedure BuildInterface;
     procedure ToolbarResize(Sender: TObject);
-    function NewToolbarButton(const ACaption: string; AWidth: Integer; AHandler: TNotifyEvent): TcxButton;
+    function NewToolbarButton(const ACaption, AIcon: string; AWidth: Integer; AHandler: TNotifyEvent): TcxButton;
     procedure LayoutToolbar;
     procedure UpdateToolbar;
     procedure LoadTree;
@@ -827,8 +827,17 @@ end;
 
 procedure ShowHelpForm(HelpSubject: IHelpSubject; FocusDocument: Boolean);
 begin
+  // la prima volta la form si costruisce (nastro e controllo di testo completi, circa un secondo su un PC
+  // veloce, di piu' su uno lento): si mostra un avviso invece di lasciare l'applicazione ferma
   if not Assigned(HelpForm) then
-    Application.CreateForm(THelpForm, HelpForm);
+  begin
+    StartWait('Apro la guida...', true);
+    try
+      Application.CreateForm(THelpForm, HelpForm);
+    finally
+      StopWait;
+    end;
+  end;
 
   HelpForm.ShowGuide(HelpSubject, FocusDocument);
 end;
@@ -964,12 +973,17 @@ begin
   UpdateToolbar;
 end;
 
-function THelpForm.NewToolbarButton(const ACaption: string; AWidth: Integer; AHandler: TNotifyEvent): TcxButton;
+// Pulsante della barra con l'icona vettoriale di zDX (lista unica dx.Immagini), cercata per nome
+function THelpForm.NewToolbarButton(const ACaption, AIcon: string; AWidth: Integer; AHandler: TNotifyEvent): TcxButton;
 begin
   Result := TcxButton.Create(Self);
   Result.Parent := FToolbar;
   Result.Caption := ACaption;
-  Result.Width := AWidth;
+  Result.OptionsImage.Images := dx.Immagini;
+  Result.OptionsImage.ImageIndex := dx.IndiceIcona(AIcon);
+  Result.OptionsImage.Margin := 4;
+  Result.OptionsImage.Spacing := 4;
+  Result.Width := AWidth + 22;
   Result.Height := 26;
   Result.Top := 4;
   Result.OnClick := AHandler;
@@ -1040,18 +1054,19 @@ begin
   FToolbar.BevelOuter := bvNone;
   FToolbar.OnResize := ToolbarResize;
 
-  FButtonBack := NewToolbarButton('Indietro', 70, ButtonBackClick);
-  FButtonForward := NewToolbarButton('Avanti', 64, ButtonForwardClick);
-  FButtonPrint := NewToolbarButton('Stampa', 64, ButtonPrintClick);
-  FButtonEdit := NewToolbarButton('Modifica guida', 110, ButtonEditClick);
-  FButtonEditNotes := NewToolbarButton('Modifica note', 110, ButtonEditNotesClick);
-  FButtonSave := NewToolbarButton('Salva', 70, ButtonSaveClick);
-  FButtonView := NewToolbarButton('Visualizza', 80, ButtonViewClick);
+  FButtonBack := NewToolbarButton('Indietro', 'arrowleft', 70, ButtonBackClick);
+  FButtonForward := NewToolbarButton('Avanti', 'arrowright', 64, ButtonForwardClick);
+  FButtonPrint := NewToolbarButton('Stampa', 'print', 64, ButtonPrintClick);
+  FButtonEdit := NewToolbarButton('Modifica guida', 'edit', 110, ButtonEditClick);
+  FButtonEditNotes := NewToolbarButton('Modifica note', 'bo_note', 110, ButtonEditNotesClick);
+  FButtonSave := NewToolbarButton('Salva', 'save', 70, ButtonSaveClick);
+  FButtonView := NewToolbarButton('Visualizza', 'preview', 80, ButtonViewClick);
 
   FSearchEdit := TcxButtonEdit.Create(Self);
   FSearchEdit.Parent := FToolbar;
-  FSearchEdit.Properties.Buttons[0].Kind := bkText;
-  FSearchEdit.Properties.Buttons[0].Caption := 'Cerca';
+  FSearchEdit.Properties.Buttons[0].Kind := bkGlyph;
+  dx.GetBitmap(FSearchEdit.Properties.Buttons[0].Glyph, dx.Immagini, dx.IndiceIcona('actions_find'));
+  FSearchEdit.Properties.Buttons[0].Hint := 'Cerca';
   FSearchEdit.Properties.OnButtonClick := SearchEditButtonClick;
   FSearchEdit.Properties.OnChange := SearchEditChange;
   FSearchEdit.TextHint := 'Cerca in tutte le guide';

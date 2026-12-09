@@ -139,8 +139,6 @@ type
     dxBarButtonNovita: TdxBarButton;
     actSalvaComponenti: TAction;
     dxBarButtonSalvaComponenti: TdxBarButton;
-    Guide: TAction;
-    dxBarSubItemGuide: TdxBarButton;
     dxBarButtonAI: TdxBarButton;
     AI: TAction;
     procedure ActAggiornaExecute(Sender: TObject);
@@ -169,7 +167,6 @@ type
     procedure lblTitoloDblClick(Sender: TObject);
     procedure actScreenshotExecute(Sender: TObject);
     procedure AIExecute(Sender: TObject);
-    procedure GuideExecute(Sender: TObject);
     procedure TitoloDblClick(Sender: TObject);
     procedure popActionsPopup(Sender: TObject);
   private
@@ -1501,7 +1498,7 @@ end;
 
 procedure TBaseForm.HelpExecute(Sender: TObject);
 begin
-  // F1: la form delle guide si apre sulla guida di questa finestra, col testo in primo piano
+  // F1 e voce Guida del menu: la form delle guide si apre sulla guida di questa finestra, col testo in primo piano
   ShowHelpForm(Self, True);
 end;
 
@@ -1821,12 +1818,6 @@ begin
   for Comp in Self do
     if (Comp is TCustomAction) and SameText(Comp.Name, ActionName) then
       Exit(TCustomAction(Comp));
-end;
-
-procedure TBaseForm.GuideExecute(Sender: TObject);
-begin
-  // pulsante Guide: stessa form, col fuoco sull'elenco delle guide
-  ShowHelpForm(Self, False);
 end;
 
 function TBaseForm.HelpCaption: string;
