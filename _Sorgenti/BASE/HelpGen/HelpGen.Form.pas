@@ -183,6 +183,8 @@ type
     FTreeFiles: TStringList;
     FResultFiles: TStringList;
     FShownOnce: Boolean;
+    // larghezza dell'elenco calcolata una sola volta, all'avvio: dopo resta quella scelta con il divisore
+    FPaneSized: Boolean;
     // Guide della finestra chiamante (principale e aggiuntive, solo file esistenti): gruppo in cima all'elenco
     FGroupGuides: TStringList;
     FGroupShown: string;
@@ -196,6 +198,7 @@ type
     procedure LayoutToolbar;
     procedure UpdateToolbar;
     procedure LoadTree;
+    procedure FitLeftPaneWidth;
     procedure SelectGuideInTree(const FileName: string);
     function TreeNodeFileName(Node: TcxTreeListNode): string;
     function SubjectGuideFileName: string;
@@ -254,6 +257,7 @@ uses
   Winapi.ShellAPI,
   System.Rtti,
   System.IOUtils,
+  System.Math,
   System.DateUtils,
   Vcl.Clipbrd,
   Vcl.Menus,
@@ -624,6 +628,8 @@ begin
   FZoomBar.Width := 160;
   FZoomBar.Properties.OnChange := ZoomBarChange;
 
+  // una sola pagina continua, larga quanto la finestra: la vista a pagine ne affiancava due
+  dxRichEditControl.ActiveViewType := TdxRichEditViewType.Simple;
   dxRichEditControl.OnHyperlinkClick := RichEditHyperlinkClick;
   dxRichEditControl.OnZoomChanged := RichEditZoomChanged;
   dxRichEditControl.OnActiveViewChanged := RichEditZoomChanged;
@@ -698,6 +704,48 @@ begin
   finally
     FSyncing := false;
   end;
+
+  FitLeftPaneWidth;
+end;
+
+// Larghezza dell'elenco = titolo piu' lungo (con rientro dei figli, barra di scorrimento e margini), calcolata
+// la prima volta che l'elenco si riempie; limiti: 200 pixel e un terzo dello schermo
+procedure THelpForm.FitLeftPaneWidth;
+var
+  Bitmap: TBitmap;
+  Index: Integer;
+  Node: TcxTreeListNode;
+  TextWidth: Integer;
+  MaxWidth: Integer;
+  IndentWidth: Integer;
+begin
+  if FPaneSized or (FTree.AbsoluteCount = 0) then
+    exit;
+
+  // rientro dei livelli del TcxTreeList: 20 pixel a 96 PPI
+  IndentWidth := MulDiv(20, CurrentPPI, 96);
+  MaxWidth := 0;
+  Bitmap := TBitmap.Create;
+  try
+    Bitmap.Canvas.Font.Assign(FTree.Font);
+
+    for Index := 0 to FTree.AbsoluteCount - 1 do
+    begin
+      Node := FTree.AbsoluteItems[Index];
+      TextWidth := Bitmap.Canvas.TextWidth(Node.Texts[0]) + Node.Level * IndentWidth;
+
+      if TextWidth > MaxWidth then
+        MaxWidth := TextWidth;
+    end;
+  finally
+    Bitmap.Free;
+  end;
+
+  // rientro del primo livello, barra di scorrimento verticale, bordi e margine di lettura
+  Inc(MaxWidth, IndentWidth + GetSystemMetrics(SM_CXVSCROLL) + 24);
+
+  FLeftPane.Width := Max(200, Min(MaxWidth, Screen.WorkAreaWidth div 3));
+  FPaneSized := true;
 end;
 
 function THelpForm.TreeNodeFileName(Node: TcxTreeListNode): string;
