@@ -31,7 +31,10 @@ uses
 
 type
   TFormPagamenti = class(TBaseForm)
+    ActionList: TActionList;
+    Rettifica: TAction;
     procedure FormCreate(Sender: TObject);
+    procedure RettificaExecute(Sender: TObject);
   private
   protected
     procedure CreateDataModule; override;
@@ -66,6 +69,12 @@ begin
   inherited;
   ReportGroup := 'Pagamenti';
   Caption := 'Pagamenti';
+end;
+
+procedure TFormPagamenti.RettificaExecute(Sender: TObject);
+begin
+  inherited;
+  Pagamenti.RettificaPagamento;
 end;
 
 end.

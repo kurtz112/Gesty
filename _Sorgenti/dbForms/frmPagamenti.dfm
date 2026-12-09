@@ -9,4 +9,14 @@ inherited FormPagamenti: TFormPagamenti
   inherited popActions: TdxBarPopupMenu
     PixelsPerInch = 96
   end
+  object ActionList: TActionList
+    Images = dx.Immagini
+    Left = 240
+    Top = 72
+    object Rettifica: TAction
+      Caption = 'Rettifica'
+      ImageIndex = 1722
+      OnExecute = RettificaExecute
+    end
+  end
 end
