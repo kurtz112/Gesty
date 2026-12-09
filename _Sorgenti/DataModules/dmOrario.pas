@@ -661,6 +661,9 @@ begin
     sp.id_Progetto := IdProgetto;
     sp.Src_Data := srcGiorno;
     sp.Dest_Data := destGiorno;
+    // si copia solo il corso visualizzato nel calendario (-1 = lezioni senza corso), come
+    // le mostra CALENDARIO_CORSI: prima si copiavano tutti i corsi del progetto
+    sp.Id_Corso := IdCorso;
     sp.ExecuteAndCommit;
   finally
     freeAndNil(sp);
@@ -678,6 +681,9 @@ begin
     sp.id_Progetto := IdProgetto;
     sp.Src_Data := srcGiorno;
     sp.Dest_Data := destGiorno;
+    // si copia solo il corso visualizzato nel calendario (-1 = lezioni senza corso), come
+    // le mostra CALENDARIO_CORSI: prima si copiavano tutti i corsi del progetto
+    sp.Id_Corso := IdCorso;
     sp.ExecuteAndCommit;
   finally
     freeAndNil(sp);
