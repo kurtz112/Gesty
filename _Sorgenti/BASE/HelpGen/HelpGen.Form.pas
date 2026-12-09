@@ -227,6 +227,8 @@ type
     procedure ButtonCloseClick(Sender: TObject);
     procedure RichEditHyperlinkClick(Sender: TObject; const Args: TdxRichEditHyperlinkClickEventArgs);
     procedure UpdateZoom;
+    procedure UpdateTextMargins;
+    procedure RichEditResize(Sender: TObject);
     procedure ZoomBarChange(Sender: TObject);
     procedure RichEditZoomChanged(Sender: TObject);
   protected
@@ -630,6 +632,7 @@ begin
 
   // una sola pagina continua, larga quanto la finestra: la vista a pagine ne affiancava due
   dxRichEditControl.ActiveViewType := TdxRichEditViewType.Simple;
+  TdxRichEditControlAccess(dxRichEditControl).OnResize := RichEditResize;
   dxRichEditControl.OnHyperlinkClick := RichEditHyperlinkClick;
   dxRichEditControl.OnZoomChanged := RichEditZoomChanged;
   dxRichEditControl.OnActiveViewChanged := RichEditZoomChanged;
@@ -1305,6 +1308,37 @@ end;
 procedure THelpForm.RichEditZoomChanged(Sender: TObject);
 begin
   UpdateZoom;
+  UpdateTextMargins;
+end;
+
+procedure THelpForm.RichEditResize(Sender: TObject);
+begin
+  UpdateTextMargins;
+end;
+
+// Margini a destra e a sinistra del testo: su schermi larghi il testo resta in una colonna centrata di circa 900 pixel
+// (a zoom 100%), con un margine minimo di 24 pixel; la colonna segue lo zoom
+procedure THelpForm.UpdateTextMargins;
+const
+  ColumnWidthAt96Ppi = 900;
+  MinimumMargin = 24;
+var
+  ColumnWidth: Integer;
+  Margin: Integer;
+begin
+  ColumnWidth := Round(MulDiv(ColumnWidthAt96Ppi, CurrentPPI, 96) * dxRichEditControl.ActiveView.ZoomFactor);
+  Margin := Max(MinimumMargin, (dxRichEditControl.ClientWidth - ColumnWidth) div 2);
+
+  if (dxRichEditControl.ActiveView.Padding.Left <> Margin) or (dxRichEditControl.ActiveView.Padding.Right <> Margin) then
+  begin
+    dxRichEditControl.ActiveView.Padding.BeginUpdate;
+    try
+      dxRichEditControl.ActiveView.Padding.Left := Margin;
+      dxRichEditControl.ActiveView.Padding.Right := Margin;
+    finally
+      dxRichEditControl.ActiveView.Padding.EndUpdate;
+    end;
+  end;
 end;
 
 end.
