@@ -644,6 +644,10 @@ begin
   // una sola pagina continua, larga quanto la finestra: la vista a pagine ne affiancava due
   dxRichEditControl.ActiveViewType := TdxRichEditViewType.Simple;
   dxRichEditControl.OnHyperlinkClick := RichEditHyperlinkClick;
+  // zoom iniziale: su schermi larghi (almeno 1600 pixel) il testo parte ingrandito al 140%, cosi' la colonna e' ben leggibile
+  if Screen.WorkAreaWidth >= 1600 then
+    dxRichEditControl.ActiveView.ZoomFactor := 1.4;
+
   dxRichEditControl.OnZoomChanged := RichEditZoomChanged;
   dxRichEditControl.OnActiveViewChanged := RichEditZoomChanged;
   UpdateZoom;
