@@ -12774,6 +12774,17 @@ TSP_grs_Import_Files_Add = class (TzStoredProc)
     property Id_Grs_Import_File: TNullableInt64 read fId_Grs_Import_File;
 end;
 
+[TStoredProcedure('GRS_IMPORT_FILES_ANOMALIE_SOSTEGNO')]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_grs_Import_Files_Anomalie_Sostegno = class (TzStoredProc)
+  private
+    fId_Grs_Import_File: TNullableInt64;
+  public
+    //
+    [TParamAttribute('ID_GRS_IMPORT_FILE', ptInput, False)]
+    property Id_Grs_Import_File: TNullableInt64 read fId_Grs_Import_File write fId_Grs_Import_File;
+end;
+
 [TStoredProcedure('GRS_IMPORT_FILES_CONFRONTA')]
 {$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
 TSP_grs_Import_Files_Confronta = class (TzStoredProc)
@@ -21048,6 +21059,7 @@ TSP_orario_Incolla_Giorno = class (TzStoredProc)
     fId_Progetto: TNullableInt64;
     fSrc_Data: TNullableDate;
     fDest_Data: TNullableDate;
+    fId_Corso: TNullableInt64;
   public
     //
     [TParamAttribute('ID_PROGETTO', ptInput, False)]
@@ -21058,6 +21070,9 @@ TSP_orario_Incolla_Giorno = class (TzStoredProc)
     //
     [TParamAttribute('DEST_DATA', ptInput, False)]
     property Dest_Data: TNullableDate read fDest_Data write fDest_Data;
+    //
+    [TParamAttribute('ID_CORSO', ptInput, False)]
+    property Id_Corso: TNullableInt64 read fId_Corso write fId_Corso;
 end;
 
 [TStoredProcedure('ORARIO_INCOLLA_ORA')]
@@ -21090,6 +21105,7 @@ TSP_orario_Incolla_Settimana = class (TzStoredProc)
     fId_Progetto: TNullableInt64;
     fSrc_Data: TNullableDate;
     fDest_Data: TNullableDate;
+    fId_Corso: TNullableInt64;
   public
     //
     [TParamAttribute('ID_PROGETTO', ptInput, False)]
@@ -21100,6 +21116,9 @@ TSP_orario_Incolla_Settimana = class (TzStoredProc)
     //
     [TParamAttribute('DEST_DATA', ptInput, False)]
     property Dest_Data: TNullableDate read fDest_Data write fDest_Data;
+    //
+    [TParamAttribute('ID_CORSO', ptInput, False)]
+    property Id_Corso: TNullableInt64 read fId_Corso write fId_Corso;
 end;
 
 [TStoredProcedure('ORARIO_SGANCIA_RILEVAMENTO')]
