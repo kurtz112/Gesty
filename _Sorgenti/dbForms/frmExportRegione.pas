@@ -64,7 +64,11 @@ type
     procedure FormCreate(Sender: TObject);
     procedure edDalGiornoPropertiesEditValueChanged(Sender: TObject);
     procedure EsportaAccept(Sender: TObject);
+    procedure EsportaBeforeExecute(Sender: TObject);
   private
+    function DataVuota(Campo: TcxDateEdit): Boolean;
+    procedure LeggiPeriodo(out DalGiorno, AlGiorno: TDateTime);
+    procedure CaricaElenco;
   protected
     procedure CreateDataModule; override;
     procedure DestroyDataModule; override;
@@ -88,7 +92,7 @@ procedure TFormExportRegione.FormCreate(Sender: TObject);
 begin
   inherited;
   ReportGroup := 'ExportRegione';
-  Caption := 'Export Regione';
+  Caption := 'Export GRPA';
 
   dx.InitLayoutControl(LayoutExportRegione);
 end;
@@ -108,7 +112,40 @@ end;
 procedure TFormExportRegione.edDalGiornoPropertiesEditValueChanged(Sender: TObject);
 begin
   inherited;
-  edAlGiorno.Date := EndOfTheWeek(edDalGiorno.Date);
+  if DataVuota(edDalGiorno) then
+    edAlGiorno.Clear
+  else
+    edAlGiorno.Date := EndOfTheWeek(edDalGiorno.Date);
+end;
+
+function TFormExportRegione.DataVuota(Campo: TcxDateEdit): Boolean;
+begin
+  // il campo e' vuoto se non ha valore oppure se il valore e' la data zero
+  Result := VarIsNull(Campo.EditValue) or VarIsEmpty(Campo.EditValue) or
+    (Trim(VarToStr(Campo.EditValue)) = '') or
+    (VarIsNumeric(Campo.EditValue) and (Double(Campo.EditValue) <= 0)) or
+    (VarIsType(Campo.EditValue, varDate) and (VarToDateTime(Campo.EditValue) <= 0));
+end;
+
+procedure TFormExportRegione.LeggiPeriodo(out DalGiorno, AlGiorno: TDateTime);
+begin
+  if DataVuota(edDalGiorno) or DataVuota(edAlGiorno) then
+    raise Exception.Create('Indicare il periodo: compilare Dal Giorno e Al Giorno.');
+
+  DalGiorno := edDalGiorno.Date;
+  AlGiorno := edAlGiorno.Date;
+
+  if AlGiorno < DalGiorno then
+    raise Exception.Create('Periodo non valido: Al Giorno precede Dal Giorno.');
+end;
+
+procedure TFormExportRegione.CaricaElenco;
+var
+  DalGiorno: TDateTime;
+  AlGiorno: TDateTime;
+begin
+  LeggiPeriodo(DalGiorno, AlGiorno);
+  ExportRegione.ApriExportRegione(DalGiorno, AlGiorno);
 end;
 
 procedure TFormExportRegione.AfterCreateControls;
@@ -120,12 +157,23 @@ end;
 procedure TFormExportRegione.ApriExecute(Sender: TObject);
 begin
   inherited;
-  ExportRegione.ApriExportRegione(edDalGiorno.Date, edAlGiorno.Date);
+  CaricaElenco;
+end;
+
+procedure TFormExportRegione.EsportaBeforeExecute(Sender: TObject);
+var
+  DalGiorno: TDateTime;
+  AlGiorno: TDateTime;
+begin
+  // controlla il periodo prima che si apra la finestra di salvataggio
+  LeggiPeriodo(DalGiorno, AlGiorno);
 end;
 
 procedure TFormExportRegione.EsportaAccept(Sender: TObject);
 begin
   inherited;
+  // il file riguarda sempre il periodo scritto a video
+  CaricaElenco;
   ExportRegione.Esporta(Esporta.Dialog.Filename);
 end;
 

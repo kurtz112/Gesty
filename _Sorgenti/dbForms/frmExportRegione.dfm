@@ -138,11 +138,13 @@ inherited FormExportRegione: TFormExportRegione
       OnExecute = ApriExecute
     end
     object Esporta: TdxFileSaveAs
-      Caption = 'Export Regione'
+      Caption = 'Export GRPA'
       Dialog.DefaultExt = '*.xlsx'
+      Dialog.Title = 'Export GRPA'
       Dialog.Filter = 'File Excel|*.xlsx|Tutti|*.*'
       Dialog.Options = [ofOverwritePrompt, ofHideReadOnly, ofEnableSizing]
       ImageIndex = 1637
+      BeforeExecute = EsportaBeforeExecute
       OnAccept = EsportaAccept
     end
   end

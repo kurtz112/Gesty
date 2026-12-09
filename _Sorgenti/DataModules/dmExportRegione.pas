@@ -61,11 +61,12 @@ end;
 
 procedure TExportRegione.Esporta(const FileName: string);
 var
-  StringList: TStringList;
   DataSet: TzFbDataSet;
-  i: Integer;
 begin
   DataSet := GetDataSet('Export_Regione_Lombardia');
+
+  if not DataSet.Active then
+    raise Exception.Create('Leggere prima il periodo con Apri.');
 
   QExport4Xlsx.DataSet := DataSet;
   QExport4Xlsx.FileName := FileName;
@@ -104,36 +105,6 @@ begin
   finally
     StopWait;
   end;
-
-  /// //////////////////////////////////////////
-  // eliminare
-  exit;
-
-  StartWait('Attendere...', True);
-  try
-    StringList := TStringList.Create;
-    try
-      DataSet.DisableControls;
-      try
-        DataSet.First;
-        while not DataSet.Eof do
-        begin
-          StringList.Add(DataSet.FieldByName('RIGA_EXPORT').asString);
-          DataSet.Next;
-        end;
-        StringList.SaveToFile(FileName);
-      finally
-        DataSet.EnableControls;
-      end;
-    finally
-      FreeAndNil(StringList);
-    end;
-  finally
-    StopWait;
-  end;
-
-  // riga ExportRiga
-  ShellExecute(0, PCHAR('open'), PCHAR(ExtractFilePath(FileName)), nil, nil, SW_RESTORE);
 end;
 
 procedure TExportRegione.QExport4XlsxBeforeExportRow(Sender: TObject; Row: TQExportRow; var Accept: Boolean);
