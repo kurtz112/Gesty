@@ -31,6 +31,7 @@ type
   public
     procedure RicercaProfili;
     function ProponiProfiloCorrente: boolean;
+    function ProfiloCorrenteUtenteSal: boolean;
   end;
 
 var
@@ -78,6 +79,17 @@ begin
   Result := True;
 end;
 
+// ZC 09.12.2026: il colloquio si registra sull'utente SAL; una persona che non lo e'
+// (per esempio un allievo) non ha ID_UTENTE_SAL e la scheda non si poteva salvare
+function TInserimentoLavorativo.ProfiloCorrenteUtenteSal: boolean;
+var
+  profili: TzFbDataSet;
+begin
+  profili := GetDataSet('Richieste_Pers_Profili');
+
+  Result := (not profili.IsEmpty) and (not profili.FieldByName('ID_UTENTE_SAL').IsNull);
+end;
+
 procedure TInserimentoLavorativo.RicercaProfili;
 var
   idRichiesta: Integer;
@@ -102,9 +114,14 @@ begin
       end);
   finally
     lkProfili.Active := false;
-  end;
 
-  profili.ReOpen();
+    // ZC 09.12.2026: se il salvataggio di un profilo e' rifiutato (persona gia' presente)
+    // la riga resta in inserimento e ripropone l'errore a ogni modifica della richiesta:
+    // la si annulla e si rilegge l'elenco anche dopo un errore
+    if profili.State in dsEditModes then
+      profili.Cancel;
+    profili.ReOpen();
+  end;
 end;
 
 end.

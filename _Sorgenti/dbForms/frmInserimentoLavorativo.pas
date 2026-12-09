@@ -58,7 +58,8 @@ uses
   zDbView,
   cxFilter,
    
-  Files.Lib;
+  Files.Lib,
+  zMsg;
 
 {$R *.dfm}
 
@@ -130,6 +131,14 @@ var
   view: TzDbView;
 begin
   inherited;
+
+  // ZC 09.12.2026: senza utente SAL il colloquio non si puo' salvare
+  if not InserimentoLavorativo.ProfiloCorrenteUtenteSal then
+  begin
+    ConfirmOk('La persona selezionata non e'' un utente del Servizio Al Lavoro: il colloquio si registra solo per gli utenti SAL.' + sLineBreak + sLineBreak + 'Inserire prima la persona in Servizi Al Lavoro > Utenti SAL.');
+    Exit;
+  end;
+
   view := getView('Richieste_Pers_Colloqui');
   view.ShowRecord(True)
 end;
