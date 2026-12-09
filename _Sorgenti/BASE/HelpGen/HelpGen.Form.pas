@@ -183,6 +183,10 @@ type
     FTreeFiles: TStringList;
     FResultFiles: TStringList;
     FShownOnce: Boolean;
+    // Guide della finestra chiamante (principale e aggiuntive, solo file esistenti): gruppo in cima all'elenco
+    FGroupGuides: TStringList;
+    FGroupShown: string;
+    procedure BuildGroupGuides(const ASubject: IHelpSubject);
     function TargetGuide: string;
     procedure ApplyMode;
     procedure ResetDocumentState;
@@ -311,6 +315,7 @@ begin
   FHistoryPosition := -1;
   FTreeFiles := TStringList.Create;
   FResultFiles := TStringList.Create;
+  FGroupGuides := TStringList.Create;
 
   BuildInterface;
   ApplyMode;
@@ -323,6 +328,7 @@ begin
   FreeAndNil(FHistory);
   FreeAndNil(FTreeFiles);
   FreeAndNil(FResultFiles);
+  FreeAndNil(FGroupGuides);
   inherited;
 end;
 
@@ -355,6 +361,7 @@ begin
   FSubjectFolder := '';
   FSubjectFileName := '';
   FSubjectCaption := '';
+  FGroupGuides.Clear;
 
   if not Assigned(ASubject) then
     exit;
@@ -363,6 +370,7 @@ begin
   FSubjectFolder := ASubject.HelpFolder;
   FSubjectFileName := ASubject.HelpFilename;
   FSubjectCaption := ASubject.HelpCaption;
+  BuildGroupGuides(ASubject);
 
   SubjectObject := ASubject as TObject;
 
@@ -371,6 +379,36 @@ begin
     FSubjectComponent := TComponent(SubjectObject);
     FSubjectComponent.FreeNotification(Self);
   end;
+end;
+
+// Guida principale della finestra piu' quelle che dichiara con IHelpSubjectGuides ('Cartella\File' senza estensione).
+// Il gruppo compare solo se la finestra ha almeno due guide esistenti: con una sola basta la selezione nell'elenco
+procedure THelpForm.BuildGroupGuides(const ASubject: IHelpSubject);
+var
+  Guides: IHelpSubjectGuides;
+  Relative: string;
+  FileName: string;
+
+  procedure AddGuide(const FileNameToAdd: string);
+  begin
+    if (not FileNameToAdd.IsEmpty) and FileExists(FileNameToAdd) and (FGroupGuides.IndexOf(FileNameToAdd) < 0) then
+      FGroupGuides.Add(FileNameToAdd);
+  end;
+
+begin
+  if not Supports(ASubject, IHelpSubjectGuides, Guides) then
+    exit;
+
+  AddGuide(SubjectGuideFileName);
+
+  for Relative in Guides.HelpGuides do
+  begin
+    FileName := IncludeTrailingPathDelimiter(zHelpConfig.HelpFolder) + ChangeFileExt(Relative, '.docx');
+    AddGuide(FileName);
+  end;
+
+  if FGroupGuides.Count < 2 then
+    FGroupGuides.Clear;
 end;
 
 function THelpForm.SubjectGuideFileName: string;
@@ -583,11 +621,14 @@ var
   Titles: TArray<TPair<string, string>>;
   Pair: TPair<string, string>;
   Node: TcxTreeListNode;
+  GroupNode: TcxTreeListNode;
+  GroupFile: string;
 begin
   if not Assigned(FIndex) then
     FIndex := TGuideIndex.Create(zHelpConfig.HelpFolder);
 
   FIndex.RefreshTitles;
+  FGroupShown := FGroupGuides.Text;
   Titles := FIndex.GuideTitles;
 
   TArray.Sort<TPair<string, string>>(Titles, TComparer<TPair<string, string>>.Construct(
@@ -602,6 +643,27 @@ begin
     try
       FTree.Clear;
       FTreeFiles.Clear;
+
+      // gruppo delle guide della finestra chiamante, in cima: il nodo del gruppo non apre niente
+      if FGroupGuides.Count > 0 then
+      begin
+        GroupNode := FTree.Add;
+        GroupNode.Texts[0] := 'Guide di questa finestra';
+
+        for GroupFile in FGroupGuides do
+        begin
+          Node := GroupNode.AddChild;
+
+          if FIndex.TitleOf(GroupFile).IsEmpty then
+            Node.Texts[0] := TPath.GetFileNameWithoutExtension(GroupFile)
+          else
+            Node.Texts[0] := FIndex.TitleOf(GroupFile);
+
+          Node.Data := Pointer(FTreeFiles.Add(GroupFile) + 1);
+        end;
+
+        GroupNode.Expand(false);
+      end;
 
       for Pair in Titles do
       begin
@@ -704,7 +766,8 @@ begin
   if Visible and CallerModal and not (fsModal in FormState) then
     Hide;
 
-  if FTreeFiles.Count = 0 then
+  // l'elenco si rifa quando cambia il gruppo delle guide della finestra chiamante
+  if (FTreeFiles.Count = 0) or (FGroupShown <> FGroupGuides.Text) then
     LoadTree;
 
   if not FShownOnce then
@@ -713,7 +776,11 @@ begin
     WindowState := wsMaximized;
   end;
 
-  OpenGuide(SubjectGuideFileName);
+  // senza la guida principale si apre la prima del gruppo, se la finestra ne ha altre
+  if (not FileExists(SubjectGuideFileName)) and (FGroupGuides.Count > 0) then
+    OpenGuide(FGroupGuides[0])
+  else
+    OpenGuide(SubjectGuideFileName);
 
   if FocusDocument then
     ActiveControl := nil

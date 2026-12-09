@@ -37,6 +37,15 @@ type
     function HelpScreenShot: TBitmap;
   end;
 
+  // Facoltativa: una finestra con piu' di una guida la implementa oltre a IHelpSubject.
+  // Le guide elencate si mostrano nel gruppo "Guide di questa finestra" in cima all'elenco del lettore.
+  IHelpSubjectGuides = interface
+    ['{7B3E0C52-4D8A-4F0E-9A61-2C5D8E1F4A93}']
+    // Guide della finestra oltre alla principale (HelpFolder\HelpFilename), nella forma 'Cartella\File'
+    // senza estensione, relative alla cartella delle guide
+    function HelpGuides: TArray<string>;
+  end;
+
 implementation
 
 end.

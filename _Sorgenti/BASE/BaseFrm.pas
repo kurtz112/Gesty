@@ -83,7 +83,7 @@ uses
 
 type
   // TBaseForm = class(TdxRibbonForm, IRestriction)
-  TBaseForm = class(TForm, IRestriction, IHelpSubject)
+  TBaseForm = class(TForm, IRestriction, IHelpSubject, IHelpSubjectGuides)
     barFree: TdxBar;
     barSistema: TdxBar;
     barTitolo: TdxBar;
@@ -307,6 +307,9 @@ type
     function IHelpSubject.HelpDescribeForm = HelpDescribeForm;
     function HelpDescribeContext: string;
     function IHelpSubject.HelpDescribeContext = HelpDescribeContext;
+    // Guide in piu' della principale ('Cartella\File' senza estensione): le finestre con piu' guide
+    // la sovrascrivono; il lettore le mostra nel gruppo "Guide di questa finestra"
+    function HelpGuides: TArray<string>; virtual;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -1823,6 +1826,11 @@ end;
 function TBaseForm.HelpCaption: string;
 begin
   Result := Caption;
+end;
+
+function TBaseForm.HelpGuides: TArray<string>;
+begin
+  Result := nil;
 end;
 
 function TBaseForm.HelpFilename: string;
