@@ -190,6 +190,9 @@ begin
   lkStudenti.ParamByName('ID_PROGETTO').Value := Ore_Sostegno.FieldByName('ID_PROGETTO').Value;
   lkStudenti.ParamByName('ID_CORSO').Value := Ore_Sostegno.FieldByName('ID_CORSO').Value;
   lkStudenti.ParamByName('DATA').Value := Ore_Sostegno.FieldByName('DATA_LEZIONE').Value;
+  // Esclude dalla scelta gli allievi gia' presenti nell'ora: prima venivano proposti e il Post
+  // violava UNQ1_STUDENTI_PRESENZE_SOSTEGNO con un messaggio tecnico
+  lkStudenti.ParamByName('ID_ORA_SOSTEGNO').Value := Ore_Sostegno.FieldByName('ID_ORA_SOSTEGNO').Value;
   lkStudenti.Active := True;
   try
 
@@ -197,8 +200,14 @@ begin
       procedure
       begin
         Studenti.Append;
-        Studenti.FieldByName('ID_STUDENTE').Value := lkStudenti.FieldByName('ID_STUDENTE').Value;
-        Studenti.Post;
+        try
+          Studenti.FieldByName('ID_STUDENTE').Value := lkStudenti.FieldByName('ID_STUDENTE').Value;
+          Studenti.Post;
+        except
+          // Un rifiuto del database (sovrapposizione, permessi) non deve lasciare l'elenco in inserimento
+          Studenti.Cancel;
+          raise;
+        end;
       end);
 
     Studenti.ReOpen();

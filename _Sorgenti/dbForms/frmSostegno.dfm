@@ -270,13 +270,13 @@ inherited FormSostegno: TFormSostegno
     Top = 168
     object Precedente: TAction
       Caption = 'Precedente'
-      Hint = 'settimana precedente'
+      Hint = 'giorno precedente'
       ImageIndex = 171
       OnExecute = PrecedenteExecute
     end
     object Successiva: TAction
       Caption = 'Successiva'
-      Hint = 'settimana successiva'
+      Hint = 'giorno successivo'
       ImageIndex = 163
       OnExecute = SuccessivaExecute
     end
