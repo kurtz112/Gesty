@@ -195,8 +195,10 @@ begin
 
   // Il totale generale di riga non deve contare la colonna 'Ore Dirette Totali',
   // che è già un totale derivato: senza esclusione verrebbe sommata due volte.
-  pivot.SetGrandTotalExclusions('ORE_TOTALI', ['Ore Dirette Totali']);
-  pivot.SetGrandTotalExclusions('COSTO_TOTALE', ['Ore Dirette Totali']);
+  // Il confronto avviene sul VALORE del campo TIPO_ORE ('X' per la riga D+M, vedi la vista
+  // AS_STATO_AVANZAMENTO), non sulla descrizione: la descrizione e' solo il testo mostrato.
+  pivot.SetGrandTotalExclusions('ORE_TOTALI', ['X', 'Ore Dirette Totali']);
+  pivot.SetGrandTotalExclusions('COSTO_TOTALE', ['X', 'Ore Dirette Totali']);
 end;
 
 procedure TFormAS_Rendicontazione.SetupComponent(const DataSetName: String; Component: TComponent);

@@ -49,6 +49,8 @@ type
       IdIntervento: integer;
       TipoIntervento: TASTipoIntervento;
       CodiceFiscale: string;
+      // dataset sul quale e' stata fatta la duplicazione: solo il suo salvataggio clona gli allegati
+      DataSetDuplicato: TDataSet;
       procedure Clear;
     end;
   private
@@ -58,6 +60,7 @@ type
     procedure Rendicontazioni_AS_AfterPost(DataSet: TDataSet);
 
     procedure ClonazioneInterventoAfterPost(DataSet: TDataSet);
+    procedure ClonazioneInterventoAfterCancel(DataSet: TDataSet);
   private
     DuplicazioneParams: TDuplicazioneParams;
     procedure ClonaAllegati(const oidSrc, oidDest: integer);
@@ -105,6 +108,7 @@ begin
   IdIntervento := -1;
   TipoIntervento := tiNull;
   CodiceFiscale := '';
+  DataSetDuplicato := nil;
 end;
 
 procedure TAssistenzaScolastica.AfterCreateDataSet(Const DataSetName: string; DataSet: TzFbDataSet);
@@ -115,12 +119,14 @@ begin
   begin
     DataSet.AfterScroll := InterventiAS_AfterScroll;
     DataSet.AfterPost := ClonazioneInterventoAfterPost;
+    DataSet.AfterCancel := ClonazioneInterventoAfterCancel;
   end
   else
     if SameText(DataSetName, 'AS_INTERVENTI_AES') then
     begin
       DataSet.AfterScroll := InterventiAES_AfterScroll;
       DataSet.AfterPost := ClonazioneInterventoAfterPost;
+      DataSet.AfterCancel := ClonazioneInterventoAfterCancel;
       DataSet.OnAfterCreateFields := InterventiAES_AfterCreateFields;
     end
     else
@@ -128,6 +134,7 @@ begin
       begin
         DataSet.AfterScroll := InterventiADH_AfterScroll;
         DataSet.AfterPost := ClonazioneInterventoAfterPost;
+        DataSet.AfterCancel := ClonazioneInterventoAfterCancel;
       end
       else
         if SameText(DataSetName, 'Rendicontazioni_AS') then
@@ -205,6 +212,13 @@ begin
   lkDataSet.RevertSQL(false);
   lkDataSet.ParamByName('ID_GRUPPO_AS').AsInteger := Gruppi.FieldByName('ID_GRUPPO_AS').AsInteger;
   lkDataSet.ParamByName('BELFIORE').AsString := Gruppi.FieldByName('BELFIORE').AsString;
+  // Solo gli interventi dello stesso anno formativo e tipo del gruppo: la chiave esterna di
+  // AS_GRUPPI_INTERVENTI li vuole uguali. Il controllo di esistenza del parametro permette di
+  // applicare patch ed eseguibile in qualunque ordine.
+  if lkDataSet.Params.ParamExists('ANNO_FORMATIVO') then
+    lkDataSet.ParamByName('ANNO_FORMATIVO').AsString := Gruppi.FieldByName('ANNO_FORMATIVO').AsString;
+  if lkDataSet.Params.ParamExists('TIPO_INTERVENTO') then
+    lkDataSet.ParamByName('TIPO_INTERVENTO').AsString := Gruppi.FieldByName('TIPO_INTERVENTO').AsString;
   lkDataSet.Active := true;
   try
     dlgUtenti.DataSet := lkDataSet;
@@ -229,6 +243,10 @@ procedure TAssistenzaScolastica.ClonazioneInterventoAfterPost(DataSet: TDataSet)
 var
   oidSrc, oidDest: integer;
 begin
+  // Il salvataggio di un altro dataset (per esempio la Parte Economica dell'AES dopo una
+  // duplicazione sull'AS rimasta a meta') non deve cercare campi che non ha
+  if DataSet <> DuplicazioneParams.DataSetDuplicato then
+    exit;
 
   if DuplicazioneParams.TipoIntervento <> tiNull then
     if DuplicazioneParams.IdIntervento <> -1 then
@@ -251,6 +269,12 @@ begin
 
       DuplicazioneParams.Clear;
     end;
+end;
+
+procedure TAssistenzaScolastica.ClonazioneInterventoAfterCancel(DataSet: TDataSet);
+begin
+  // Scheda duplicata e poi annullata: niente da clonare al prossimo salvataggio
+  DuplicazioneParams.Clear;
 end;
 
 procedure TAssistenzaScolastica.ClonaAllegati(const oidSrc, oidDest: integer);
@@ -398,7 +422,7 @@ begin
   if DataSet.IsEmpty then
     exit;
 
-  if not ConfirmYesNo('Si desidera duplcare l''utente ' + DataSet.FieldByName('NOMINATIVO').AsString + '?', mtWarning) then
+  if not ConfirmYesNo('Si desidera duplicare l''utente ' + DataSet.FieldByName('NOMINATIVO').AsString + '?', mtWarning) then
     exit;
 
   DataSet_Obj := Base.zDataSets.get(DataSet.IdDataSet, false);
@@ -420,7 +444,15 @@ begin
   end;
   DuplicazioneParams.CodiceFiscale := DataSet.FieldByName('CODICE_FISCALE').AsString;
 
-  DataSet.DuplicateRecord(false, NoCopyFields);
+  DuplicazioneParams.DataSetDuplicato := DataSet;
+
+  try
+    DataSet.DuplicateRecord(false, NoCopyFields);
+  except
+    // la duplicazione non e' riuscita: non lasciare lo stato a meta'
+    DuplicazioneParams.Clear;
+    raise;
+  end;
 
   // ID_INTERVENTO_AS
 
