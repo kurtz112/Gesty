@@ -26874,6 +26874,54 @@ TSP_studenti_Ore_Intervento_Integr = class (TzStoredProc)
     property Ore_Giustif_Formazione_Individuale: TNullableDouble read fOre_Giustif_Formazione_Individuale;
 end;
 
+[TStoredProcedure('STUDENTI_PAGAMENTI_RETTIFICA')]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_studenti_Pagamenti_Rettifica = class (TzStoredProc)
+  private
+    fId_Pagamento: TNullableInt64;
+    fId_Studente: TNullableInt64;
+    fId_Progetto: TNullableInt64;
+    fTipo_Pagamento: TNullableString;
+    fData_Pagamento: TNullableDate;
+    fImporto_Pagamento: TNullableDouble;
+    fNote: TStringList;
+    fElimina: TNullableBoolean;
+    fMotivo: TNullableString;
+  private
+    procedure SetNote(const Value: TStringList);
+  public
+    constructor Create; override;
+    destructor Destroy; override;
+  public
+    //
+    [TParamAttribute('ID_PAGAMENTO', ptInput, False)]
+    property Id_Pagamento: TNullableInt64 read fId_Pagamento write fId_Pagamento;
+    //
+    [TParamAttribute('ID_STUDENTE', ptInput, False)]
+    property Id_Studente: TNullableInt64 read fId_Studente write fId_Studente;
+    //
+    [TParamAttribute('ID_PROGETTO', ptInput, False)]
+    property Id_Progetto: TNullableInt64 read fId_Progetto write fId_Progetto;
+    //
+    [TParamAttribute('TIPO_PAGAMENTO', ptInput, False)]
+    property Tipo_Pagamento: TNullableString read fTipo_Pagamento write fTipo_Pagamento;
+    //
+    [TParamAttribute('DATA_PAGAMENTO', ptInput, False)]
+    property Data_Pagamento: TNullableDate read fData_Pagamento write fData_Pagamento;
+    //
+    [TParamAttribute('IMPORTO_PAGAMENTO', ptInput, False)]
+    property Importo_Pagamento: TNullableDouble read fImporto_Pagamento write fImporto_Pagamento;
+    //
+    [TParamAttribute('NOTE', ptInput, True)]
+    property Note: TStringList read fNote write SetNote;
+    //
+    [TParamAttribute('ELIMINA', ptInput, False)]
+    property Elimina: TNullableBoolean read fElimina write fElimina;
+    //
+    [TParamAttribute('MOTIVO', ptInput, False)]
+    property Motivo: TNullableString read fMotivo write fMotivo;
+end;
+
 [TStoredProcedure('STUDENTI_PRESENZE_CHECK_SOVRAPP')]
 {$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
 TSP_studenti_Presenze_Check_Sovrapp = class (TzStoredProc)
@@ -47281,6 +47329,24 @@ end;
 procedure TSP_studenti_Import_Spaggiari.SetFile_Originale(const Value: TStringList);
 begin
   FFile_Originale.Assign(Value);
+end;
+
+
+constructor TSP_studenti_Pagamenti_Rettifica.Create;
+begin
+  inherited;
+  fNote := CreateStringList;
+end;
+
+destructor TSP_studenti_Pagamenti_Rettifica.Destroy;
+begin
+  FreeAndNil(fNote);
+  inherited;
+end;
+
+procedure TSP_studenti_Pagamenti_Rettifica.SetNote(const Value: TStringList);
+begin
+  FNote.Assign(Value);
 end;
 
 
