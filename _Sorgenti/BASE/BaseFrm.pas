@@ -361,7 +361,7 @@ uses
   zz.Vcl,
   Files.Lib,
   zz.Files,
-  zHelp.form,
+  HelpGen.Form,
   HelpGen.descriptor,
   zMemoDialog,
   zToolActions,
@@ -1500,23 +1500,9 @@ begin
 end;
 
 procedure TBaseForm.HelpExecute(Sender: TObject);
-var
-  FileGuida: string;
-  Argomento: string;
 begin
-  FileGuida := Application.HelpFile;
-
-  if (not FileGuida.IsEmpty) and FileExists(FileGuida) then
-  begin
-    // Pagina della form dentro il file CHM: stesso percorso con cui
-    // THelpGenCompiler la genera (pages\<HelpFolder>\<HelpFilename>.html),
-    // scritto con le barre dritte come vuole HTML Help
-    Argomento := FileGuida + '::/pages/' + HelpFolder + '/' + ChangeFileExt(HelpFilename, '.html');
-    HtmlHelp(GetDesktopWindow, PChar(Argomento), HH_DISPLAY_TOPIC, 0);
-  end
-  else
-    // senza il file CHM l'utente vede comunque l'elenco delle guide
-    GuideExecute(Sender);
+  // F1: la form delle guide si apre sulla guida di questa finestra, col testo in primo piano
+  ShowHelpForm(Self, True);
 end;
 
 procedure TBaseForm.actScreenshotExecute(Sender: TObject);
@@ -1838,15 +1824,9 @@ begin
 end;
 
 procedure TBaseForm.GuideExecute(Sender: TObject);
-var
-  zHelpForm: TzHelpForm;
 begin
-  zHelpForm := TzHelpForm.Create(nil);
-  try
-    zHelpForm.ShowHelpForm(Self);
-  finally
-    FreeAndNil(zHelpForm);
-  end;
+  // pulsante Guide: stessa form, col fuoco sull'elenco delle guide
+  ShowHelpForm(Self, False);
 end;
 
 function TBaseForm.HelpCaption: string;

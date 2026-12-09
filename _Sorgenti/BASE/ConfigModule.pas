@@ -576,6 +576,16 @@ begin
     zHelpConfig.TemplateFolder := zHelpConfig.HelpFolder + '__Template\';
     zHelpConfig.TemplateFileName := zHelpConfig.TemplateFolder + 'Template Documentazione.docx';
 
+    // le due domande che la form delle guide fa all'applicazione
+    zHelpConfig.IsAdministratorProc := function: Boolean
+      begin
+        Result := Config.IsAdmin;
+      end;
+    zHelpConfig.CanEditGuidesProc := function: Boolean
+      begin
+        Result := Config.Authorizhed(Gesty_Authorizations.HELP_MODIFICA);
+      end;
+
     InitTls;
     InitSMTPServerAssistenza;
     InitSMTPServerDefault;

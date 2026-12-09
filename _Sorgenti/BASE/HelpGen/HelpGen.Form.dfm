@@ -1,4 +1,4 @@
-object HelpGenEditor: THelpGenEditor
+object HelpForm: THelpForm
   Left = 0
   Top = 0
   ClientHeight = 697
@@ -2539,14 +2539,6 @@ object HelpGenEditor: THelpGenEditor
         item
           Visible = True
           ItemName = 'dxBarLargeButtonPubblicaDocumentazione'
-        end
-        item
-          Visible = True
-          ItemName = 'dxBarLargeButton18'
-        end
-        item
-          Visible = True
-          ItemName = 'dxBarLargeButton19'
         end>
       OneOnRow = False
       Row = 0
@@ -2736,14 +2728,6 @@ object HelpGenEditor: THelpGenEditor
     end
     object dxBarLargeButton17: TdxBarLargeButton
       Action = GeneraGuida
-      Category = 0
-    end
-    object dxBarLargeButton18: TdxBarLargeButton
-      Action = CompilaCHM
-      Category = 0
-    end
-    object dxBarLargeButton19: TdxBarLargeButton
-      Action = CopiaFileCHM
       Category = 0
     end
     object dxBarLargeButtonPubblicaDocumentazione: TdxBarLargeButton
@@ -5243,19 +5227,9 @@ object HelpGenEditor: THelpGenEditor
       ImageIndex = 188
       OnExecute = GeneraGuidaExecute
     end
-    object CompilaCHM: TAction
-      Caption = 'Compila File CHM'
-      ImageIndex = 189
-      OnExecute = CompilaCHMExecute
-    end
-    object CopiaFileCHM: TAction
-      Caption = 'Copia File CHM'
-      ImageIndex = 190
-      OnExecute = CopiaFileCHMExecute
-    end
     object PubblicaDocumentazione: TAction
       Caption = 'Pubblica Tutta la Documentazione'
-      Hint = 'PDF di tutte le guide e compilazione del file CHM'
+      Hint = 'PDF di tutte le guide ufficiali'
       ImageIndex = 176
       OnExecute = PubblicaDocumentazioneExecute
     end

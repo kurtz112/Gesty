@@ -1,4 +1,11 @@
-unit HelpGen.Editor;
+Ôªø// ---------------------------------------------------------------------------
+// Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
+// Uso, copia e distribuzione non autorizzati sono vietati.
+//
+// Ultima modifica: 2026-12-09
+// ---------------------------------------------------------------------------
+
+unit HelpGen.Form;
 
 interface
 
@@ -11,6 +18,8 @@ uses
   System.Actions,
   System.ImageList,
   System.Generics.Collections,
+  System.Generics.Defaults,
+  System.StrUtils,
   Vcl.Graphics,
   Vcl.Controls,
   Vcl.Forms,
@@ -121,13 +130,20 @@ uses
   HelpGen.config,
   HelpGen.AI,
   HelpGen.Response.Classes,
+  HelpGen.Notes,
+  HelpGen.Index,
+  Vcl.ExtCtrls,
+  Vcl.StdCtrls,
+  cxButtons,
+  cxButtonEdit,
+  cxSplitter,
   zProgressBox,
   zRestrictions,
   SmartInspect.Vcl.SiAuto,
   SmartInspect.Vcl;
 
 type
-  THelpGenEditor = class(TdxRibbonForm)
+  THelpForm = class(TdxRibbonForm)
     dxRichEditControl: TdxRichEditControl;
     dxRibbon: TdxRibbon;
     dxBarManager: TdxBarManager;
@@ -628,10 +644,6 @@ type
     dxBarManagerBarGenera: TdxBar;
     dxBarLargeButton17: TdxBarLargeButton;
     ProgressBox: TProgressBox;
-    CompilaCHM: TAction;
-    CopiaFileCHM: TAction;
-    dxBarLargeButton18: TdxBarLargeButton;
-    dxBarLargeButton19: TdxBarLargeButton;
     PubblicaDocumentazione: TAction;
     dxBarLargeButtonPubblicaDocumentazione: TdxBarLargeButton;
     procedure actNovitaExecute(Sender: TObject);
@@ -639,8 +651,6 @@ type
     procedure ApriConWordExecute(Sender: TObject);
     procedure ApriConWordUpdate(Sender: TObject);
     procedure ChiudiExecute(Sender: TObject);
-    procedure CompilaCHMExecute(Sender: TObject);
-    procedure CopiaFileCHMExecute(Sender: TObject);
     procedure dxRichEditControlActiveViewChanged(Sender: TObject);
     procedure dxRichEditControlContentChanged(Sender: TObject);
     procedure dxRichEditControlSelectionChanged(Sender: TObject);
@@ -687,17 +697,88 @@ type
     procedure ExportPDF(const silent: Boolean = false);
     procedure EsportaPdf(const FileNamePdf: string);
     function GuideUfficiali: TArray<string>;
-    procedure RipristinaGuidaAperta;
-    function NomeProgettoCHM: string;
-    function CompilaFileCHM: string;
     function GeneraFileName(HelpFileName: string): string;
     procedure GeneraHelpDefault;
     procedure GeneraHelpClaude;
     procedure doSalvaHelpFile;
+  private
+    // Barra in alto, elenco delle guide a sinistra, risultati della ricerca: creati in codice
+    FToolbar: TPanel;
+    FButtonBack: TcxButton;
+    FButtonForward: TcxButton;
+    FButtonPrint: TcxButton;
+    FSearchEdit: TcxButtonEdit;
+    FButtonEdit: TcxButton;
+    FButtonEditNotes: TcxButton;
+    FButtonSave: TcxButton;
+    FButtonView: TcxButton;
+    FLeftPane: TPanel;
+    FSplitter: TcxSplitter;
+    FTree: TcxTreeList;
+    FResults: TcxTreeList;
+    // Stato della guida mostrata
+    FIndex: TGuideIndex;
+    FEditing: Boolean;
+    FEditingNotes: Boolean;
+    FCurrentGuide: string; // guida ufficiale mostrata (percorso completo del .docx)
+    FHistory: TStringList;
+    FHistoryPosition: Integer;
+    FSyncing: Boolean;
+    FLastQuery: string;
+    // Finestra che ha chiamato la guida: si tengono i nomi, perche' la finestra puo' chiudersi
+    FSubjectComponent: TComponent;
+    FSubjectFolder: string;
+    FSubjectFileName: string;
+    FSubjectCaption: string;
+    FTreeFiles: TStringList;
+    FResultFiles: TStringList;
+    FShownOnce: Boolean;
+    function TargetGuide: string;
+    procedure ApplyMode;
+    procedure ResetDocumentState;
+    procedure BuildInterface;
+    procedure ToolbarResize(Sender: TObject);
+    function NewToolbarButton(const ACaption: string; AWidth: Integer; AHandler: TNotifyEvent): TcxButton;
+    procedure LayoutToolbar;
+    procedure UpdateToolbar;
+    procedure LoadTree;
+    procedure SelectGuideInTree(const FileName: string);
+    function TreeNodeFileName(Node: TcxTreeListNode): string;
+    function SubjectGuideFileName: string;
+    procedure SetSubject(const ASubject: IHelpSubject);
+    procedure ClearSubject;
+    procedure OpenGuide(const FileName: string; AddToHistory: Boolean = True; const Highlight: string = '');
+    procedure ShowGuideView(const FileName: string);
+    procedure ShowMissingGuide;
+    procedure ApplyGuideLinks(const FileName: string);
+    procedure HighlightTerms(const Query: string);
+    procedure BeginEdit(Notes: Boolean);
+    function EndEdit: Boolean;
+    procedure DoSearch;
+    procedure ShowResults(Visible: Boolean);
+    procedure RunSearch(const Query: string);
+    procedure SearchEditKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure SearchEditButtonClick(Sender: TObject; AButtonIndex: Integer);
+    procedure SearchEditChange(Sender: TObject);
+    procedure TreeFocusedNodeChanged(Sender: TcxCustomTreeList; APrevFocusedNode, AFocusedNode: TcxTreeListNode);
+    procedure ResultsFocusedNodeChanged(Sender: TcxCustomTreeList; APrevFocusedNode, AFocusedNode: TcxTreeListNode);
+    procedure ButtonBackClick(Sender: TObject);
+    procedure ButtonForwardClick(Sender: TObject);
+    procedure ButtonPrintClick(Sender: TObject);
+    procedure ButtonEditClick(Sender: TObject);
+    procedure ButtonEditNotesClick(Sender: TObject);
+    procedure ButtonSaveClick(Sender: TObject);
+    procedure ButtonViewClick(Sender: TObject);
+    procedure RichEditHyperlinkClick(Sender: TObject; const Args: TdxRichEditHyperlinkClickEventArgs);
+    procedure RestoreAfterPublish;
+  protected
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
     constructor Create(aOwner: TComponent); Override;
+    destructor Destroy; override;
   public
-    procedure GeneraHelp(const aHelpFileName: string; HelpSubject: IHelpSubject);
+    // Apre la guida della finestra chiamante; FocusDocument porta il fuoco sul testo (F1) o sull'elenco (pulsante Guide)
+    procedure ShowGuide(HelpSubject: IHelpSubject; FocusDocument: Boolean);
     procedure Novita();
 
     property HelpFileName: String read FHelpFileName;
@@ -705,9 +786,10 @@ type
   end;
 
 var
-  HelpGenEditor: THelpGenEditor;
+  HelpForm: THelpForm;
 
-procedure GeneraHelp(HelpFileName: string; HelpSubject: IHelpSubject);
+// Apre la form delle guide sulla guida della finestra data (F1, pulsante Guide)
+procedure ShowHelpForm(HelpSubject: IHelpSubject; FocusDocument: Boolean = True);
 procedure Novita();
 
 implementation
@@ -723,12 +805,10 @@ uses
   cxGeometry,
   zz.Vcl,
   zDX,
-  ConfigModule,
   zBaseLib,
   zRestrictions.Types,
   zMsg,
   HelpGen.Generator,
-  HelpGen.HelpCompiler,
   System.Types;
 
 {$R *.dfm}
@@ -736,70 +816,1023 @@ uses
 type
   TdxRichEditControlAccess = class(TdxRichEditControl);
 
-procedure GeneraHelp(HelpFileName: string; HelpSubject: IHelpSubject);
-begin
-
-  if not assigned(HelpGenEditor) then
-    Application.CreateForm(THelpGenEditor, HelpGenEditor);
-
-  Application.ProcessMessages;
-
-  HelpGenEditor.GeneraHelp(HelpFileName, HelpSubject);
-end;
-
 procedure Novita;
 begin
 
-  if not assigned(HelpGenEditor) then
-    Application.CreateForm(THelpGenEditor, HelpGenEditor);
+  if not assigned(HelpForm) then
+    Application.CreateForm(THelpForm, HelpForm);
 
-  HelpGenEditor.Novita();
+  HelpForm.Novita();
 end;
 
-constructor THelpGenEditor.Create(aOwner: TComponent);
+procedure ShowHelpForm(HelpSubject: IHelpSubject; FocusDocument: Boolean);
+begin
+  if not Assigned(HelpForm) then
+    Application.CreateForm(THelpForm, HelpForm);
+
+  HelpForm.ShowGuide(HelpSubject, FocusDocument);
+end;
+
+function IsNormalStyle(const Paragraph: IdxRichEditParagraph): Boolean;
+begin
+  Result := Assigned(Paragraph) and Assigned(Paragraph.Style) and
+    (SameText(Paragraph.Style.Name, 'normal') or SameText(Paragraph.Style.Name, 'normale'));
+end;
+
+const
+  // Indirizzo dei collegamenti fra guide: "guida:" e il percorso della guida nella cartella delle guide
+  GuideLinkScheme = 'guida:';
+  // Pagina mostrata quando la finestra non ha una guida
+  MissingGuideTitle = 'Guida non presente';
+
+constructor THelpForm.Create(aOwner: TComponent);
 begin
   inherited;
   FHelpFileName := '';
   FHelpSubject := nil;
   FHadSelection := false;
   FTargetRange := nil;
+  FHistory := TStringList.Create;
+  FHistoryPosition := -1;
+  FTreeFiles := TStringList.Create;
+  FResultFiles := TStringList.Create;
 
   dx.InitLayoutControl(dxLayoutControl);
   dx.InitPrinter(Printer);
 
   InizializzaMenuAI;
+  BuildInterface;
+  ApplyMode;
 end;
 
-procedure THelpGenEditor.UpdateZoom;
+destructor THelpForm.Destroy;
+begin
+  ClearSubject;
+  FreeAndNil(FIndex);
+  FreeAndNil(FHistory);
+  FreeAndNil(FTreeFiles);
+  FreeAndNil(FResultFiles);
+  inherited;
+end;
+
+procedure THelpForm.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited;
+
+  // la finestra che ha chiamato la guida si e' chiusa: si tengono solo i nomi copiati
+  if (Operation = opRemove) and (AComponent = FSubjectComponent) then
+  begin
+    FSubjectComponent := nil;
+    FHelpSubject := nil;
+  end;
+end;
+
+procedure THelpForm.ClearSubject;
+begin
+  if Assigned(FSubjectComponent) then
+    FSubjectComponent.RemoveFreeNotification(Self);
+
+  FSubjectComponent := nil;
+  FHelpSubject := nil;
+end;
+
+procedure THelpForm.SetSubject(const ASubject: IHelpSubject);
+var
+  SubjectObject: TObject;
+begin
+  ClearSubject;
+  FSubjectFolder := '';
+  FSubjectFileName := '';
+  FSubjectCaption := '';
+
+  if not Assigned(ASubject) then
+    exit;
+
+  FHelpSubject := ASubject;
+  FSubjectFolder := ASubject.HelpFolder;
+  FSubjectFileName := ASubject.HelpFilename;
+  FSubjectCaption := ASubject.HelpCaption;
+
+  SubjectObject := ASubject as TObject;
+
+  if SubjectObject is TComponent then
+  begin
+    FSubjectComponent := TComponent(SubjectObject);
+    FSubjectComponent.FreeNotification(Self);
+  end;
+end;
+
+function THelpForm.SubjectGuideFileName: string;
+begin
+  if FSubjectFolder.IsEmpty or FSubjectFileName.IsEmpty then
+    exit('');
+
+  Result := IncludeTrailingPathDelimiter(zHelpConfig.HelpFolder) + IncludeTrailingPathDelimiter(FSubjectFolder) +
+    ChangeFileExt(FSubjectFileName, '.docx');
+end;
+
+// Guida su cui agiscono Modifica e Stampa: quella mostrata, se no quella della finestra chiamante
+function THelpForm.TargetGuide: string;
+begin
+  if not FCurrentGuide.IsEmpty then
+    Result := FCurrentGuide
+  else
+    Result := SubjectGuideFileName;
+end;
+
+procedure THelpForm.ResetDocumentState;
+begin
+  dxRichEditControl.DocumentModelModified := false;
+  dxRichEditControl.Options.DocumentSaveOptions.CurrentFileName := FHelpFileName;
+
+  if not FHelpFileName.IsEmpty then
+    dxRichEditControl.Options.DocumentSaveOptions.CurrentFormat := dxRichEditControl.DocumentModel.AutodetectDocumentFormat(FHelpFileName);
+end;
+
+// Una form sola per vedere e per modificare: in visualizzazione il testo e' di sola lettura,
+// il nastro e' nascosto e i collegamenti si seguono con un clic; in modifica compare il nastro
+procedure THelpForm.ApplyMode;
+begin
+  dxRichEditControl.ReadOnly := not FEditing;
+  dxRibbon.Visible := FEditing;
+  // in visualizzazione basta un clic, in modifica serve Ctrl+clic
+  if FEditing then
+    dxRichEditControl.Options.Hyperlinks.ModifierKeys := VK_CONTROL
+  else
+    dxRichEditControl.Options.Hyperlinks.ModifierKeys := 0;
+
+  UpdateToolbar;
+end;
+
+function THelpForm.NewToolbarButton(const ACaption: string; AWidth: Integer; AHandler: TNotifyEvent): TcxButton;
+begin
+  Result := TcxButton.Create(Self);
+  Result.Parent := FToolbar;
+  Result.Caption := ACaption;
+  Result.Width := AWidth;
+  Result.Height := 26;
+  Result.Top := 4;
+  Result.OnClick := AHandler;
+end;
+
+procedure THelpForm.LayoutToolbar;
+var
+  Left, Right: Integer;
+
+  procedure PlaceRight(Button: TcxButton);
+  begin
+    if Button.Visible then
+    begin
+      Dec(Right, Button.Width + 6);
+      Button.Left := Right;
+    end;
+  end;
+
+begin
+  if not Assigned(FSearchEdit) then
+    exit;
+
+  Left := 6;
+  FButtonBack.Left := Left;
+  Inc(Left, FButtonBack.Width + 4);
+  FButtonForward.Left := Left;
+  Inc(Left, FButtonForward.Width + 4);
+  FButtonPrint.Left := Left;
+  Inc(Left, FButtonPrint.Width + 16);
+
+  Right := FToolbar.ClientWidth - 4;
+  PlaceRight(FButtonView);
+  PlaceRight(FButtonSave);
+  PlaceRight(FButtonEditNotes);
+  PlaceRight(FButtonEdit);
+
+  FSearchEdit.Left := Left;
+  FSearchEdit.Top := 6;
+  FSearchEdit.Width := Right - Left - 8;
+end;
+
+procedure THelpForm.UpdateToolbar;
+begin
+  if not Assigned(FSearchEdit) then
+    exit;
+
+  FButtonBack.Enabled := FHistoryPosition > 0;
+  FButtonForward.Enabled := FHistoryPosition < FHistory.Count - 1;
+  FButtonPrint.Enabled := not FHelpFileName.IsEmpty;
+  FButtonEdit.Visible := (not FEditing) and zHelpConfig.IsAdministrator;
+  FButtonEditNotes.Visible := (not FEditing) and zHelpConfig.CanEditGuides;
+  FButtonEditNotes.Caption := IfThen(zHelpConfig.IsAdministrator, 'Modifica note', 'Modifica');
+  FButtonSave.Visible := FEditing;
+  FButtonView.Visible := FEditing;
+  LayoutToolbar;
+end;
+
+procedure THelpForm.BuildInterface;
+var
+  Column: TcxTreeListColumn;
+begin
+  // barra in alto, sotto il nastro
+  FToolbar := TPanel.Create(Self);
+  FToolbar.Parent := Self;
+  FToolbar.Align := alTop;
+  FToolbar.Top := 100000;
+  FToolbar.Height := 36;
+  FToolbar.BevelOuter := bvNone;
+  FToolbar.OnResize := ToolbarResize;
+
+  FButtonBack := NewToolbarButton('Indietro', 70, ButtonBackClick);
+  FButtonForward := NewToolbarButton('Avanti', 64, ButtonForwardClick);
+  FButtonPrint := NewToolbarButton('Stampa', 64, ButtonPrintClick);
+  FButtonEdit := NewToolbarButton('Modifica guida', 110, ButtonEditClick);
+  FButtonEditNotes := NewToolbarButton('Modifica note', 110, ButtonEditNotesClick);
+  FButtonSave := NewToolbarButton('Salva', 70, ButtonSaveClick);
+  FButtonView := NewToolbarButton('Visualizza', 80, ButtonViewClick);
+
+  FSearchEdit := TcxButtonEdit.Create(Self);
+  FSearchEdit.Parent := FToolbar;
+  FSearchEdit.Properties.Buttons[0].Kind := bkText;
+  FSearchEdit.Properties.Buttons[0].Caption := 'Cerca';
+  FSearchEdit.Properties.OnButtonClick := SearchEditButtonClick;
+  FSearchEdit.Properties.OnChange := SearchEditChange;
+  FSearchEdit.TextHint := 'Cerca in tutte le guide';
+  FSearchEdit.OnKeyDown := SearchEditKeyDown;
+
+  // elenco delle guide e risultati della ricerca, a sinistra del testo
+  FLeftPane := TPanel.Create(Self);
+  FLeftPane.Parent := Self;
+  FLeftPane.Align := alLeft;
+  FLeftPane.Width := 340;
+  FLeftPane.BevelOuter := bvNone;
+
+  FSplitter := TcxSplitter.Create(Self);
+  FSplitter.Parent := Self;
+  FSplitter.Align := alLeft;
+  FSplitter.Left := FLeftPane.Width + 1;
+  FSplitter.Control := FLeftPane;
+
+  FTree := TcxTreeList.Create(Self);
+  FTree.Parent := FLeftPane;
+  FTree.Align := alClient;
+  FTree.OptionsView.Headers := false;
+  FTree.OptionsView.ColumnAutoWidth := true;
+  FTree.OptionsView.ShowRoot := false;
+  FTree.OptionsData.Editing := false;
+  FTree.OptionsData.Deleting := false;
+  FTree.OptionsSelection.CellSelect := false;
+  Column := FTree.CreateColumn;
+  Column.Caption.Text := 'Guida';
+  FTree.OnFocusedNodeChanged := TreeFocusedNodeChanged;
+
+  FResults := TcxTreeList.Create(Self);
+  FResults.Parent := FLeftPane;
+  FResults.Align := alClient;
+  FResults.Visible := false;
+  FResults.OptionsView.Headers := false;
+  FResults.OptionsView.ColumnAutoWidth := true;
+  FResults.OptionsView.CellEndEllipsis := true;
+  FResults.OptionsData.Editing := false;
+  FResults.OptionsData.Deleting := false;
+  FResults.OptionsSelection.CellSelect := false;
+  Column := FResults.CreateColumn;
+  Column.Caption.Text := 'Risultati';
+  FResults.OnFocusedNodeChanged := ResultsFocusedNodeChanged;
+
+  dxRichEditControl.OnHyperlinkClick := RichEditHyperlinkClick;
+  LayoutToolbar;
+end;
+
+procedure THelpForm.ToolbarResize(Sender: TObject);
+begin
+  LayoutToolbar;
+end;
+
+// Guide ufficiali in ordine alfabetico: i titoli si leggono dai file in pochi millisecondi
+procedure THelpForm.LoadTree;
+var
+  Titles: TArray<TPair<string, string>>;
+  Pair: TPair<string, string>;
+  Node: TcxTreeListNode;
+begin
+  if not Assigned(FIndex) then
+    FIndex := TGuideIndex.Create(zHelpConfig.HelpFolder);
+
+  FIndex.RefreshTitles;
+  Titles := FIndex.GuideTitles;
+
+  TArray.Sort<TPair<string, string>>(Titles, TComparer<TPair<string, string>>.Construct(
+    function(const Left, Right: TPair<string, string>): Integer
+    begin
+      Result := CompareText(Left.Key, Right.Key);
+    end));
+
+  FSyncing := true;
+  try
+    FTree.BeginUpdate;
+    try
+      FTree.Clear;
+      FTreeFiles.Clear;
+
+      for Pair in Titles do
+      begin
+        Node := FTree.Add;
+        Node.Texts[0] := Pair.Key;
+        Node.Data := Pointer(FTreeFiles.Add(Pair.Value) + 1);
+      end;
+    finally
+      FTree.EndUpdate;
+    end;
+  finally
+    FSyncing := false;
+  end;
+end;
+
+function THelpForm.TreeNodeFileName(Node: TcxTreeListNode): string;
+var
+  Position: Integer;
+begin
+  Result := '';
+
+  if Assigned(Node) then
+  begin
+    Position := Integer(Node.Data) - 1;
+
+    if (Position >= 0) and (Position < FTreeFiles.Count) then
+      Result := FTreeFiles[Position];
+  end;
+end;
+
+procedure THelpForm.SelectGuideInTree(const FileName: string);
+var
+  Index: Integer;
+  Node: TcxTreeListNode;
+begin
+  FSyncing := true;
+  try
+    FTree.ClearSelection;
+
+    if FileName.IsEmpty then
+      exit;
+
+    for Index := 0 to FTree.AbsoluteCount - 1 do
+    begin
+      Node := FTree.AbsoluteItems[Index];
+
+      if SameText(TreeNodeFileName(Node), FileName) then
+      begin
+        Node.Focused := true;
+        Node.MakeVisible;
+        exit;
+      end;
+    end;
+  finally
+    FSyncing := false;
+  end;
+end;
+
+procedure THelpForm.TreeFocusedNodeChanged(Sender: TcxCustomTreeList; APrevFocusedNode, AFocusedNode: TcxTreeListNode);
+var
+  FileName: string;
+begin
+  if FSyncing then
+    exit;
+
+  FileName := TreeNodeFileName(AFocusedNode);
+
+  if not FileName.IsEmpty then
+    OpenGuide(FileName);
+end;
+
+procedure THelpForm.ResultsFocusedNodeChanged(Sender: TcxCustomTreeList; APrevFocusedNode, AFocusedNode: TcxTreeListNode);
+var
+  Position: Integer;
+begin
+  if FSyncing or not Assigned(AFocusedNode) then
+    exit;
+
+  Position := Integer(AFocusedNode.Data) - 1;
+
+  if (Position >= 0) and (Position < FResultFiles.Count) then
+    OpenGuide(FResultFiles[Position], true, FLastQuery);
+end;
+
+procedure THelpForm.ShowGuide(HelpSubject: IHelpSubject; FocusDocument: Boolean);
+var
+  CallerForm: TCustomForm;
+  CallerModal: Boolean;
+begin
+  if FEditing and not EndEdit then
+    exit;
+
+  SetSubject(HelpSubject);
+
+  CallerForm := nil;
+
+  if Assigned(FSubjectComponent) and (FSubjectComponent is TCustomForm) then
+    CallerForm := TCustomForm(FSubjectComponent);
+
+  // una finestra modale blocca le altre: la guida chiamata da lei si apre anch'essa modale
+  CallerModal := Assigned(CallerForm) and (fsModal in CallerForm.FormState);
+
+  if Visible and CallerModal and not (fsModal in FormState) then
+    Hide;
+
+  if FTreeFiles.Count = 0 then
+    LoadTree;
+
+  if not FShownOnce then
+  begin
+    FShownOnce := true;
+    WindowState := wsMaximized;
+  end;
+
+  dxBarManagerBarNovita.Visible := false;
+  actNovita.Visible := false;
+
+  OpenGuide(SubjectGuideFileName);
+
+  if FocusDocument then
+    ActiveControl := nil
+  else
+    ActiveControl := FTree;
+
+  if Visible then
+  begin
+    BringToFront;
+
+    if FocusDocument then
+      dxRichEditControl.SetFocus;
+  end
+  else
+    if CallerModal then
+      ShowModal
+    else
+      Show;
+end;
+
+procedure THelpForm.ShowMissingGuide;
+var
+  TitleStyle: IdxRichEditParagraphStyle;
+  CharacterFormat: IdxRichEditCharacterProperties;
+begin
+  FCurrentGuide := '';
+  FHelpFileName := '';
+  FEditing := false;
+
+  dxRichEditControl.CreateNewDocument;
+  dxRichEditControl.Document.AppendText(MissingGuideTitle + sLineBreak);
+  dxRichEditControl.Document.AppendText('Per questa finestra non esiste ancora una guida. Scegliete una guida dall''elenco a sinistra o usate Cerca.');
+  TitleStyle := dxRichEditControl.Document.ParagraphStyles['Title'];
+
+  if Assigned(TitleStyle) then
+    dxRichEditControl.Document.Paragraphs[0].Style := TitleStyle
+  else
+  begin
+    // documento nuovo senza stili: titolo in evidenza con la formattazione diretta
+    CharacterFormat := dxRichEditControl.Document.BeginUpdateCharacters(dxRichEditControl.Document.Paragraphs[0].Range);
+    CharacterFormat.Bold := true;
+    CharacterFormat.FontSize := 20;
+    dxRichEditControl.Document.EndUpdateCharacters(CharacterFormat);
+  end;
+
+  ResetDocumentState;
+  ApplyMode;
+  Caption := 'Guide';
+  SelectGuideInTree('');
+end;
+
+procedure THelpForm.ShowGuideView(const FileName: string);
+begin
+  FCurrentGuide := FileName;
+  FHelpFileName := FileName;
+  FEditing := false;
+  FEditingNotes := false;
+
+  dxRichEditControl.Document.LoadDocument(FileName, TdxRichEditDocumentFormat.Undefined);
+  AppendHelpNotes(dxRichEditControl.Document, FileName);
+  ApplyGuideLinks(FileName);
+
+  ResetDocumentState;
+  ApplyMode;
+
+  if Assigned(FIndex) and (FIndex.TitleOf(FileName) <> '') then
+    Caption := 'Guida - ' + FIndex.TitleOf(FileName)
+  else
+    Caption := 'Guida - ' + TPath.GetFileNameWithoutExtension(FileName);
+
+  SelectGuideInTree(FileName);
+end;
+
+procedure THelpForm.OpenGuide(const FileName: string; AddToHistory: Boolean; const Highlight: string);
+begin
+  if FEditing and not EndEdit then
+  begin
+    // l'utente ha annullato: l'elenco torna sulla guida ancora aperta
+    SelectGuideInTree(FCurrentGuide);
+    exit;
+  end;
+
+  if FileName.IsEmpty or not FileExists(FileName) then
+  begin
+    ShowMissingGuide;
+    exit;
+  end;
+
+  ShowGuideView(FileName);
+
+  if AddToHistory and not ((FHistoryPosition >= 0) and (FHistoryPosition < FHistory.Count) and SameText(FileName, FHistory[FHistoryPosition])) then
+  begin
+    while FHistory.Count > FHistoryPosition + 1 do
+      FHistory.Delete(FHistory.Count - 1);
+
+    FHistory.Add(FileName);
+    FHistoryPosition := FHistory.Count - 1;
+  end;
+
+  if not Highlight.IsEmpty then
+    HighlightTerms(Highlight);
+
+  UpdateToolbar;
+end;
+
+// Collegamenti automatici fra guide, in memoria: il titolo di un'altra guida, parola intera,
+// nei soli paragrafi di stile Normal e fuori dal testo gia' collegato, porta a quella guida
+procedure THelpForm.ApplyGuideLinks(const FileName: string);
+var
+  Document: IdxRichEditDocument;
+  Pair: TPair<string, string>;
+  Found: TArray<IdxRichEditDocumentRange>;
+  Range: IdxRichEditDocumentRange;
+  Link: IdxRichEditHyperlink;
+begin
+  if not Assigned(FIndex) then
+    exit;
+
+  Document := dxRichEditControl.Document;
+  Document.BeginUpdate;
+  try
+    for Pair in FIndex.GuideTitles do
+    begin
+      if Pair.Key.IsEmpty or SameText(Pair.Value, FileName) then
+        continue;
+
+      Found := Document.FindAll(Pair.Key, [TdxRichEditSearchOption.WholeWord], nil);
+
+      for Range in Found do
+      begin
+        if not IsNormalStyle(Document.Paragraphs.Get(Range.Start)) then
+          continue;
+
+        if Document.Hyperlinks.Get(Range).Count <> 0 then
+          continue;
+
+        Link := Document.Hyperlinks.CreateHyperlink(Range);
+        Link.NavigateUri := GuideLinkScheme + ExtractRelativePath(IncludeTrailingPathDelimiter(zHelpConfig.HelpFolder), Pair.Value);
+        Link.ToolTip := 'Vai a: ' + Pair.Key;
+      end;
+    end;
+  finally
+    Document.EndUpdate;
+  end;
+end;
+
+procedure THelpForm.RichEditHyperlinkClick(Sender: TObject; const Args: TdxRichEditHyperlinkClickEventArgs);
+var
+  Uri: string;
+begin
+  Uri := Args.Hyperlink.NavigateUri;
+
+  if Uri.StartsWith(GuideLinkScheme, true) then
+  begin
+    Args.Handled := true;
+    OpenGuide(IncludeTrailingPathDelimiter(zHelpConfig.HelpFolder) + Copy(Uri, Length(GuideLinkScheme) + 1, MaxInt));
+  end;
+end;
+
+// Colora nel testo mostrato i termini cercati e porta il testo sul primo
+procedure THelpForm.HighlightTerms(const Query: string);
+var
+  Document: IdxRichEditDocument;
+  Terms: TArray<string>;
+  Paragraph: IdxRichEditParagraph;
+  Text, Normalized: string;
+  Term: string;
+  Position, Count: Integer;
+  First: IdxRichEditDocumentRange;
+  Range: IdxRichEditDocumentRange;
+  Index: Integer;
+  Found: string;
+  Done: TStringList;
+begin
+  Terms := GuideQueryTerms(Query);
+
+  if Length(Terms) = 0 then
+    exit;
+
+  Document := dxRichEditControl.Document;
+  First := nil;
+  Count := 0;
+  Done := TStringList.Create;
+
+  for Index := 0 to Document.Paragraphs.Count - 1 do
+  begin
+    Paragraph := Document.Paragraphs[Index];
+    Text := Document.GetText(Paragraph.Range);
+    Normalized := NormalizeGuideText(Text);
+    Done.Clear;
+
+    for Term in Terms do
+    begin
+      Position := Pos(Term, Normalized);
+
+      while Position > 0 do
+      begin
+        // i numeri degli elenchi e i campi dei collegamenti sfalsano le posizioni: la parola trovata
+        // nel testo normalizzato si ricerca nel paragrafo con la sua grafia originale
+        Found := Copy(Text, Position, Length(Term));
+
+        if Done.IndexOf(Found) < 0 then
+        begin
+          Done.Add(Found);
+
+          for Range in Document.FindAll(Found, [], Paragraph.Range) do
+          begin
+            if not Assigned(First) then
+            begin
+              First := Range;
+              Document.Selection := Range;
+            end
+            else
+              if Count < 300 then
+                Document.Selections.Add(Range);
+
+            Inc(Count);
+          end;
+        end;
+
+        Position := Pos(Term, Normalized, Position + Length(Term));
+      end;
+    end;
+  end;
+
+  FreeAndNil(Done);
+
+  if Assigned(First) then
+    TdxRichEditControlAccess(dxRichEditControl).EnsureCaretVisible;
+end;
+
+procedure THelpForm.ShowResults(Visible: Boolean);
+begin
+  FResults.Visible := Visible;
+  FTree.Visible := not Visible;
+end;
+
+procedure THelpForm.RunSearch(const Query: string);
+var
+  Results: TObjectList<TGuideResult>;
+  GuideResult: TGuideResult;
+  Hit: TGuideHit;
+  Node, Child: TcxTreeListNode;
+begin
+  if not Assigned(FIndex) then
+    FIndex := TGuideIndex.Create(zHelpConfig.HelpFolder);
+
+  // la prima ricerca costruisce l'indice leggendo tutte le guide: poi si aggiornano solo i file cambiati
+  if not FIndex.Built then
+  begin
+    StartWait('Preparo la ricerca nelle guide...', true);
+    try
+      FIndex.Refresh;
+    finally
+      StopWait;
+    end;
+  end
+  else
+    FIndex.Refresh;
+
+  FLastQuery := Query;
+  Results := FIndex.Search(Query);
+  try
+    FSyncing := true;
+    try
+      FResults.BeginUpdate;
+      try
+        FResults.Clear;
+        FResultFiles.Clear;
+
+        if Results.Count = 0 then
+        begin
+          Node := FResults.Add;
+          Node.Texts[0] := 'Nessun risultato per "' + Query + '"';
+        end;
+
+        for GuideResult in Results do
+        begin
+          Node := FResults.Add;
+          Node.Texts[0] := Format('%s (%d)', [GuideResult.Title, GuideResult.HitCount]);
+          Node.Data := Pointer(FResultFiles.Add(GuideResult.GuideFileName) + 1);
+
+          for Hit in GuideResult.Hits do
+          begin
+            Child := Node.AddChild;
+            Child.Texts[0] := IfThen(Hit.IsNotes, 'Note: ', '') + IfThen(Hit.Section.IsEmpty, '', Hit.Section + ' - ') + Hit.Snippet;
+            Child.Data := Pointer(FResultFiles.Add(GuideResult.GuideFileName) + 1);
+          end;
+        end;
+
+        FResults.FullExpand;
+      finally
+        FResults.EndUpdate;
+      end;
+    finally
+      FSyncing := false;
+    end;
+  finally
+    FreeAndNil(Results);
+  end;
+
+  ShowResults(true);
+  // dopo la ricerca i titoli letti dall'indice possono essere piu' precisi
+  FResults.SetFocus;
+end;
+
+procedure THelpForm.DoSearch;
+var
+  Query: string;
+begin
+  Query := Trim(FSearchEdit.Text);
+
+  if Query.IsEmpty then
+    ShowResults(false)
+  else
+    RunSearch(Query);
+end;
+
+procedure THelpForm.SearchEditKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if Key = VK_RETURN then
+  begin
+    Key := 0;
+    DoSearch;
+  end
+  else
+    if Key = VK_ESCAPE then
+    begin
+      Key := 0;
+      FSearchEdit.Text := '';
+      ShowResults(false);
+    end;
+end;
+
+procedure THelpForm.SearchEditButtonClick(Sender: TObject; AButtonIndex: Integer);
+begin
+  DoSearch;
+end;
+
+procedure THelpForm.SearchEditChange(Sender: TObject);
+begin
+  if Trim(FSearchEdit.Text).IsEmpty then
+    ShowResults(false);
+end;
+
+procedure THelpForm.ButtonBackClick(Sender: TObject);
+begin
+  if FHistoryPosition > 0 then
+  begin
+    Dec(FHistoryPosition);
+    OpenGuide(FHistory[FHistoryPosition], false);
+  end;
+end;
+
+procedure THelpForm.ButtonForwardClick(Sender: TObject);
+begin
+  if FHistoryPosition < FHistory.Count - 1 then
+  begin
+    Inc(FHistoryPosition);
+    OpenGuide(FHistory[FHistoryPosition], false);
+  end;
+end;
+
+procedure THelpForm.ButtonPrintClick(Sender: TObject);
+begin
+  dxPrintingRepository.PrintReport(dxRichEditControl);
+end;
+
+procedure THelpForm.ButtonEditClick(Sender: TObject);
+begin
+  BeginEdit(false);
+end;
+
+procedure THelpForm.ButtonEditNotesClick(Sender: TObject);
+begin
+  BeginEdit(true);
+end;
+
+procedure THelpForm.ButtonSaveClick(Sender: TObject);
+begin
+  doSalvaHelpFile;
+end;
+
+procedure THelpForm.ButtonViewClick(Sender: TObject);
+begin
+  if EndEdit then
+    OpenGuide(TargetGuide, false);
+end;
+
+// Apre in modifica la guida ufficiale (solo l'amministratore) o il file delle note dell'ente
+procedure THelpForm.BeginEdit(Notes: Boolean);
+var
+  Guide: string;
+begin
+  Guide := TargetGuide;
+
+  if Guide.IsEmpty then
+    exit;
+
+  FCurrentGuide := Guide;
+  FEditingNotes := Notes or not zHelpConfig.IsAdministrator;
+
+  if FEditingNotes then
+    FHelpFileName := HelpNotesFileName(Guide)
+  else
+    FHelpFileName := Guide;
+
+  if FileExists(FHelpFileName) then
+    dxRichEditControl.Document.LoadDocument(FHelpFileName, TdxRichEditDocumentFormat.Undefined)
+  else
+    if FileExists(zHelpConfig.TemplateFileName) then
+      dxRichEditControl.Document.LoadDocument(zHelpConfig.TemplateFileName, TdxRichEditDocumentFormat.Undefined)
+    else
+      dxRichEditControl.CreateNewDocument;
+
+  FEditing := true;
+  SaveAs.Dialog.InitialDir := ExtractFilePath(FHelpFileName);
+  SaveAs.Dialog.FileName := FHelpFileName;
+
+  ResetDocumentState;
+  ApplyMode;
+  InitHints;
+  dxRibbon.ActiveTab := dxRibbonTabHome;
+  Caption := IfThen(FEditingNotes, 'Note dell''ente - ', 'Modifica guida - ') + TPath.GetFileNameWithoutExtension(Guide);
+end;
+
+// Esce dalla modifica: chiede se salvare. Falso se l'utente annulla.
+function THelpForm.EndEdit: Boolean;
+begin
+  Result := true;
+
+  if not FEditing then
+    exit;
+
+  if dxRichEditControl.DocumentModelModified then
+    case ConfirmYesNoCancel('Salvo le modifiche alla guida?') of
+      mrCancel:
+        exit(false);
+      mrYes:
+        doSalvaHelpFile;
+    end;
+
+  FEditing := false;
+  FEditingNotes := false;
+end;
+
+procedure THelpForm.FormCloseQuery(Sender: TObject; var CanClose: Boolean);
+begin
+  CanClose := EndEdit;
+end;
+
+procedure THelpForm.ApriCartellaExecute(Sender: TObject);
+var
+  Folder: string;
+begin
+  if HelpFileName.IsEmpty then
+    Folder := zHelpConfig.HelpFolder
+  else
+    Folder := ExtractFilePath(HelpFileName);
+
+  ShellExecute(0, PCHAR('open'), PCHAR(Folder), nil, nil, SW_RESTORE);
+end;
+
+procedure THelpForm.SaveAsBeforeExecute(Sender: TObject);
+var
+  Folder: string;
+begin
+  if HelpFileName.IsEmpty then
+    Folder := zHelpConfig.HelpFolder
+  else
+    Folder := ExtractFilePath(HelpFileName);
+
+  try
+    ForceDirectories(Folder);
+  except
+  end;
+
+  SetCurrentDir(Folder);
+end;
+
+// Dopo la pubblicazione di tutte le guide si rimette nell'editor quella che era aperta
+procedure THelpForm.RestoreAfterPublish;
+begin
+  if (not FHelpFileName.IsEmpty) and FileExists(FHelpFileName) then
+    dxRichEditControl.Document.LoadDocument(FHelpFileName, TdxRichEditDocumentFormat.Undefined)
+  else
+    if FileExists(zHelpConfig.TemplateFileName) then
+      dxRichEditControl.Document.LoadDocument(zHelpConfig.TemplateFileName, TdxRichEditDocumentFormat.Undefined);
+
+  ResetDocumentState;
+end;
+
+// Rigenera il PDF di ogni guida ufficiale (le note dell'ente non si toccano)
+procedure THelpForm.PubblicaDocumentazioneExecute(Sender: TObject);
+var
+  Guide: TArray<string>;
+  Guida: string;
+  Errori: TStringList;
+  Pubblicate: Integer;
+  Messaggio: string;
+begin
+  if dxRichEditControl.DocumentModelModified then
+  begin
+    ConfirmOk('Salvate la guida aperta prima di pubblicare tutta la documentazione: il comando apre le guide una alla volta in questo editor.');
+    exit;
+  end;
+
+  Guide := GuideUfficiali;
+
+  if Length(Guide) = 0 then
+  begin
+    ConfirmOk('Nessuna guida da pubblicare in ' + zHelpConfig.HelpFolder);
+    exit;
+  end;
+
+  if not ConfirmOkCancel(Format('Si rigenerano i PDF di %d guide. Le note dell''ente non vengono toccate. Procedere?', [Length(Guide)])) then
+    exit;
+
+  PubblicaDocumentazione.Enabled := false;
+  Errori := TStringList.Create;
+  try
+    Pubblicate := 0;
+
+    StartWait('Attendere...', true);
+    try
+      try
+        for Guida in Guide do
+          try
+            dxRichEditControl.Document.LoadDocument(Guida, TdxRichEditDocumentFormat.OpenXml);
+            EsportaPdf(ChangeFileExt(Guida, '.pdf'));
+            Inc(Pubblicate);
+          except
+            on E: Exception do
+              Errori.Add(ExtractRelativePath(IncludeTrailingPathDelimiter(zHelpConfig.HelpFolder), Guida) + ': ' + E.Message);
+          end;
+      finally
+        RestoreAfterPublish;
+      end;
+    finally
+      StopWait;
+    end;
+
+    Messaggio := Format('PDF pubblicati: %d guide su %d.', [Pubblicate, Length(Guide)]);
+
+    if Errori.Count > 0 then
+      Messaggio := Messaggio + sLineBreak + sLineBreak + 'Errori:' + sLineBreak + Errori.Text;
+
+    ConfirmOk(Messaggio);
+  finally
+    FreeAndNil(Errori);
+    PubblicaDocumentazione.Enabled := true;
+  end;
+end;
+
+procedure THelpForm.UpdateZoom;
 begin
   if dxRichEditControl.ActiveView.ZoomFactor > 5 then
     dxRichEditControl.ActiveView.ZoomFactor := 5;
   tbZoom.Position := Round(dxRichEditControl.ActiveView.ZoomFactor * 100);
 end;
 
-procedure THelpGenEditor.tbZoomPropertiesChange(Sender: TObject);
+procedure THelpForm.tbZoomPropertiesChange(Sender: TObject);
 begin
   bsZoom.Caption := Format('%3d %%', [tbZoom.Position]);
   dxRichEditControl.ActiveView.ZoomFactor := tbZoom.Position / 100;
 end;
 
-procedure THelpGenEditor.dxRichEditControlActiveViewChanged(Sender: TObject);
+procedure THelpForm.dxRichEditControlActiveViewChanged(Sender: TObject);
 begin
   UpdateZoom;
 end;
 
-procedure THelpGenEditor.dxRichEditControlZoomChanged(Sender: TObject);
+procedure THelpForm.dxRichEditControlZoomChanged(Sender: TObject);
 begin
   UpdateZoom;
 end;
 
-procedure THelpGenEditor.dxRichEditControlContentChanged(Sender: TObject);
+procedure THelpForm.dxRichEditControlContentChanged(Sender: TObject);
 begin
   // bbCursorLine.Caption := 'Linea: ' + dxRichEditControl.ActiveView.CaretPosition.LayoutPosition.Row.LineNumber.ToString;
   // bbCursorColumn.Caption := 'Colonna: ' +   dxRichEditControl.ActiveView.CaretPosition.LayoutPosition.Column.colLineNumber.ToString;
 end;
 
-procedure THelpGenEditor.dxRichEditControlSelectionChanged(Sender: TObject);
+procedure THelpForm.dxRichEditControlSelectionChanged(Sender: TObject);
 begin
   UpdateRibbonContexstsStates;
   // bbCursorLine.Caption := 'Linea: ' + dxRichEditControl.ActiveView.CaretPosition.LayoutPosition.Row.LineNumber.ToString;
@@ -807,7 +1840,7 @@ begin
   // bbCursorColumn.Caption := 'Colonna: ' + dxRichEditControl.ActiveView.CaretPosition.LayoutPosition.LeftOffset.ToString;
 end;
 
-procedure THelpGenEditor.FormShow(Sender: TObject);
+procedure THelpForm.FormShow(Sender: TObject);
 begin
   //
 
@@ -818,7 +1851,7 @@ begin
     dxRibbon.ColorSchemeName := 'White';
 end;
 
-procedure THelpGenEditor.SaveAsAccept(Sender: TObject);
+procedure THelpForm.SaveAsAccept(Sender: TObject);
 begin
   FHelpFileName := SaveAs.Dialog.FileName;
 
@@ -831,18 +1864,18 @@ begin
   dxRichEditControl.Options.DocumentSaveOptions.CurrentFormat := dxRichEditControl.DocumentModel.AutodetectDocumentFormat(HelpFileName);
 end;
 
-procedure THelpGenEditor.ApriConWordExecute(Sender: TObject);
+procedure THelpForm.ApriConWordExecute(Sender: TObject);
 begin
   doSalvaHelpFile;
   ShellExecute(0, PCHAR('open'), PCHAR(HelpFileName), nil, nil, SW_RESTORE);
 end;
 
-procedure THelpGenEditor.ChiudiExecute(Sender: TObject);
+procedure THelpForm.ChiudiExecute(Sender: TObject);
 begin
   Close;
 end;
 
-procedure THelpGenEditor.doSalvaHelpFile;
+procedure THelpForm.doSalvaHelpFile;
 var
   backupFile: string;
   backupFolder: string;
@@ -861,9 +1894,22 @@ begin
   dxRichEditControl.Options.DocumentSaveOptions.CurrentFormat := dxRichEditControl.DocumentModel.AutodetectDocumentFormat(HelpFileName);
   dxRichEditControl.SaveDocument(HelpFileName);
   dxRichEditControl.DocumentModelModified := false;
+
+  // l'indice di ricerca e l'elenco delle guide seguono il file appena scritto
+  if Assigned(FIndex) then
+  begin
+    if FIndex.Built then
+      FIndex.UpdateFile(HelpFileName);
+
+    if not IsHelpNotesFile(HelpFileName) then
+    begin
+      LoadTree;
+      SelectGuideInTree(FCurrentGuide);
+    end;
+  end;
 end;
 
-procedure THelpGenEditor.ImagesResize;
+procedure THelpForm.ImagesResize;
 
   procedure ResizeImages(Images: IdxRichEditDocumentImageCollection; MaxWidth: single);
   var
@@ -911,41 +1957,23 @@ begin
   dxRichEditControl.Document.Sections[0].EndUpdateFooter(SubDoc);
 end;
 
-procedure THelpGenEditor.SalvaGuidaExecute(Sender: TObject);
+procedure THelpForm.SalvaGuidaExecute(Sender: TObject);
 begin
   doSalvaHelpFile;
 end;
 
-procedure THelpGenEditor.SalvaGuidaUpdate(Sender: TObject);
+procedure THelpForm.SalvaGuidaUpdate(Sender: TObject);
 begin
   SalvaGuida.Enabled := (dxRichEditControl.DocumentModelModified) and (not HelpFileName.IsEmpty);
 end;
 
-procedure THelpGenEditor.FormCloseQuery(Sender: TObject; var CanClose: Boolean);
-begin
-  CanClose := true;
 
-  if dxRichEditControl.DocumentModelModified then
-  begin
-    case ConfirmYesNoCancel('Salvo le modifiche al template?') of
-      mrCancel:
-        CanClose := false;
-      mrYes:
-        doSalvaHelpFile;
-      mrNo:
-        begin
-          // non fa nulla
-        end;
-    end;
-  end;
-end;
-
-function THelpGenEditor.GetRestrictionManager: TRestrictionManager;
+function THelpForm.GetRestrictionManager: TRestrictionManager;
 begin
   result := RestrictionManager;
 end;
 
-procedure THelpGenEditor.UpdateRibbonContexstsStates;
+procedure THelpForm.UpdateRibbonContexstsStates;
   procedure SetRibbonContext(Const RibbonContextName: string; Const Visible: Boolean);
   var
     dxRibbonContext: TdxRibbonContext;
@@ -960,11 +1988,11 @@ begin
   SetRibbonContext('Forme', dxRichEditControl.IsFloatingObjectSelected);
   SetRibbonContext('Header & Footer', dxRichEditControl.IsSelectionInHeaderOrFooter);
   SetRibbonContext('Table', dxRichEditControl.IsSelectionInTable);
-  SetRibbonContext('Mail Merge', config.IsAdmin);
-  SetRibbonContext('Sistema', config.IsAdmin);
+  SetRibbonContext('Mail Merge', zHelpConfig.IsAdministrator);
+  SetRibbonContext('Sistema', zHelpConfig.IsAdministrator);
 end;
 
-procedure THelpGenEditor.InitHints;
+procedure THelpForm.InitHints;
 begin
 
   ForEach<TContainedAction>(
@@ -974,7 +2002,7 @@ begin
     end);
 end;
 
-function THelpGenEditor.GeneraFileName(HelpFileName: string): string;
+function THelpForm.GeneraFileName(HelpFileName: string): string;
 var
   c: char;
 begin
@@ -992,64 +2020,17 @@ begin
   result := zHelpConfig.HelpFolder + result + '.docx';
 end;
 
-procedure THelpGenEditor.GeneraHelp(const aHelpFileName: string; HelpSubject: IHelpSubject);
-begin
-  // https://docs.devexpress.com/WindowsForms/9709/controls-and-libraries/rich-text-editor/fields/field-codes
 
-  /// /////////////////////////////
-  dxBarManagerBarNovita.Visible := false;
-  actNovita.Visible := false;
-
-  FHelpSubject := HelpSubject;
-
-  FHelpFileName := aHelpFileName;
-
-  if FHelpFileName.IsEmpty then
-    FHelpFileName := IncludeTrailingPathDelimiter(zHelpConfig.HelpFolder) + IncludeTrailingPathDelimiter(HelpSubject.HelpFolder) + ChangeFileExt(HelpSubject.HelpFileName, '.docx');
-
-  SaveAs.Dialog.InitialDir := zHelpConfig.HelpFolder + HelpSubject.HelpFolder;
-  SaveAs.Dialog.FileName := HelpFileName;
-
-  if FileExists(HelpFileName) then
-    dxRichEditControl.Document.LoadDocument(HelpFileName, TdxRichEditDocumentFormat.Undefined)
-  else
-  begin
-
-    if FileExists(zHelpConfig.TemplateFileName) then
-      dxRichEditControl.Document.LoadDocument(zHelpConfig.TemplateFileName, TdxRichEditDocumentFormat.Undefined);
-
-    dxRichEditControl.Options.DocumentSaveOptions.CurrentFileName := HelpFileName;
-    dxRichEditControl.Options.DocumentSaveOptions.CurrentFormat := dxRichEditControl.DocumentModel.AutodetectDocumentFormat(HelpFileName);
-  end;
-
-  dxRichEditControl.Options.DocumentSaveOptions.CurrentFileName := HelpFileName;
-  dxRichEditControl.Options.DocumentSaveOptions.CurrentFormat := dxRichEditControl.DocumentModel.AutodetectDocumentFormat(HelpFileName);
-
-  dxRichEditControl.DocumentModelModified := false;
-
-  /// /////////////////////////////
-
-  InitHints;
-
-  dxRibbon.ActiveTab := dxRibbonTabFile;
-
-  Caption := HelpFileName;
-
-  WindowState := wsMaximized;
-
-  if Visible then
-    bringToFront
-  else
-    Show;
-end;
-
-procedure THelpGenEditor.Novita;
+procedure THelpForm.Novita;
 begin
   dxBarManagerBarNovita.Visible := true;
   actNovita.Visible := true;
 
-  FHelpSubject := nil;
-  FHelpFileName := GeneraFileName('Gesty - Novit‡');
+  ClearSubject;
+  FEditing := true;
+  FEditingNotes := false;
+  FHelpFileName := GeneraFileName('Gesty - Novit√†');
+  FCurrentGuide := FHelpFileName;
 
   if FileExists(HelpFileName) then
     dxRichEditControl.Document.LoadDocument(HelpFileName, TdxRichEditDocumentFormat.Undefined)
@@ -1060,7 +2041,8 @@ begin
   dxRichEditControl.Options.DocumentSaveOptions.CurrentFileName := HelpFileName;
   dxRichEditControl.Options.DocumentSaveOptions.CurrentFormat := dxRichEditControl.DocumentModel.AutodetectDocumentFormat(HelpFileName);
 
-  dxRichEditControl.DocumentModelModified := false;
+  ResetDocumentState;
+  ApplyMode;
 
   /// /////////////////////////////
 
@@ -1077,7 +2059,7 @@ begin
     Show;
 end;
 
-procedure THelpGenEditor.actNovitaExecute(Sender: TObject);
+procedure THelpForm.actNovitaExecute(Sender: TObject);
   procedure NewLine;
   begin
     dxRichEditControl.Document.InsertText(dxRichEditControl.Document.CaretPosition, TdxCharacters.LineBreak);
@@ -1117,40 +2099,28 @@ begin
   AddText(Date.ToString(FormatSettings));
 
   AddParagraph('Normal');
-  AddText('Novit‡');
+  AddText('Novit√†');
 
   NewLine;
 end;
 
-procedure THelpGenEditor.PdfUpdate(Sender: TObject);
+procedure THelpForm.PdfUpdate(Sender: TObject);
 begin
-  Pdf.Enabled := not HelpFileName.IsEmpty;
+  Pdf.Enabled := (not HelpFileName.IsEmpty) and (not IsHelpNotesFile(HelpFileName));
 end;
 
-procedure THelpGenEditor.ApriConWordUpdate(Sender: TObject);
+procedure THelpForm.ApriConWordUpdate(Sender: TObject);
 begin
   ApriConWord.Enabled := not HelpFileName.IsEmpty;
 end;
 
-procedure THelpGenEditor.ApriCartellaExecute(Sender: TObject);
-var
-  folder: string;
-begin
 
-  if HelpFileName.IsEmpty then
-    folder := extractFilePath(HelpFileName)
-  else
-    folder := HelpSubject.HelpFolder;
-
-  ShellExecute(0, PCHAR('open'), PCHAR(folder), nil, nil, SW_RESTORE);
-end;
-
-procedure THelpGenEditor.PdfExecute(Sender: TObject);
+procedure THelpForm.PdfExecute(Sender: TObject);
 begin
   ExportPDF;
 end;
 
-procedure THelpGenEditor.ExportPDF(const silent: Boolean = false);
+procedure THelpForm.ExportPDF(const silent: Boolean = false);
 var
   FileName: string;
 begin
@@ -1177,7 +2147,7 @@ begin
 end;
 
 // PDF del documento caricato nell'editor, con le opzioni di "Pubblica Guida Pdf"
-procedure THelpGenEditor.EsportaPdf(const FileNamePdf: string);
+procedure THelpForm.EsportaPdf(const FileNamePdf: string);
 var
   Options: TdxPSPDFReportExportOptions;
 begin
@@ -1209,7 +2179,7 @@ end;
 // esclusi i file delle note dell'ente (li pubblica l'ente stesso), le cartelle
 // di servizio che cominciano con due trattini bassi (__Template) e i file
 // temporanei che Word lascia accanto a un documento aperto (~$)
-function THelpGenEditor.GuideUfficiali: TArray<string>;
+function THelpForm.GuideUfficiali: TArray<string>;
 var
   Cartella: string;
 begin
@@ -1229,129 +2199,8 @@ begin
     end);
 end;
 
-// Dopo la pubblicazione l'editor torna sulla guida che era aperta
-procedure THelpGenEditor.RipristinaGuidaAperta;
-begin
-  if (not FHelpFileName.IsEmpty) and FileExists(FHelpFileName) then
-    dxRichEditControl.Document.LoadDocument(FHelpFileName, TdxRichEditDocumentFormat.Undefined)
-  else
-    if FileExists(zHelpConfig.TemplateFileName) then
-      dxRichEditControl.Document.LoadDocument(zHelpConfig.TemplateFileName, TdxRichEditDocumentFormat.Undefined);
 
-  if not FHelpFileName.IsEmpty then
-  begin
-    dxRichEditControl.Options.DocumentSaveOptions.CurrentFileName := FHelpFileName;
-    dxRichEditControl.Options.DocumentSaveOptions.CurrentFormat := dxRichEditControl.DocumentModel.AutodetectDocumentFormat(FHelpFileName);
-  end;
-
-  dxRichEditControl.DocumentModelModified := false;
-end;
-
-// Nome del progetto e titolo del CHM: il nome dell'eseguibile (Gesty).
-// Application.Title non va bene: il programma ci scrive il titolo della form
-// attiva ("Gesty - Riunioni"), che finiva nel titolo della finestra della guida
-function THelpGenEditor.NomeProgettoCHM: string;
-begin
-  result := TPath.GetFileNameWithoutExtension(Application.ExeName);
-end;
-
-// Genera le pagine dai .docx della documentazione e compila il CHM.
-// Restituisce il file prodotto; in caso di errore solleva l'eccezione del compilatore
-function THelpGenEditor.CompilaFileCHM: string;
-var
-  Compiler: THelpGenCompiler;
-begin
-  Compiler := THelpGenCompiler.Create(zHelpConfig.HelpFolder, zHelpConfig.HelpGenWorkingFolder);
-  try
-    Compiler.ProjectName := NomeProgettoCHM;
-    Compiler.Title := NomeProgettoCHM;
-    Compiler.DefaultTopic := 'index';
-
-    Compiler.GenerateFilesCHM;
-    result := Compiler.CompileCHM;
-  finally
-    FreeAndNil(Compiler);
-  end;
-end;
-
-// Pubblica Tutta la Documentazione: PDF di ogni guida ufficiale, poi il CHM.
-// Le guide si caricano una alla volta in questo editor, perche' il PDF lo
-// produce la sua stampante; alla fine si torna sulla guida che era aperta.
-// Un errore su una guida non ferma le altre: gli errori si elencano alla fine
-procedure THelpGenEditor.PubblicaDocumentazioneExecute(Sender: TObject);
-var
-  Guide: TArray<string>;
-  Guida: string;
-  Errori: TStringList;
-  Pubblicate: Integer;
-  FileCHM: string;
-  Messaggio: string;
-begin
-  if dxRichEditControl.DocumentModelModified then
-  begin
-    ConfirmOk('Salvate la guida aperta prima di pubblicare tutta la documentazione: il comando apre le guide una alla volta in questo editor.');
-    exit;
-  end;
-
-  Guide := GuideUfficiali;
-
-  if Length(Guide) = 0 then
-  begin
-    ConfirmOk('Nessuna guida da pubblicare in ' + zHelpConfig.HelpFolder);
-    exit;
-  end;
-
-  if not ConfirmOkCancel(Format('Si rigenerano i PDF di %d guide e si compila il file CHM. Le note dell''ente non vengono toccate. Procedere?', [Length(Guide)])) then
-    exit;
-
-  PubblicaDocumentazione.Enabled := false;
-  Errori := TStringList.Create;
-  try
-    Pubblicate := 0;
-    FileCHM := '';
-
-    StartWait('Attendere...', true);
-    try
-      try
-        for Guida in Guide do
-          try
-            dxRichEditControl.Document.LoadDocument(Guida, TdxRichEditDocumentFormat.OpenXml);
-            EsportaPdf(ChangeFileExt(Guida, '.pdf'));
-            inc(Pubblicate);
-          except
-            on E: Exception do
-              Errori.Add(ExtractRelativePath(IncludeTrailingPathDelimiter(zHelpConfig.HelpFolder), Guida) + ': ' + E.Message);
-          end;
-      finally
-        RipristinaGuidaAperta;
-      end;
-
-      try
-        FileCHM := CompilaFileCHM;
-      except
-        on E: Exception do
-          Errori.Add('File CHM: ' + E.Message);
-      end;
-    finally
-      StopWait;
-    end;
-
-    Messaggio := Format('PDF pubblicati: %d guide su %d.', [Pubblicate, Length(Guide)]);
-
-    if not FileCHM.IsEmpty then
-      Messaggio := Messaggio + sLineBreak + 'File CHM compilato: ' + FileCHM + sLineBreak + 'Per distribuirlo usate Copia File CHM.';
-
-    if Errori.Count > 0 then
-      Messaggio := Messaggio + sLineBreak + sLineBreak + 'Errori:' + sLineBreak + Errori.Text;
-
-    ConfirmOk(Messaggio);
-  finally
-    FreeAndNil(Errori);
-    PubblicaDocumentazione.Enabled := true;
-  end;
-end;
-
-procedure THelpGenEditor.ForceFileFolder(const FileName: string);
+procedure THelpForm.ForceFileFolder(const FileName: string);
 var
   folder: string;
 begin
@@ -1363,21 +2212,8 @@ begin
   end;
 end;
 
-procedure THelpGenEditor.SaveAsBeforeExecute(Sender: TObject);
-var
-  folder: string;
-begin
-  folder := zHelpConfig.HelpFolder + HelpSubject.HelpFolder;
 
-  try
-    ForceDirectories(folder);
-  except
-  end;
-
-  SetCurrentDir(folder);
-end;
-
-procedure THelpGenEditor.GeneraHelpDefault;
+procedure THelpForm.GeneraHelpDefault;
   procedure AddParagraph(const styleName: string);
   var
     paragraph: IdxRichEditParagraph;
@@ -1565,7 +2401,7 @@ begin
   // destinata ad essere inclusa in un manuale di un gestionale
   // destinato ai centri di formazione per il modulo gestione risorse.
   //
-  // Le voci di men˘ realmente disponibili saranno:
+  // Le voci di men√π realmente disponibili saranno:
   //
   // Risorse
   // Designazioni d'incarico
@@ -1594,12 +2430,12 @@ begin
   // Esempio di request:
   // Espandi questo testo:
   // @ incollare la descrizione breve ricavata precedentemente
-  // "Il modulo Gestione Risorse centralizza l'amministrazione del personale, docenti, fornitori e aziende partner. Gestisce contratti, incarichi, rilevamento presenze, competenze e autorizzazioni. Include funzioni di monitoraggio costi, controllo ore, valutazioni prestazioni e reportistica completa. Permette l'importazione dati e la gestione di convenzioni, tirocini e disponibilit‡ aziendali."
+  // "Il modulo Gestione Risorse centralizza l'amministrazione del personale, docenti, fornitori e aziende partner. Gestisce contratti, incarichi, rilevamento presenze, competenze e autorizzazioni. Include funzioni di monitoraggio costi, controllo ore, valutazioni prestazioni e reportistica completa. Permette l'importazione dati e la gestione di convenzioni, tirocini e disponibilit√† aziendali."
   //
-  // Questo testo Ë destinata ad essere inclusa inun manuale di un gestionale destinato ai centri di formazione.
+  // Questo testo √® destinata ad essere inclusa inun manuale di un gestionale destinato ai centri di formazione.
   // Sono richieste da 200 a 250 parole. Non suddividere in sottosezioni.
   //
-  // Le voci di men˘ realmente disponibili saranno:
+  // Le voci di men√π realmente disponibili saranno:
   // Risorse
   // Designazioni d'incarico
   // Incarichi Di Massima
@@ -1641,7 +2477,7 @@ begin
   /// //////////////////////////////////////////////////////////////////////////
 end;
 
-procedure THelpGenEditor.GeneraHelpClaude;
+procedure THelpForm.GeneraHelpClaude;
 begin
 
   if FileExists(zHelpConfig.TemplateFileName) then
@@ -1651,63 +2487,12 @@ begin
   dxRichEditControl.Options.DocumentSaveOptions.CurrentFormat := dxRichEditControl.DocumentModel.AutodetectDocumentFormat(HelpFileName);
 end;
 
-procedure THelpGenEditor.CompilaCHMExecute(Sender: TObject);
-var
-  FileCHM: string;
-begin
-  CompilaCHM.Enabled := false;
-  try
-    StartWait('Attendere...', true);
-    try
-      FileCHM := CompilaFileCHM;
-    finally
-      StopWait;
-    end;
-  finally
-    CompilaCHM.Enabled := true;
-  end;
-
-  // senza questo messaggio una compilazione riuscita non lasciava alcun segno
-  ConfirmOk('File CHM compilato: ' + FileCHM + sLineBreak + 'Per distribuirlo usate Copia File CHM.');
-end;
-
-procedure THelpGenEditor.CopiaFileCHMExecute(Sender: TObject);
-var
-  Compiler: THelpGenCompiler;
-begin
-  CopiaFileCHM.Enabled := false;
-  try
-
-    if not ConfirmOkCancel('Si desidera copiare il file CHM?') then
-      exit;
-
-    Compiler := THelpGenCompiler.Create(zHelpConfig.HelpFolder, zHelpConfig.HelpGenWorkingFolder);
-    try
-      Compiler.ProjectName := NomeProgettoCHM;
-      Compiler.Title := NomeProgettoCHM;
-      Compiler.DefaultTopic := 'index';
-
-      StartWait('Attendere...', true);
-      try
-        Compiler.DeployCHM;
-      finally
-        StopWait;
-      end;
-    finally
-      FreeAndNil(Compiler);
-    end;
-
-    ConfirmOk('File copiato.');
-  finally
-    CopiaFileCHM.Enabled := true;
-  end;
-end;
 
 // Servizio AI della guida, creato al primo uso. Legge la propria
 // configurazione (fornitore, modello, chiave) da HelpGen_AI.ini, nella stessa
 // cartella dei modelli di richiesta: se il file non c'e' viene creato con i
 // predefiniti, cosi' si vede subito dove mettere la chiave
-function THelpGenEditor.HelpGenAI: TzHelpGenAI;
+function THelpForm.HelpGenAI: TzHelpGenAI;
 begin
 
   if not assigned(FHelpGenAI) then
@@ -1722,11 +2507,17 @@ begin
   result := FHelpGenAI;
 end;
 
-procedure THelpGenEditor.GeneraGuidaExecute(Sender: TObject);
+procedure THelpForm.GeneraGuidaExecute(Sender: TObject);
 begin
 
   if not assigned(HelpSubject) then
     exit;
+
+  if not SameText(HelpFileName, SubjectGuideFileName) then
+  begin
+    ConfirmOk('La generazione vale solo per la guida della finestra da cui e'' stata aperta la guida.');
+    exit;
+  end;
 
   // Una generazione alla volta: la seconda sovrascriverebbe il documento
   // mentre la prima e' ancora in volo
@@ -1750,13 +2541,13 @@ begin
   HelpGenAI.Richiedi(HelpSubject);
 end;
 
-procedure THelpGenEditor.HelpGenAIProcessingStart(Sender: TObject);
+procedure THelpForm.HelpGenAIProcessingStart(Sender: TObject);
 begin
   ProgressBox.FirstLabel := 'Attesa della risposta di ' + HelpGenAI.Configuration.DriverName;
   Application.ProcessMessages;
 end;
 
-procedure THelpGenEditor.HelpGenAIDocumentazione(Sender: TObject; Documentazione: THelpGenResponseDocumentazione);
+procedure THelpForm.HelpGenAIDocumentazione(Sender: TObject; Documentazione: THelpGenResponseDocumentazione);
 var
   HelpGenGenerator: THelpGenGenerator;
 begin
@@ -1770,7 +2561,7 @@ begin
   dxRichEditControl.DocumentModelModified;
 end;
 
-procedure THelpGenEditor.HelpGenAIError(Sender: TObject; const ErrorMessage: string);
+procedure THelpForm.HelpGenAIError(Sender: TObject; const ErrorMessage: string);
 begin
   ProgressBox.ProgressDlg.ProgressBar.Properties.Marquee := false;
   ProgressBox.Close;
@@ -1781,7 +2572,7 @@ begin
   ConfirmOk('Operazione del servizio AI non riuscita.' + sLineBreak + sLineBreak + ErrorMessage, mtError);
 end;
 
-procedure THelpGenEditor.InizializzaMenuAI;
+procedure THelpForm.InizializzaMenuAI;
 var
   SubItemAI: TdxBarSubItem;
 
@@ -1814,7 +2605,7 @@ begin
   AggiungiComando('Istruzione personalizzata...', atPromptLibero, Vcl.Menus.ShortCut(Ord('A'), [ssCtrl, ssShift]));
 end;
 
-procedure THelpGenEditor.DoAIAzioneTestoClick(Sender: TObject);
+procedure THelpForm.DoAIAzioneTestoClick(Sender: TObject);
 begin
   if (Sender is TComponent) and (TComponent(Sender).Tag >= Ord(Low(THelpGenAIAzioneTesto))) and (TComponent(Sender).Tag <= Ord(High(THelpGenAIAzioneTesto))) then
   begin
@@ -1822,7 +2613,7 @@ begin
   end;
 end;
 
-procedure THelpGenEditor.EseguiAzioneAITesto(AAzione: THelpGenAIAzioneTesto; const AIstruzione: string = '');
+procedure THelpForm.EseguiAzioneAITesto(AAzione: THelpGenAIAzioneTesto; const AIstruzione: string = '');
 var
   TestoDaElaborare: string;
   Istruzione: string;
@@ -1897,7 +2688,7 @@ begin
   HelpGenAI.ElaboraTesto(TestoDaElaborare, AAzione, AIstruzione);
 end;
 
-procedure THelpGenEditor.HelpGenAITestoElaborato(Sender: TObject; const TestoElaborato: string);
+procedure THelpForm.HelpGenAITestoElaborato(Sender: TObject; const TestoElaborato: string);
 begin
   ProgressBox.ProgressDlg.ProgressBar.Properties.Marquee := false;
   ProgressBox.Close;

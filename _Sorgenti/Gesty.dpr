@@ -71,15 +71,15 @@ uses
   WizInserimentoPianiPersonalizzatiDM in 'DataModules\WizInserimentoPianiPersonalizzatiDM.pas' {WizInserimentoPianiPersonalizzati: TDataModule},
   dmRisorse in 'DataModules\dmRisorse.pas' {Risorse: TDataModule},
   frmRisorse in 'dbForms\frmRisorse.pas' {FormRisorse},
-  HelpGen.Editor in 'BASE\HelpGen\HelpGen.Editor.pas' {HelpGenEditor},
+  HelpGen.Form in 'BASE\HelpGen\HelpGen.Form.pas' {HelpForm},
+  HelpGen.Notes in 'BASE\HelpGen\HelpGen.Notes.pas',
+  HelpGen.Index in 'BASE\HelpGen\HelpGen.Index.pas',
   HelpGen.Response.classes in 'BASE\HelpGen\HelpGen.Response.classes.pas',
   HelpGen.Generator in 'BASE\HelpGen\HelpGen.Generator.pas',
   HelpGen.descriptor in 'BASE\HelpGen\HelpGen.descriptor.pas',
   HelpGen.Request.classes in 'BASE\HelpGen\HelpGen.Request.classes.pas',
   HelpGen.types in 'BASE\HelpGen\HelpGen.types.pas',
   HelpGen.config in 'BASE\HelpGen\HelpGen.config.pas',
-  HelpGen.HelpCompiler in 'BASE\HelpGen\HelpGen.HelpCompiler.pas',
-  zHelp.form in 'BASE\zHelp.form.pas',
   WizInserimentoStudenteDM in 'DataModules\WizInserimentoStudenteDM.pas' {WizInserimentoStudente: TDataModule},
   WizInserimentoStudenteFrm in 'dbForms\WizInserimentoStudenteFrm.pas' {WizInserimentoStudenteForm},
   dmStudentiRilevamentoPresenzeAssenze in 'DataModules\dmStudentiRilevamentoPresenzeAssenze.pas' {StudentiRilevamentoPresenzeAssenze},
@@ -435,7 +435,6 @@ begin
 
     Application.Initialize;
     Application.Title := 'Gesty';
-    Application.HelpFile := ChangeFileExt(Application.ExeName, '.chm');
 
     // Sonda di collaudo: attiva solo nelle versioni compilate con la direttiva
     // SONDA e avviate con --sonda <pipe> da zMCP_App; altrimenti non fa niente.
