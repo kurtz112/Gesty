@@ -153,6 +153,8 @@ type
     FPrinterLink: TdxRichEditControlReportLink;
     // Zoom in basso a destra: creato in codice
     FZoomPanel: TPanel;
+    // Contenitore del testo: i margini a destra e a sinistra restano del colore della skin, la pagina e' al centro
+    FTextHost: TPanel;
     FZoomLabel: TLabel;
     FZoomBar: TdxZoomTrackBar;
     // Barra in alto, elenco delle guide a sinistra, risultati della ricerca: creati in codice
@@ -609,6 +611,15 @@ begin
   Column.Caption.Text := 'Risultati';
   FResults.OnFocusedNodeChanged := ResultsFocusedNodeChanged;
 
+  // contenitore del testo, al centro: il controllo di testo sta in una colonna e ai lati si vede la skin
+  FTextHost := TPanel.Create(Self);
+  FTextHost.Parent := Self;
+  FTextHost.Align := alClient;
+  FTextHost.BevelOuter := bvNone;
+  FTextHost.OnResize := RichEditResize;
+  dxRichEditControl.Align := TAlign.alNone;
+  dxRichEditControl.Parent := FTextHost;
+
   // zoom in basso a destra
   FZoomPanel := TPanel.Create(Self);
   FZoomPanel.Parent := Self;
@@ -632,7 +643,6 @@ begin
 
   // una sola pagina continua, larga quanto la finestra: la vista a pagine ne affiancava due
   dxRichEditControl.ActiveViewType := TdxRichEditViewType.Simple;
-  TdxRichEditControlAccess(dxRichEditControl).OnResize := RichEditResize;
   dxRichEditControl.OnHyperlinkClick := RichEditHyperlinkClick;
   dxRichEditControl.OnZoomChanged := RichEditZoomChanged;
   dxRichEditControl.OnActiveViewChanged := RichEditZoomChanged;
@@ -1317,28 +1327,23 @@ begin
 end;
 
 // Margini a destra e a sinistra del testo: su schermi larghi il testo resta in una colonna centrata di circa 900 pixel
-// (a zoom 100%), con un margine minimo di 24 pixel; la colonna segue lo zoom
+// (a zoom 100%), con un margine minimo di 24 pixel. Il controllo di testo e' piu' stretto del suo contenitore e i
+// lati restano del colore della skin: se fossero margini interni al controllo sarebbero bianchi come la pagina
 procedure THelpForm.UpdateTextMargins;
 const
   ColumnWidthAt96Ppi = 900;
   MinimumMargin = 24;
 var
   ColumnWidth: Integer;
-  Margin: Integer;
+  TextWidth: Integer;
 begin
-  ColumnWidth := Round(MulDiv(ColumnWidthAt96Ppi, CurrentPPI, 96) * dxRichEditControl.ActiveView.ZoomFactor);
-  Margin := Max(MinimumMargin, (dxRichEditControl.ClientWidth - ColumnWidth) div 2);
+  if not Assigned(FTextHost) then
+    exit;
 
-  if (dxRichEditControl.ActiveView.Padding.Left <> Margin) or (dxRichEditControl.ActiveView.Padding.Right <> Margin) then
-  begin
-    dxRichEditControl.ActiveView.Padding.BeginUpdate;
-    try
-      dxRichEditControl.ActiveView.Padding.Left := Margin;
-      dxRichEditControl.ActiveView.Padding.Right := Margin;
-    finally
-      dxRichEditControl.ActiveView.Padding.EndUpdate;
-    end;
-  end;
+  ColumnWidth := Round(MulDiv(ColumnWidthAt96Ppi, CurrentPPI, 96) * dxRichEditControl.ActiveView.ZoomFactor);
+  TextWidth := Min(ColumnWidth, Max(0, FTextHost.ClientWidth - 2 * MinimumMargin));
+
+  dxRichEditControl.SetBounds((FTextHost.ClientWidth - TextWidth) div 2, 0, TextWidth, FTextHost.ClientHeight);
 end;
 
 end.
