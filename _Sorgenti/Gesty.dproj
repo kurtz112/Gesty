@@ -259,6 +259,9 @@
         <DCCReference Include="BASE\HelpGen\HelpGen.Form.pas">
             <Form>HelpForm</Form>
         </DCCReference>
+        <DCCReference Include="BASE\HelpGen\HelpGen.Editor.Form.pas">
+            <Form>HelpEditorForm</Form>
+        </DCCReference>
         <DCCReference Include="BASE\HelpGen\HelpGen.Notes.pas"/>
         <DCCReference Include="BASE\HelpGen\HelpGen.Index.pas"/>
         <DCCReference Include="BASE\HelpGen\HelpGen.Response.classes.pas"/>

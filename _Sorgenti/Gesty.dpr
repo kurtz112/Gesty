@@ -72,6 +72,7 @@ uses
   dmRisorse in 'DataModules\dmRisorse.pas' {Risorse: TDataModule},
   frmRisorse in 'dbForms\frmRisorse.pas' {FormRisorse},
   HelpGen.Form in 'BASE\HelpGen\HelpGen.Form.pas' {HelpForm},
+  HelpGen.Editor.Form in 'BASE\HelpGen\HelpGen.Editor.Form.pas' {HelpEditorForm},
   HelpGen.Notes in 'BASE\HelpGen\HelpGen.Notes.pas',
   HelpGen.Index in 'BASE\HelpGen\HelpGen.Index.pas',
   HelpGen.Response.classes in 'BASE\HelpGen\HelpGen.Response.classes.pas',
