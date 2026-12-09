@@ -381,13 +381,17 @@ begin
   end;
 end;
 
-// Guida principale della finestra piu' quelle che dichiara con IHelpSubjectGuides ('Cartella\File' senza estensione).
-// Il gruppo compare solo se la finestra ha almeno due guide esistenti: con una sola basta la selezione nell'elenco
+// Guide della finestra: la principale, poi tutti i .docx della sua cartella (solo il primo livello: _backup resta fuori,
+// come i file delle note dell'ente e i temporanei di Word), poi quelle che la finestra dichiara con IHelpSubjectGuides
+// ('Cartella\File' senza estensione). Il gruppo compare solo se le guide esistenti sono almeno due:
+// con una sola basta la selezione nell'elenco
 procedure THelpForm.BuildGroupGuides(const ASubject: IHelpSubject);
 var
   Guides: IHelpSubjectGuides;
   Relative: string;
   FileName: string;
+  FolderFiles: TArray<string>;
+  FolderPath: string;
 
   procedure AddGuide(const FileNameToAdd: string);
   begin
@@ -396,16 +400,33 @@ var
   end;
 
 begin
-  if not Supports(ASubject, IHelpSubjectGuides, Guides) then
-    exit;
-
   AddGuide(SubjectGuideFileName);
 
-  for Relative in Guides.HelpGuides do
+  if not FSubjectFolder.IsEmpty then
   begin
-    FileName := IncludeTrailingPathDelimiter(zHelpConfig.HelpFolder) + ChangeFileExt(Relative, '.docx');
-    AddGuide(FileName);
+    FolderPath := IncludeTrailingPathDelimiter(zHelpConfig.HelpFolder) + IncludeTrailingPathDelimiter(FSubjectFolder);
+
+    if DirectoryExists(FolderPath) then
+    begin
+      FolderFiles := TDirectory.GetFiles(FolderPath, '*.docx', TSearchOption.soTopDirectoryOnly);
+      TArray.Sort<string>(FolderFiles, TComparer<string>.Construct(
+        function(const Left, Right: string): Integer
+        begin
+          Result := CompareText(TPath.GetFileName(Left), TPath.GetFileName(Right));
+        end));
+
+      for FileName in FolderFiles do
+        if not (IsHelpNotesFile(FileName) or TPath.GetFileName(FileName).StartsWith('~$')) then
+          AddGuide(FileName);
+    end;
   end;
+
+  if Supports(ASubject, IHelpSubjectGuides, Guides) then
+    for Relative in Guides.HelpGuides do
+    begin
+      FileName := IncludeTrailingPathDelimiter(zHelpConfig.HelpFolder) + ChangeFileExt(Relative, '.docx');
+      AddGuide(FileName);
+    end;
 
   if FGroupGuides.Count < 2 then
     FGroupGuides.Clear;
