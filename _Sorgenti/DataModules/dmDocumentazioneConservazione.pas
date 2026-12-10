@@ -64,7 +64,8 @@ end;
 procedure TDocumentazioneConservazione.VerificaPendenti;
 begin
   Common.ConservazioneBridge.VerificaPendenti;
-  // poi ricaricare il dataset master (una volta creato)
+  // Difetto guide lotto 7 (2026-12-10): dopo la verifica si rilegge l'elenco.
+  RefreshDataSets;
 end;
 
 end.

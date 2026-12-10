@@ -38,6 +38,10 @@ procedure TDocumentazioneMessaggiRegistro.VerificaRicevute;
 begin
   // Polling on-demand: aggiorna stato/ricevute delle spedizioni ancora in attesa
   Common.PecBridge.VerificaRicevutePendenti;
+
+  // Difetto guide lotto 7 (2026-12-10): dopo la verifica l'elenco non si
+  // rileggeva e mostrava ancora i vecchi stati.
+  RefreshDataSets;
 end;
 
 end.
