@@ -67,6 +67,7 @@ var
 implementation
 
 uses
+  ConfigModule,
   cxFilter,
   dmAllegati,
   zRestrictions,
@@ -87,6 +88,12 @@ begin
   layoutCerca.Parent := Self;
 
   RestrictionManager.AddDefaultLevel(IndicizzaAllegatiSenzaTesto, TAccessLevel.alNone);
+
+  // Difetto guide lotto 7 (2026-12-10): il livello predefinito da solo non
+  // nascondeva Indicizza Tutti all'operatore; come in Abitare Sostegno
+  // (DownloadAllegati) lo riserviamo all'amministratore.
+  IndicizzaAllegatiSenzaTesto.Visible := Config.zSystem.IsAdmin;
+  IndicizzaAllegatiSenzaTesto.Enabled := Config.zSystem.IsAdmin;
 end;
 
 procedure TFormAllegati.CreateDataModule;
@@ -151,6 +158,9 @@ end;
 procedure TFormAllegati.IndicizzaAllegatiSenzaTestoExecute(Sender: TObject);
 begin
   inherited;
+
+  if not Config.zSystem.IsAdmin then
+    Exit;
 
   if ConfirmYesNo('Si desidera indicizzare tutti gli allegati?') then
     Allegati.IndicizzaAllegatiSenzaTesto;
