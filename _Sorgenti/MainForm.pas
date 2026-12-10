@@ -609,6 +609,9 @@ type
   protected
     procedure CreateWnd; override;
     procedure WMDropFiles(var Msg: TWMDropFiles); message WM_DROPFILES;
+    procedure WMSysCommand(var Msg: TWMSysCommand); message WM_SYSCOMMAND;
+    procedure ApriGuidaFinestraAttiva;
+    function ApplicazioneHelp(Command: Word; Data: THelpEventData; var CallHelp: Boolean): Boolean;
     function GetFormBorderIcons: TdxRibbonBorderIcons; override;
     procedure WMEndSession(var Msg: TWMEndSession);
     procedure WMQueryEndSession(var Msg: TWMQueryEndSession);
@@ -654,6 +657,8 @@ uses
   Init_Controls,
   zRestrictions.Types,
   BaseFrm,
+  HelpGen.Types,
+  HelpGen.Form,
   frmProgetti,
   frmStudenti,
   frmTabelle,
@@ -810,6 +815,7 @@ end;
 
 procedure TMain.FormDestroy(Sender: TObject);
 begin
+  Application.OnHelp := nil;
   TaskbarManager.Reset;
   FreeAndNil(ToolButtons);
   FermaUsoGesty;
@@ -876,6 +882,7 @@ begin
 
   HelpType := htContext;
   HelpContext := Config.zSystem.GetHelpContext(Self);
+  Application.OnHelp := ApplicazioneHelp;
 
   Main.Caption := Application.Title;
 
@@ -1170,6 +1177,52 @@ begin
   // patch del dizionario LZ (stesso flusso di Sistema - Applica patch - Da file)
   ApplyPatchFromDrop(Config.zSystem, Msg.Drop);
   Msg.Result := 0;
+end;
+
+procedure TMain.ApriGuidaFinestraAttiva;
+var
+  Finestra: TCustomForm;
+  Soggetto: IHelpSubject;
+begin
+  // la finestra che ha chiesto la guida: quella attiva (anche modale), o la figlia MDI in primo piano
+  Finestra := Screen.ActiveCustomForm;
+
+  if (Finestra = nil) or (Finestra = Self) then
+    Finestra := ActiveMDIChild;
+
+  if Finestra = nil then
+    // nessuna finestra aperta: la form delle guide si apre sull'elenco
+    ShowHelpForm(nil, False)
+  else if Supports(Finestra, IHelpSubject, Soggetto) then
+    ShowHelpForm(Soggetto, True);
+  // una finestra che non ha una guida (la form delle guide stessa, un dialogo) non fa nulla
+end;
+
+function TMain.ApplicazioneHelp(Command: Word; Data: THelpEventData; var CallHelp: Boolean): Boolean;
+begin
+  // ZC 10.12.2026: ogni richiesta di help della VCL (WM_HELP da F1 o dal "?", HelpCommand) finiva
+  // nell'HTML Help di Windows, che senza un file di guida va in errore dentro hhctrl.ocx e chiude
+  // il programma. La richiesta si ferma qui e apre la guida della finestra attiva
+  CallHelp := False;
+  Result := True;
+
+  if (Command = HELP_CONTEXT) or (Command = HELP_CONTEXTPOPUP) or (Command = HELP_CONTENTS) then
+    ApriGuidaFinestraAttiva;
+end;
+
+procedure TMain.WMSysCommand(var Msg: TWMSysCommand);
+begin
+  // ZC 10.12.2026: il "?" della barra del titolo (biHelp) manda SC_CONTEXTHELP. Lasciato a Windows
+  // entra nell'help contestuale (cursore col punto di domanda, ridisegno della finestra bloccato):
+  // il comando si ferma qui e apre la guida della finestra attiva, come F1
+  if (Msg.CmdType and $FFF0) = SC_CONTEXTHELP then
+  begin
+    Msg.Result := 0;
+    ApriGuidaFinestraAttiva;
+    Exit;
+  end;
+
+  inherited;
 end;
 
 procedure TMain.AfterLogin;
