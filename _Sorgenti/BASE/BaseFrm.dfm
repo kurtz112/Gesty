@@ -140,10 +140,6 @@ object BaseForm: TBaseForm
           ItemName = 'dxBarSubItemSistema'
         end
         item
-          Visible = True
-          ItemName = 'dxBarButton2'
-        end
-        item
           BeginGroup = True
           UserDefine = [udPaintStyle]
           UserPaintStyle = psCaptionGlyph
@@ -323,14 +319,6 @@ object BaseForm: TBaseForm
     end
     object dxBarButtonControllerResetDimensioni: TdxBarButton
       Action = ControllerResetDimensioni
-      Category = 0
-    end
-    object btnHelp: TdxBarButton
-      Action = Help
-      Category = 0
-    end
-    object dxBarButton2: TdxBarButton
-      Action = Help
       Category = 0
     end
     object btnScreenshot: TdxBarButton

@@ -110,8 +110,6 @@ type
     lblTitolo: TcxLabel;
     dxBarButtonControllerMostraDimensioni: TdxBarButton;
     dxBarButtonControllerResetDimensioni: TdxBarButton;
-    btnHelp: TdxBarButton;
-    dxBarButton2: TdxBarButton;
     btnScreenshot: TdxBarButton;
     barBtnPermessiAzione: TdxBarButton;
     BaseActions: TActionList;

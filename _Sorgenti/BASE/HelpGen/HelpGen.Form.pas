@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-12-09
+// Ultima modifica: 2026-12-10
 // ---------------------------------------------------------------------------
 
 unit HelpGen.Form;
@@ -162,6 +162,7 @@ type
     FButtonBack: TcxButton;
     FButtonForward: TcxButton;
     FButtonPrint: TcxButton;
+    FButtonSavePdf: TcxButton;
     FSearchEdit: TcxButtonEdit;
     FButtonEdit: TcxButton;
     FButtonEditNotes: TcxButton;
@@ -224,6 +225,9 @@ type
     procedure ButtonBackClick(Sender: TObject);
     procedure ButtonForwardClick(Sender: TObject);
     procedure ButtonPrintClick(Sender: TObject);
+    procedure ButtonSavePdfClick(Sender: TObject);
+    procedure EnsurePrinter;
+    function GuidePdfFileName: string;
     procedure ButtonEditClick(Sender: TObject);
     procedure ButtonEditNotesClick(Sender: TObject);
     procedure ButtonCloseClick(Sender: TObject);
@@ -515,7 +519,9 @@ begin
   FButtonForward.Left := Left;
   Inc(Left, FButtonForward.Width + 4);
   FButtonPrint.Left := Left;
-  Inc(Left, FButtonPrint.Width + 16);
+  Inc(Left, FButtonPrint.Width + 4);
+  FButtonSavePdf.Left := Left;
+  Inc(Left, FButtonSavePdf.Width + 16);
 
   Right := FToolbar.ClientWidth - 4;
   PlaceRight(FButtonClose);
@@ -535,6 +541,8 @@ begin
   FButtonBack.Enabled := FHistoryPosition > 0;
   FButtonForward.Enabled := FHistoryPosition < FHistory.Count - 1;
   FButtonPrint.Enabled := not FHelpFileName.IsEmpty;
+  // senza una guida aperta (pagina "Guida non presente") non c'e' niente da salvare
+  FButtonSavePdf.Enabled := not FHelpFileName.IsEmpty;
   FButtonEdit.Visible := zHelpConfig.IsAdministrator;
   FButtonEditNotes.Visible := zHelpConfig.CanEditGuides;
   FButtonEditNotes.Caption := IfThen(zHelpConfig.IsAdministrator, 'Modifica note', 'Modifica');
@@ -557,14 +565,19 @@ begin
   FButtonBack := NewToolbarButton('Indietro', 'arrowleft', 70, ButtonBackClick);
   FButtonForward := NewToolbarButton('Avanti', 'arrowright', 64, ButtonForwardClick);
   FButtonPrint := NewToolbarButton('Stampa', 'print', 64, ButtonPrintClick);
+  FButtonSavePdf := NewToolbarButton('Salva PDF', 'action_export_topdf', 80, ButtonSavePdfClick);
   FButtonEdit := NewToolbarButton('Modifica guida', 'edit', 110, ButtonEditClick);
   FButtonEditNotes := NewToolbarButton('Modifica note', 'bo_note', 110, ButtonEditNotesClick);
   FButtonClose := NewToolbarButton('Chiudi', 'action_exit', 64, ButtonCloseClick);
 
   FSearchEdit :=TcxButtonEdit.Create(Self);
   FSearchEdit.Parent := FToolbar;
+  // l'icona del pulsante viene dalla lista unica dx.Immagini, come quella dei pulsanti vicini: la lista la disegna a
+  // 16 pixel logici e la scala con i PPI. Copiata nel Glyph del pulsante teneva la misura propria del disegno,
+  // piu' grande, e faceva crescere l'altezza della casella
+  FSearchEdit.Properties.Images := dx.Immagini;
   FSearchEdit.Properties.Buttons[0].Kind := bkGlyph;
-  dx.GetBitmap(FSearchEdit.Properties.Buttons[0].Glyph, dx.Immagini, dx.IndiceIcona('actions_find'));
+  FSearchEdit.Properties.Buttons[0].ImageIndex := dx.IndiceIcona('actions_find');
   FSearchEdit.Properties.Buttons[0].Hint := 'Cerca';
   FSearchEdit.Properties.OnButtonClick := SearchEditButtonClick;
   FSearchEdit.Properties.OnChange := SearchEditChange;
@@ -1224,6 +1237,15 @@ end;
 // predefinita di Windows, e se e' di rete o condivisa Windows apre la propria finestra di configurazione
 procedure THelpForm.ButtonPrintClick(Sender: TObject);
 begin
+  EnsurePrinter;
+
+  // La stampa apre prima l'anteprima, da cui l'utente stampa
+  FPrinterLink.Preview(true);
+end;
+
+// Stampa DevExpress del testo mostrato: serve a Stampa e a Salva PDF, e si crea la prima volta che uno dei due la chiede
+procedure THelpForm.EnsurePrinter;
+begin
   if not Assigned(FPrinter) then
   begin
     FPrinter := TdxComponentPrinter.Create(Self);
@@ -1238,9 +1260,81 @@ begin
     FPrinterLink.PrinterPage.Margins.Top := 12700;
     FPrinterLink.PrinterPage.Margins.Bottom := 12700;
   end;
+end;
 
-  // La stampa apre prima l'anteprima, da cui l'utente stampa
-  FPrinterLink.Preview(true);
+// Nome proposto per il PDF: il titolo della guida mostrata (se manca, il nome del file), senza i caratteri
+// che Windows non ammette nei nomi di file
+function THelpForm.GuidePdfFileName: string;
+var
+  Position: Integer;
+begin
+  Result := '';
+
+  if Assigned(FIndex) then
+    Result := Trim(FIndex.TitleOf(FHelpFileName));
+
+  if Result.IsEmpty then
+    Result := TPath.GetFileNameWithoutExtension(FHelpFileName);
+
+  for Position := 1 to Length(Result) do
+    if not TPath.IsValidFileNameChar(Result[Position]) then
+      Result[Position] := ' ';
+
+  Result := Trim(Result) + '.pdf';
+end;
+
+// Salva in PDF il testo mostrato (guida e note dell'ente), con le stesse opzioni di "Pubblica Guida Pdf" dell'editor
+// (THelpEditorForm.EsportaPdf). La finestra di salvataggio chiede conferma prima di sovrascrivere un file
+procedure THelpForm.ButtonSavePdfClick(Sender: TObject);
+var
+  SaveDialog: TdxSaveFileDialog;
+  Options: TdxPSPDFReportExportOptions;
+  FileNamePdf: string;
+begin
+  if FHelpFileName.IsEmpty then
+    exit;
+
+  SaveDialog := TdxSaveFileDialog.Create(nil);
+  try
+    SaveDialog.Title := 'Salva la guida in PDF';
+    SaveDialog.DefaultExt := 'pdf';
+    SaveDialog.Filter := 'Documento PDF (*.pdf)|*.pdf';
+    SaveDialog.Options := SaveDialog.Options + [ofOverwritePrompt, ofPathMustExist, ofHideReadOnly];
+    SaveDialog.FileName := GuidePdfFileName;
+
+    if not SaveDialog.Execute then
+      exit;
+
+    FileNamePdf := SaveDialog.FileName;
+  finally
+    FreeAndNil(SaveDialog);
+  end;
+
+  EnsurePrinter;
+
+  Options := TdxPSPDFReportExportOptions.Create;
+  try
+    Options.Author := '';
+    Options.Creator := '';
+    Options.Keywords := '';
+    Options.Subject := '';
+    Options.Title := '';
+    Options.CompressStreams := true;
+    Options.DefaultFileName := FileNamePdf;
+    Options.OpenDocumentAfterExport := false;
+    Options.EmbedFonts := true;
+    Options.UseCIDFonts := true;
+    Options.UseJPEGCompression := true;
+
+    StartWait('Salvo il PDF...', true);
+    try
+      FPrinter.ExportToPDF(FileNamePdf, false, Options, FPrinterLink);
+    finally
+      StopWait;
+    end;
+  finally
+    FreeAndNil(Options);
+  end;
 end;
 
 procedure THelpForm.ButtonCloseClick(Sender: TObject);
