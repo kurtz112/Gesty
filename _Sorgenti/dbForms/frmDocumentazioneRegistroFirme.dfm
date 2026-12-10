@@ -17,14 +17,4 @@ inherited FormDocumentazioneRegistroFirme: TFormDocumentazioneRegistroFirme
   inherited popActions: TdxBarPopupMenu
     PixelsPerInch = 96
   end
-  object ActionList: TActionList
-    Images = dx.Immagini
-    Left = 288
-    Top = 64
-    object AggiornaStato: TAction
-      Caption = 'Aggiorna Stato'
-      ImageIndex = 1736
-      OnExecute = AggiornaStatoExecute
-    end
-  end
 end

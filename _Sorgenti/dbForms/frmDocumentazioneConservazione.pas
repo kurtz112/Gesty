@@ -38,10 +38,8 @@ uses
 type
   TFormDocumentazioneConservazione = class(TBaseForm)
     ActionList: TActionList;
-    VersaPacchetto: TAction;
     VerificaPendenti: TAction;
     procedure FormCreate(Sender: TObject);
-    procedure VersaPacchettoExecute(Sender: TObject);
     procedure VerificaPendentiExecute(Sender: TObject);
   protected
     procedure CreateDataModule; override;
@@ -53,6 +51,7 @@ type
 implementation
 
 uses
+  ConfigModule,
   dmDocumentazioneConservazione;
 
 {$R *.dfm}
@@ -74,19 +73,20 @@ begin
   inherited;
   Caption := 'Registro conservazione';
   ReportGroup := 'Conservazione';
-end;
 
-procedure TFormDocumentazioneConservazione.VersaPacchettoExecute(Sender: TObject);
-begin
-  inherited;
-  { TODO : Implementare: dmDocumentazioneConservazione.VersaPacchetto }
-  // dmDocumentazioneConservazione.VersaPacchetto(<ID_CONSERVAZIONE_PACCHETTO selezionato>);
-  // poi Aggiorna.Execute per ricaricare la griglia
+  // Il pulsante Verifica Pendenti e' collocato nella barra dell'elenco Pacchetti
+  // (patch LZ) e visibile solo all'amministratore.
+  VerificaPendenti.Visible := Config.zSystem.IsAdmin;
+  VerificaPendenti.Enabled := Config.zSystem.IsAdmin;
 end;
 
 procedure TFormDocumentazioneConservazione.VerificaPendentiExecute(Sender: TObject);
 begin
   inherited;
+  // Interroga il conservatore: riservato all'amministratore.
+  if not Config.zSystem.IsAdmin then
+    Exit;
+
   DocumentazioneConservazione.VerificaPendenti;
   Refresh;
 end;

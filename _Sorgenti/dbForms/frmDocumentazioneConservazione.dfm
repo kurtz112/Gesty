@@ -27,11 +27,6 @@ inherited FormDocumentazioneConservazione: TFormDocumentazioneConservazione
     Images = dx.Immagini
     Left = 288
     Top = 64
-    object VersaPacchetto: TAction
-      Caption = 'Versa Pacchetto'
-      ImageIndex = 1735
-      OnExecute = VersaPacchettoExecute
-    end
     object VerificaPendenti: TAction
       Caption = 'Verifica Pendenti'
       ImageIndex = 1734

@@ -48,6 +48,7 @@ type
 implementation
 
 uses
+  ConfigModule,
   dmDocumentazioneRegistroProtocollo;
 
 {$R *.dfm}
@@ -69,12 +70,19 @@ begin
   inherited;
   Caption := 'Registro protocollo';
   ReportGroup := 'RegistroProtocollo';
+
+  // Verifica Pendenti interroga il servizio di protocollo: collocato nella
+  // barra (patch LZ), solo amministratore.
+  VerificaPendenti.Visible := Config.zSystem.IsAdmin;
+  VerificaPendenti.Enabled := Config.zSystem.IsAdmin;
 end;
 
 procedure TFormDocumentazioneRegistroProtocollo.VerificaPendentiExecute(Sender: TObject);
 begin
   inherited;
-  { TODO : Implementare: DocumentazioneRegistroProtocollo.VerificaPendenti; }
+  if not Config.zSystem.IsAdmin then
+    Exit;
+
   DocumentazioneRegistroProtocollo.VerificaPendenti;
   Refresh;
 end;

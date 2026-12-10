@@ -48,6 +48,7 @@ type
 implementation
 
 uses
+  ConfigModule,
   dmDocumentazioneCruscotto;
 
 {$R *.dfm}
@@ -69,11 +70,19 @@ begin
   inherited;
   Caption := 'Cruscotto documentale';
   ReportGroup := 'CruscottoDocumentale';
+
+  // Verifica Pendenti interroga i servizi esterni (PEC, protocollo,
+  // conservazione): collocato nella barra (patch LZ), solo amministratore.
+  VerificaPendenti.Visible := Config.zSystem.IsAdmin;
+  VerificaPendenti.Enabled := Config.zSystem.IsAdmin;
 end;
 
 procedure TFormDocumentazioneCruscotto.VerificaPendentiExecute(Sender: TObject);
 begin
   inherited;
+  if not Config.zSystem.IsAdmin then
+    Exit;
+
   DocumentazioneCruscotto.VerificaPendenti;
   Refresh;
 end;

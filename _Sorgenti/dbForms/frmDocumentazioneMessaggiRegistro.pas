@@ -40,6 +40,7 @@ type
 implementation
 
 uses
+  ConfigModule,
   dmDocumentazioneMessaggiRegistro;
 
 {$R *.dfm}
@@ -58,13 +59,22 @@ end;
 
 procedure TFormDocumentazioneMessaggiRegistro.FormCreate(Sender: TObject);
 begin
-  Caption := 'MessaggiRegistro';
+  inherited;
+  Caption := 'Registro Messaggi PEC/Mail';
   ReportGroup := 'MessaggiRegistro';
+
+  // Verifica Ricevute interroga il servizio di posta: collocato nella barra
+  // (patch LZ), solo amministratore.
+  VerificaRicevute.Visible := Config.zSystem.IsAdmin;
+  VerificaRicevute.Enabled := Config.zSystem.IsAdmin;
 end;
 
 procedure TFormDocumentazioneMessaggiRegistro.VerificaRicevuteExecute(Sender: TObject);
 begin
   inherited;
+  if not Config.zSystem.IsAdmin then
+    Exit;
+
   DocumentazioneMessaggiRegistro.VerificaRicevute;
 end;
 

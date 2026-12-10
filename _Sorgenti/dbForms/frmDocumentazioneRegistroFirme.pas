@@ -37,9 +37,7 @@ uses
 type
   TFormDocumentazioneRegistroFirme = class(TBaseForm)
     ActionList: TActionList;
-    AggiornaStato: TAction;
     procedure FormCreate(Sender: TObject);
-    procedure AggiornaStatoExecute(Sender: TObject);
   protected
     procedure CreateDataModule; override;
     procedure DestroyDataModule; override;
@@ -69,14 +67,6 @@ begin
   inherited;
   Caption := 'Registro firme';
   ReportGroup := 'RegistroFirme';
-end;
-
-procedure TFormDocumentazioneRegistroFirme.AggiornaStatoExecute(Sender: TObject);
-begin
-  inherited;
-  { TODO : Implementare: DocumentazioneRegistroFirme.AggiornaStato }
-  // DocumentazioneRegistroFirme.AggiornaStato(<ID_FIRMA_REGISTRAZIONE selezionato>);
-  // poi Aggiorna.Execute per ricaricare la griglia
 end;
 
 end.
