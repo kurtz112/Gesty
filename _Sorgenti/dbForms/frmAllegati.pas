@@ -149,8 +149,11 @@ begin
 
   view := GetView('ElencoAllegatiRisorse');
 
+  // Difetto guide lotto 7 (2026-12-10): con la casella vuota si aggiungeva la
+  // condizione "Testo e' vuoto" e l'elenco mostrava solo i documenti senza testo;
+  // ora la casella vuota toglie il filtro e l'elenco torna intero.
   if edCerca.Text = '' then
-    view.AddFilterCondition('TESTO', foContains, null)
+    view.ClearFilter(False)
   else
     view.AddFilterCondition('TESTO', foContains, edCerca.Text);
 end;
