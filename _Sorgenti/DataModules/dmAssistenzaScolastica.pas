@@ -581,14 +581,23 @@ end;
 procedure TAssistenzaScolastica.ImpostaCostoOrario;
 var
   sp: TSP_AS_INTERVENTI_PARTE_ECONOMICA_SET_COSTO_ORARIO;
+  Params: TParams;
   proc: TBeforeShowParamsProc;
+  TipoInterventoScelto: string;
+  AnnoFormativoScelto: string;
 begin
 
+  // Il dialogo si costruisce da un elenco TParams, come in dmRisorse (generazione
+  // dell'autorizzazione di pagamento): il wrapper TSP_ serve solo a lanciare la procedura.
+  Params := TParams.Create(nil);
   sp := GetSP<TSP_AS_INTERVENTI_PARTE_ECONOMICA_SET_COSTO_ORARIO>;
   try
-    sp.TIPO_INTERVENTO := '';
-    sp.ANNO_FORMATIVO := '';
-    sp.COSTO_ORARIO := 0;
+    Params.CreateParam(ftString, 'TIPO_INTERVENTO', ptInputOutput);
+    Params.ParamByName('TIPO_INTERVENTO').Clear;
+    Params.CreateParam(ftString, 'ANNO_FORMATIVO', ptInputOutput);
+    Params.ParamByName('ANNO_FORMATIVO').Clear;
+    Params.CreateParam(ftFloat, 'COSTO_ORARIO', ptInputOutput);
+    Params.ParamByName('COSTO_ORARIO').AsFloat := 0;
 
     proc := procedure(zParamDialog: TzParamDialog)
       var
@@ -603,18 +612,36 @@ begin
         dx.InitLookup('', lk, lkAnniFormativi, lkAnniFormativiSrc, 'ANNO_FORMATIVO', 'ANNO_FORMATIVO');
         lkAnniFormativi.Active := true;
 
-        spin := zParamDialog.zDialog.zFormBuilder.ChangeControlType(ctSpin, 'COSTO_ORARIO', 'Costo Orario', 0) as TcxSpinEdit;
-        spin.ActiveProperties.ValueType := vtFloat;
-        spin.ActiveProperties.DisplayFormat := '€ ###,##0.00';
-        spin.ActiveProperties.EditFormat := '###,##0.00';
+        // il campo numerico lo crea gia' la libreria da un parametro ftFloat: si configura soltanto
+        if zParamDialog.GetEditor('COSTO_ORARIO') is TcxSpinEdit then
+        begin
+          spin := TcxSpinEdit(zParamDialog.GetEditor('COSTO_ORARIO'));
+          spin.Properties.ValueType := vtFloat;
+          spin.Properties.DisplayFormat := '€ ###,##0.00';
+          spin.Properties.EditFormat := '###,##0.00';
+        end;
 
         //
         zParamDialog.zDialog.Width := 240;
         zParamDialog.zDialog.Height := 170;
       end;
 
-    if not ShowParams('AssistenzaScolastica.ImpostaCostoOrario', sp, 'Costo Orario', false, proc, false, '') then
+    if not ShowParams('AssistenzaScolastica.ImpostaCostoOrario', Params, 'Costo Orario', proc) then
       exit;
+
+    TipoInterventoScelto := Params.ParamByName('TIPO_INTERVENTO').AsString;
+    AnnoFormativoScelto := Params.ParamByName('ANNO_FORMATIVO').AsString;
+
+    // con un campo vuoto la procedura non aggiorna nulla e l'operatore non lo sa
+    if TipoInterventoScelto.IsEmpty or AnnoFormativoScelto.IsEmpty then
+    begin
+      ConfirmOk('Indicare il tipo di intervento e l''anno formativo.');
+      exit;
+    end;
+
+    sp.TIPO_INTERVENTO := TipoInterventoScelto;
+    sp.ANNO_FORMATIVO := AnnoFormativoScelto;
+    sp.COSTO_ORARIO := Params.ParamByName('COSTO_ORARIO').AsFloat;
 
     StartWait;
     try
@@ -626,6 +653,7 @@ begin
     RefreshDataSets;
   finally
     FreeAndNil(sp);
+    FreeAndNil(Params);
   end;
 end;
 
