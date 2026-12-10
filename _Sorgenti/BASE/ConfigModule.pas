@@ -1251,10 +1251,13 @@ begin
   s := Database.ExecSQLScalar('SELECT USR_GET_EVENT_NAME() FROM RDB$DATABASE');
   FDEventAlerter.Names.Add(s);
   FDEventAlerter.Names.Add('SHUTDOWN');
-  FDEventAlerter.Names.Add('SHUTDOWN_' + CurrentUser);
+  // ZC 10.12.2026: nome dell'utente in maiuscolo (NomeEventoUtente). Gli
+  // eventi distinguono le maiuscole e prima si usava il nome come digitato
+  // nel login: chi entrava con "mrossi" non riceveva SHUTDOWN_MROSSI.
+  FDEventAlerter.Names.Add(NomeEventoUtente(EventoShutdownUtente, CurrentUser));
   // Fasce orarie 2026-09-18: annuncio di chi e' rimasto fuori fascia dopo
   // una modifica alla configurazione.
-  FDEventAlerter.Names.Add(EventoFasciaOraria + CurrentUser);
+  FDEventAlerter.Names.Add(NomeEventoUtente(EventoFasciaOraria, CurrentUser));
 
   FDEventAlerter.Names.Add('NOTIFICA');
   FDEventAlerter.Names.Add('REFRESH_SCHEDULER');
@@ -2828,9 +2831,10 @@ begin
     Exit;
   end;
 
-  isShutDown := SameText(AEventName, 'SHUTDOWN') or SameText(AEventName, 'SHUTDOWN_' + CurrentUser);
+  // ZC 10.12.2026: stessi nomi registrati in DatabaseAfterConnect
+  isShutDown := SameText(AEventName, 'SHUTDOWN') or SameText(AEventName, NomeEventoUtente(EventoShutdownUtente, CurrentUser));
   // Fasce orarie 2026-09-18
-  isFasciaOraria := SameText(AEventName, EventoFasciaOraria + CurrentUser);
+  isFasciaOraria := SameText(AEventName, NomeEventoUtente(EventoFasciaOraria, CurrentUser));
 
   if isShutDown or isFasciaOraria then
   begin
