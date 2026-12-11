@@ -463,8 +463,54 @@ function TWizNuovaRichiestaAttivazione.VerificaAllegati: boolean;
 var
   sp: TSP_richieste_Attiv_Verifica_Alleg;
   s: string;
+  TipoAllegato: TField;
+  Segnalibro: TBookmark;
+  SenzaTipo: boolean;
 begin
   result := True;
+
+  // Correzione guide 2026-12-11: l'importazione del file passa da OBJ_FILES_ADD e non da BeforePost,
+  // quindi un allegato importato e lasciato senza toccare la scheda restava senza tipo. Lo si controlla
+  // qui, che e' il punto in cui passano sia il cambio pagina sia la conferma.
+  if Allegati.Active then
+  begin
+    Allegati.CheckBrowseMode;
+    TipoAllegato := Allegati.FindField('TIPO_ALLEGATO');
+
+    if Assigned(TipoAllegato) then
+    begin
+      SenzaTipo := false;
+      Segnalibro := Allegati.GetBookmark;
+      Allegati.DisableControls;
+      try
+        Allegati.First;
+        while not Allegati.Eof do
+        begin
+          if Trim(TipoAllegato.AsString) = '' then
+          begin
+            SenzaTipo := True;
+            Break;
+          end;
+          Allegati.Next;
+        end;
+
+        // se manca il tipo si resta sul record da completare, altrimenti si torna dov'era
+        if not SenzaTipo then
+          if Allegati.BookmarkValid(Segnalibro) then
+            Allegati.GotoBookmark(Segnalibro);
+      finally
+        Allegati.EnableControls;
+        Allegati.FreeBookmark(Segnalibro);
+      end;
+
+      if SenzaTipo then
+      begin
+        ConfirmOk('Il tipo di allegato ' + #232 + ' obbligatorio: completare la scheda dell''allegato.');
+        result := false;
+        exit;
+      end;
+    end;
+  end;
 
   sp := TSP_richieste_Attiv_Verifica_Alleg.Create(WriteTrans);
   try
