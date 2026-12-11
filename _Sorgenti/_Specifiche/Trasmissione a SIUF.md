@@ -367,7 +367,7 @@ Il controllo non modifica lezioni e non invia nulla. Ogni difformità trovata la
 - **Allora** l'operazione si ferma con "Il registro dei controlli SIUF non si modifica e non si cancella: ogni cambiamento è una riga nuova."
 
 ## GESTY-SIU-021 Registro su disco delle chiamate a SIUF
-Ogni blocco spedito a SIUF lascia una traccia su disco nella cartella `<eseguibile>\logs\api\SIUF\<aaaa-mm-gg>\`, sia che SIUF lo accetti sia che lo rifiuti, e anche quando SIUF non risponde (rete, tempo scaduto). Per ogni blocco ci sono tre file, con l'ora, l'operazione `ImportaPresenze` e l'esito nel nome:
+Ogni blocco spedito a SIUF lascia una traccia su disco nella cartella `<eseguibile>\logs\<aaaa-mm-gg>\api\SIUF\`, sia che SIUF lo accetti sia che lo rifiuti, e anche quando SIUF non risponde (rete, tempo scaduto). Per ogni blocco ci sono tre file, con l'ora, l'operazione `ImportaPresenze` e l'esito nel nome:
 
 - la richiesta, scritta come JSON leggibile e non nel Base64 che parte davvero;
 - la risposta di SIUF;

@@ -57,7 +57,7 @@ La conclusione di un'edizione si conferma a GEFOS con il comando **Conferma conc
 Quando GEFOS rifiuta una richiesta, Gesty mostra il codice dell'errore, la spiegazione in italiano di cosa fare e il dettaglio inviato da GEFOS. Fra i codici spiegati ci sono quelli della conclusione anticipata (`DATA_COMUNICAZIONE_CONCLUSIONE_ANTECEDENTE_ULTIMA_GIORNATA`, `DATA_COMUNICAZIONE_CONCLUSIONE_ANTECEDENTE_INIZIO_EDIZIONE`) e quello della sede non valida (`DATI_GEOGRAFICI_SEDE_NON_VALIDI`). Un codice che Gesty non conosce si mostra comunque, con il dettaglio di GEFOS.
 
 ## GESTY-GEF-003 Registro su disco delle chiamate a GEFOS
-Ogni chiamata di Gesty a GEFOS, compresa la richiesta del token, lascia una traccia su disco nella cartella `<eseguibile>\logs\api\GEFOS\<aaaa-mm-gg>\`, sia che riesca sia che fallisca: per un rifiuto di GEFOS (errore HTTP) e anche quando la rete non risponde affatto. Per ogni chiamata ci sono tre file, con l'ora, il nome dell'operazione e l'esito nel nome:
+Ogni chiamata di Gesty a GEFOS, compresa la richiesta del token, lascia una traccia su disco nella cartella `<eseguibile>\logs\<aaaa-mm-gg>\api\GEFOS\`, sia che riesca sia che fallisca: per un rifiuto di GEFOS (errore HTTP) e anche quando la rete non risponde affatto. Per ogni chiamata ci sono tre file, con l'ora, il nome dell'operazione e l'esito nel nome:
 
 - la richiesta spedita;
 - la risposta ricevuta, anche quando è un PDF (attestato) o uno ZIP (attestati), copiata identica;
