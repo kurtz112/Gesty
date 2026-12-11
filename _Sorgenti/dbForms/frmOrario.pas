@@ -318,6 +318,11 @@ begin
   // come TzDbView: le personalizzazioni del calendario si impostano qui e non nel .dfm
   FrameScheduler.Scheduler.DateNavigator.ColCount := 1;
   FrameScheduler.Scheduler.OnClick := FrameSchedulerSchedulerClick;
+  // sfondo colorato nei giorni di chiusura delle sedi, un colore per sede
+  FrameScheduler.OnCaricaColoriGiorni := procedure(DalGiorno, AlGiorno: TDate)
+    begin
+      TGestyScheduler.ColoraChiusureSedi(FrameScheduler, Orario.ReadTrans, DalGiorno, AlGiorno);
+    end;
   FrameScheduler.Scheduler.OnDragDrop := FrameSchedulerSchedulerDragDrop;
   FrameScheduler.Scheduler.OnDragOver := FrameSchedulerSchedulerDragOver;
   FrameScheduler.AddToolbarButton(ApriGeneraCalendario).ButtonStyle := bsChecked;

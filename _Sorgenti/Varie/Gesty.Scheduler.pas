@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-10-21
+// Ultima modifica: 2026-12-11
 // ---------------------------------------------------------------------------
 unit Gesty.Scheduler;
 
@@ -30,7 +30,10 @@ uses
   System.Classes,
   System.Actions,
   Vcl.ActnList,
+  Vcl.Graphics,
   cxSchedulerDBStorage,
+  zFbDataSet,
+  zDbScheduler,
   zDbScheduler.Types,
   Gesty.Types,
   dmScheduler.Tools;
@@ -82,13 +85,19 @@ type
     class function EventoParams(const Params: TzSchedulerEventParams): TEventoParams; static;
     // Registrazione dei tipi; chiamata dalla initialization, ripetibile
     class procedure RegisterKinds; static;
+    // Colore di sfondo della sede nei giorni in cui e' chiusa (sempre lo stesso per la stessa sede)
+    class function ColoreSede(IdEnte, IdSede: Integer): TColor; static;
+    // Colora nel calendario i giorni di chiusura delle sedi fra DalGiorno e AlGiorno, un colore per sede;
+    // e' il gestore di OnCaricaColoriGiorni per i calendari che non hanno altro da aggiungere
+    class procedure ColoraChiusureSedi(Calendario: TzDbScheduler; Transazione: TzFbTransaction; DalGiorno, AlGiorno: TDate); static;
   end;
 
 implementation
 
 uses
   cxScheduler,
-  zDX;
+  zDX,
+  ConfigModule;
 
 type
   TGestySchedulerStorage = class(TInterfacedObject, IzSchedulerStorage)
@@ -229,6 +238,40 @@ begin
 
   if Assigned(SchedulerCopyPaste) then
     result := TGestySchedulerCopyPaste.Create(SchedulerCopyPaste);
+end;
+
+class function TGestyScheduler.ColoreSede(IdEnte, IdSede: Integer): TColor;
+const
+  // pastello, uno per sede (ambra, viola, verde, azzurro, rosa, acqua): scuri a sufficienza per vedersi, chiari per lasciare leggibile il testo
+  ColoriSedi: array [0 .. 5] of TColor = ($DAEEFA, $FEEDEE, $DEF3EA, $FBF1E6, $F0EAFB, $EEF5E1);
+begin
+  // il colore dipende dalla sede, non dal periodo: la stessa sede ha lo stesso colore a ogni mese
+  Result := ColoriSedi[(IdEnte + IdSede) mod Length(ColoriSedi)];
+end;
+
+class procedure TGestyScheduler.ColoraChiusureSedi(Calendario: TzDbScheduler; Transazione: TzFbTransaction; DalGiorno, AlGiorno: TDate);
+var
+  Query: TzFbDataSet;
+begin
+  Query := TzFbDataSet.Create(nil);
+  try
+    Query.Connection := Config.Database;
+    Query.Transaction := Transazione;
+    Query.SQL.Text := 'SELECT ENTI_SEDI_GIORNI_CHIUSURA.DATA_CHIUSURA, ENTI_SEDI_GIORNI_CHIUSURA.ID_ENTE, ENTI_SEDI_GIORNI_CHIUSURA.ID_SEDE ' +
+      'FROM ENTI_SEDI_GIORNI_CHIUSURA ' +
+      'WHERE ENTI_SEDI_GIORNI_CHIUSURA.DATA_CHIUSURA BETWEEN :DAL_GIORNO AND :AL_GIORNO';
+    Query.ParamByName('DAL_GIORNO').AsDate := DalGiorno;
+    Query.ParamByName('AL_GIORNO').AsDate := AlGiorno;
+    Query.Open;
+    while not Query.Eof do
+    begin
+      Calendario.ColoraGiorno(Query.FieldByName('DATA_CHIUSURA').AsDateTime,
+        ColoreSede(Query.FieldByName('ID_ENTE').AsInteger, Query.FieldByName('ID_SEDE').AsInteger));
+      Query.Next;
+    end;
+  finally
+    FreeAndNil(Query);
+  end;
 end;
 
 class function TGestyScheduler.Kinds(const TipoEventi: TSchedulerTipoEventi): TzSchedulerKinds;

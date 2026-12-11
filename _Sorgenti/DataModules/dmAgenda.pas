@@ -228,9 +228,6 @@ begin
 end;
 
 procedure TAgenda.CaricaColoriGiorni(Scheduler: TzDbScheduler; DalGiorno, AlGiorno: TDate);
-const
-  // pastello, uno per sede (ambra, viola, verde, azzurro, rosa, acqua): scuri a sufficienza per vedersi, chiari per lasciare leggibile il testo
-  ColoriSedi: array [0 .. 5] of TColor = ($DAEEFA, $FEEDEE, $DEF3EA, $FBF1E6, $F0EAFB, $EEF5E1);
 var
   Query: TzFbDataSet;
   GiorniChiusi: TDictionary<Integer, Boolean>;
@@ -248,8 +245,7 @@ begin
       while not Query.Eof do
       begin
         Giorno := Query.FieldByName('DATA_CHIUSURA').AsDateTime;
-        // il colore dipende dalla sede, non dal periodo: la stessa sede ha lo stesso colore a ogni mese
-        Scheduler.ColoraGiorno(Giorno, ColoriSedi[(Query.FieldByName('ID_ENTE').AsInteger + Query.FieldByName('ID_SEDE').AsInteger) mod Length(ColoriSedi)]);
+        Scheduler.ColoraGiorno(Giorno, TGestyScheduler.ColoreSede(Query.FieldByName('ID_ENTE').AsInteger, Query.FieldByName('ID_SEDE').AsInteger));
         GiorniChiusi.AddOrSetValue(Trunc(Giorno), True);
         Query.Next;
       end;
