@@ -86,6 +86,7 @@ procedure TNotifiche.AssegnaTicket;
 var
   DataSet: TzFbDataSet;
   idContatto: integer;
+  StatoRisposta: Variant;
 begin
   DataSet := GetDataSet('Front_Office_Contatti');
 
@@ -93,11 +94,17 @@ begin
     exit;
 
   idContatto := DataSet.FieldByName('ID_CONTATTO_FRONT_OFFICE').AsInteger;
+  // 2026-12-11: lo stato risposta del ticket che si riassegna va riportato sul nuovo ticket;
+  // lasciato al valore iniziale ("Non richiesta") portava il contatto in quello stato anche con ticket aperti
+  StatoRisposta := DataSet.FieldByName('STATO_RISPOSTA').Value;
 
   DataSet.Append;
   DataSet.FieldByName('ID_CONTATTO_FRONT_OFFICE').Value := idContatto;
   DataSet.FieldByName('ID_OPERATORE_SEGNALATORE').Value := Common.CurrentIdRisorsa;
   DataSet.FieldByName('DATA_ORA_ASSEGNAZIONE').AsDateTime := Now;
+
+  if not VarIsNull(StatoRisposta) then
+    DataSet.FieldByName('STATO_RISPOSTA').Value := StatoRisposta;
 
   dlgAssegnaTicket.DataSet := DataSet;
 
