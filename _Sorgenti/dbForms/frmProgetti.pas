@@ -49,8 +49,6 @@ type
     NuovoPianoPersonale: TAction;
     IscrizioneStudenti: TAction;
     NumerazioneRegistro: TAction;
-    AggiungiStudentiStage: TAction;
-    NuovaAziendaOspitante: TAction;
     MaterieGeneraIncarico: TAction;
     BudgetCopiaDaAltroProgetto: TAction;
     BudgetAggiungiRighe: TAction;
@@ -61,7 +59,6 @@ type
     Respingi: TAction;
     procedure AccettaOreResidueExecute(Sender: TObject);
     procedure RilevaOreIncaricoExecute(Sender: TObject);
-    procedure AggiungiStudentiStageExecute(Sender: TObject);
     procedure BudgetAggiungiRigheExecute(Sender: TObject);
     procedure BudgetCopiaDaAltroProgettoExecute(Sender: TObject);
     procedure CalendarioCorsiExecute(Sender: TObject);
@@ -72,7 +69,6 @@ type
     procedure MaterieGeneraIncaricoExecute(Sender: TObject);
     procedure ModificaEstensoreExecute(Sender: TObject);
     procedure NumerazioneRegistroExecute(Sender: TObject);
-    procedure NuovaAziendaOspitanteExecute(Sender: TObject);
     procedure NuovoPianoPersonaleExecute(Sender: TObject);
     procedure ProcediExecute(Sender: TObject);
     procedure RegistroStudentiExecute(Sender: TObject);
@@ -460,12 +456,6 @@ begin
   { TODO : Eliminare OLD_AfterCreateComponent}
 end;
 
-procedure TFormProgetti.AggiungiStudentiStageExecute(Sender: TObject);
-begin
-  inherited;
-  Progetti.AggiungiStudentiStage;
-end;
-
 procedure TFormProgetti.BudgetAggiungiRigheExecute(Sender: TObject);
 begin
   inherited;
@@ -482,22 +472,6 @@ procedure TFormProgetti.MaterieGeneraIncaricoExecute(Sender: TObject);
 begin
   inherited;
   Progetti.MaterieGeneraIncarico;
-end;
-
-procedure TFormProgetti.NuovaAziendaOspitanteExecute(Sender: TObject);
-var
-  id: integer;
-  view: TzDbView;
-begin
-  inherited;
-
-  id := Progetti.NuovaAziendaOspitante;
-
-  if id = -1 then
-    exit;
-
-  view := getView('Progetti_Formativi_Aziende');
-  view.ShowDbCard;
 end;
 
 procedure TFormProgetti.CalendarioCorsiExecute(Sender: TObject);

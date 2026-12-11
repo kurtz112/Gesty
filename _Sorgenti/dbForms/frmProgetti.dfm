@@ -54,16 +54,6 @@ inherited FormProgetti: TFormProgetti
       ImageIndex = 345
       OnExecute = NumerazioneRegistroExecute
     end
-    object AggiungiStudentiStage: TAction
-      Caption = 'Aggiungi Studenti'
-      ImageIndex = 1345
-      OnExecute = AggiungiStudentiStageExecute
-    end
-    object NuovaAziendaOspitante: TAction
-      Caption = 'Nuova Azienda Ospitante'
-      ImageIndex = 1913
-      OnExecute = NuovaAziendaOspitanteExecute
-    end
     object MaterieGeneraIncarico: TAction
       Caption = 'Genera Incarico'
       ImageIndex = 1498

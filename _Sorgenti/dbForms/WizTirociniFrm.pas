@@ -33,8 +33,6 @@ uses
 
 type
   TWizTirociniForm = class(TBaseWizard)
-    procedure AggiungiStudentiStageExecute(Sender: TObject);
-    procedure NuovaAziendaOspitanteExecute(Sender: TObject);
   private
   protected
     procedure CreateDataModule; override;
@@ -62,17 +60,6 @@ procedure TWizTirociniForm.DestroyDataModule;
 begin
   inherited;
   FreeAndNil(WizTirocini);
-end;
-
-procedure TWizTirociniForm.AggiungiStudentiStageExecute(Sender: TObject);
-begin
-  WizTirocini.AggiungiStudentiStage;
-end;
-
-procedure TWizTirociniForm.NuovaAziendaOspitanteExecute(Sender: TObject);
-begin
-  inherited;
-  WizTirocini.NuovaAziendaOspitante;
 end;
 
 end.

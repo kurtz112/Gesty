@@ -101,8 +101,6 @@ type
     procedure NuovoPianoPersonale;
     procedure IscrizioneStudenti;
     procedure NumerazioneRegistro;
-    procedure AggiungiStudentiStage;
-    function NuovaAziendaOspitante: integer;
     procedure MaterieGeneraIncarico;
 
     procedure BudgetCopiaDaAltroProgetto;
@@ -1002,77 +1000,6 @@ begin
   Studenti := GetDataSet('Studenti_Progetti');
   if assigned(Studenti) then
     Studenti.Reopen(true);
-end;
-
-procedure TProgetti.AggiungiStudentiStage;
-var
-  idProgettoFormativo: integer;
-  Id_Azienda_Ospitante: integer;
-  Progetti_Formativi, Aziende_Ospitanti, Studenti: TzFbDataSet;
-  sp: TSP_PROGETTI_FORMATIVI_ADD_STUDENTE;
-begin
-  Progetti_Formativi := GetDataSet('Progetti_Formativi');
-  Aziende_Ospitanti := GetDataSet('Progetti_Formativi_Aziende');
-
-  if not assigned(Progetti_Formativi) or Progetti_Formativi.IsEmpty then
-    exit;
-
-  if not assigned(Aziende_Ospitanti) or Aziende_Ospitanti.IsEmpty then
-    exit;
-
-  idProgettoFormativo := Progetti_Formativi.FieldByName('ID_PROGETTO_FORMATIVO').AsInteger;
-  Id_Azienda_Ospitante := Aziende_Ospitanti.FieldByName('ID_AZIENDA_OSPITANTE').AsInteger;
-
-  sp := TSP_PROGETTI_FORMATIVI_ADD_STUDENTE.create(WriteTrans);
-  try
-    lkStudentiStage.RevertSQL(false);
-    lkStudentiStage.ParamByName('ID_PROGETTO_FORMATIVO').AsInteger := idProgettoFormativo;
-    lkStudentiStage.ParamByName('ID_AZIENDA_OSPITANTE').AsInteger := Id_Azienda_Ospitante;
-
-    lkStudentiStage.Active := true;
-    try
-      dlgStudentiStage.Execute(
-        procedure
-        begin
-          sp.Id_Progetto_Formativo := idProgettoFormativo;
-          sp.Id_Azienda_Ospitante := Id_Azienda_Ospitante;
-          sp.Id_Studente := lkStudentiStage.FieldByName('ID_STUDENTE').AsInteger;
-          sp.ExecuteAndCommit;
-        end)
-    finally
-      lkStudentiStage.Active := false;
-    end;
-
-  finally
-    FreeAndNil(sp);
-  end;
-
-  Studenti := GetDataSet('Studenti_Stage');
-  if assigned(Studenti) then
-    Studenti.Reopen(true);
-end;
-
-function TProgetti.NuovaAziendaOspitante: integer;
-var
-  DataSet: TzFbDataSet;
-begin
-  result := -1;
-
-  DataSet := GetDataSet('Progetti_Formativi');
-  if DataSet.IsEmpty then
-  begin
-    ConfirmOk('Nessun progetto formativo selezionato.');
-    exit;
-  end;
-
-  result := InserisciNuovaAziendaOspitante;
-
-  if result <> -1 then
-  begin
-    DataSet := GetDataSet('Progetti_Formativi_Aziende');
-    DataSet.Append;
-    DataSet.FieldByName('ID_AZIENDA_OSPITANTE').AsInteger := result;
-  end;
 end;
 
 procedure TProgetti.BudgetCopiaDaAltroProgetto;

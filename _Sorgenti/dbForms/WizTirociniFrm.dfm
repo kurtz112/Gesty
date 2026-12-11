@@ -28,16 +28,6 @@ inherited WizTirociniForm: TWizTirociniForm
   inherited ActionList: TActionList
     Images = dx.Immagini
     Left = 216
-    object AggiungiStudentiStage: TAction
-      Caption = 'Aggiungi Studenti'
-      ImageIndex = 1345
-      OnExecute = AggiungiStudentiStageExecute
-    end
-    object NuovaAziendaOspitante: TAction
-      Caption = 'Nuova Azienda Ospitante'
-      ImageIndex = 1913
-      OnExecute = NuovaAziendaOspitanteExecute
-    end
   end
   inherited BasePopup: TdxBarPopupMenu
     PixelsPerInch = 96
