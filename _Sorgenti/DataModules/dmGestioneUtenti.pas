@@ -359,7 +359,9 @@ begin
   if utenti.IsEmpty then
     exit;
 
-  if utenti.FieldByName('').IsNull then
+  // Correzione guide 2026-12-11: il campo aveva nome vuoto e la funzione falliva con
+  // "Campo '' non trovato" invece di mostrare il messaggio
+  if utenti.FieldByName('ID_ANAGRAFICA').IsNull then
   begin
     ConfirmOk('Id Anagrafica non valorizzato.');
     exit;

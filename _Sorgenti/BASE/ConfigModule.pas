@@ -1487,7 +1487,7 @@ var
   sp: TSP_ZZ_SHUTDOWN;
 begin
 
-  if not ConfirmYesNo('Inviare il messaggio di shutdown a tuttti gli utenti?') then
+  if not ConfirmYesNo('Inviare il messaggio di shutdown a tutti gli utenti?') then
     Exit;
 
   if not ConfirmYesNo('Attenzione! Si sta forzando la chiusura dell''applicazione per tutti gli utenti. Continuare?', mtWarning) then

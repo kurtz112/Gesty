@@ -74,7 +74,6 @@ object FormPrenotaAulaDaAgenda: TFormPrenotaAulaDaAgenda
       ParentShowHint = False
       ShowHint = True
       TabOrder = 4
-      OnDblClick = viewRisultatiDblClick
       ToolActions = <>
       ToolFilters = <>
     end
@@ -197,7 +196,6 @@ object FormPrenotaAulaDaAgenda: TFormPrenotaAulaDaAgenda
       ShowHint = True
       TabOrder = 14
       Visible = False
-      OnDblClick = viewRisultatiDblClick
       ToolActions = <>
       ToolFilters = <>
     end

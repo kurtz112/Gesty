@@ -107,6 +107,7 @@ type
     FuoriSede: TzFbDataSet;
     cardFuoriSede: TzDbCardDlg;
     procedure cardPrenotazioneAuleInitDialog(Dialog: TzDbCardForm);
+    procedure PrenotazioneAulePostError(DataSet: TDataSet; E: EDatabaseError; var Action: TDataAction);
     procedure DataModuleCreate(Sender: TObject);
     procedure InviaMailAutorizzazioneAulaExecute(Sender: TObject);
     procedure RilevamentoOreAfterCreateFields(DataSet: TDataSet);
@@ -244,6 +245,19 @@ begin
   ActionList.Images := dx.Immagini;
   dxSaveFileDialog.InitialDir := Config.CartellaPersonaleUtenteCorrente;
   // dxSaveFileDialog.FilterIndex :=
+  PrenotazioneAule.OnPostError := PrenotazioneAulePostError;
+end;
+
+// Correzione guide 2026-12-11: se un collega ha gia' preso l'aula con la stessa ora di inizio, l'indice univoco
+// UNQ1_AULE_PRENOTAZIONI rifiuta il salvataggio con un messaggio tecnico (nome dell'indice, trigger, valori).
+// Si mostra lo stesso messaggio chiaro che il controllo delle sovrapposizioni
+// (AULA_VERIFICA_SOVRAPPOSIZIONE) da' quando l'inizio e' diverso. Gli altri errori passano com'erano
+procedure TSchedulerTools.PrenotazioneAulePostError(DataSet: TDataSet; E: EDatabaseError; var Action: TDataAction);
+begin
+  if Pos('UNQ1_AULE_PRENOTAZIONI', UpperCase(E.Message)) > 0 then
+    raise Exception.CreateFmt('Risulta un''altra prenotazione per l''aula.%sAula: %s%sData: %s%sOra di inizio: %s', [sLineBreak, DataSet.FieldByName('AULA').AsString, sLineBreak, FormatDateTime('dd/mm/yyyy', DataSet.FieldByName('DATA_PRENOTAZIONE').AsDateTime), sLineBreak, FormatDateTime('hh:nn', DataSet.FieldByName('ORA_INIZIO').AsDateTime)]);
+
+  Action := daFail;
 end;
 
 /// ///////////////////////////////////////////////////////////////

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-10-21
+// Ultima modifica: 2026-12-11
 // ---------------------------------------------------------------------------
 unit frmPrenotaAulaDaAgenda;
 
@@ -119,11 +119,12 @@ type
     procedure PrenotaExecute(Sender: TObject);
     procedure PrenotaUpdate(Sender: TObject);
     procedure ChiudiExecute(Sender: TObject);
-    procedure viewRisultatiDblClick(Sender: TObject);
+    procedure viewRisultatiShowCard(Sender: TObject; Inserting: Boolean);
     procedure edAulaKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
   private
     FPrenotato: boolean;
     function Risultati: TzFbDataSet;
+    procedure RicercaAuleLibere(MostraEsito: boolean);
   public
     // Apre la finestra sul modo richiesto, con data e ore di partenza (dalla
     // selezione del calendario) e la fascia lavorativa per il modo B.
@@ -189,9 +190,13 @@ begin
 
   viewAuleLibere.zSystem := Config.zSystem;
   viewAuleLibere.zDataSet := Agenda.AuleLibere;
+  // Correzione guide 2026-12-11: il doppio clic su una riga prenota. Prima il gestore stava sul
+  // pannello della vista e non sulla griglia, quindi il doppio clic apriva la scheda di consultazione
+  viewAuleLibere.OnShowCard := viewRisultatiShowCard;
 
   viewSlotLiberiAula.zSystem := Config.zSystem;
   viewSlotLiberiAula.zDataSet := Agenda.SlotLiberiAula;
+  viewSlotLiberiAula.OnShowCard := viewRisultatiShowCard;
 
   Agenda.ElencoAule.Active := true;
   dx.InitLookup('', edAula, Agenda.ElencoAule, Agenda.GetDataSource(Agenda.ElencoAule), 'AULA', 'AULA');
@@ -210,6 +215,15 @@ begin
 end;
 
 procedure TFormPrenotaAulaDaAgenda.CercaAuleLibereExecute(Sender: TObject);
+begin
+  RicercaAuleLibere(true);
+end;
+
+// MostraEsito falso dopo una prenotazione riuscita: la ricerca si ripete per aggiornare l'elenco, ma
+// l'orario appena preso e' ormai un impegno della persona e l'elenco resta vuoto per questo motivo.
+// Correzione guide 2026-12-11: il messaggio "ha gia' un impegno" compariva subito dopo la prenotazione
+// e faceva pensare a un errore
+procedure TFormPrenotaAulaDaAgenda.RicercaAuleLibere(MostraEsito: boolean);
 var
   Data: TDate;
   DalleOre, AlleOre: TTime;
@@ -234,9 +248,9 @@ begin
 
   // la ricerca esclude gli orari in cui la persona e' impegnata: un elenco
   // vuoto senza spiegazione farebbe pensare che non ci siano aule
-  if Agenda.AuleLibere.IsEmpty then
+  if MostraEsito and Agenda.AuleLibere.IsEmpty then
     if not Agenda.PersonaLibera(Data, DalleOre, AlleOre) then
-      ConfirmOk('In questo orario hai gia'' un impegno in agenda: nessuna aula proposta.')
+      ConfirmOk('In questo orario ha già un impegno in agenda: nessuna aula proposta.')
     else
       ConfirmOk('Nessuna aula libera in questo orario.');
 end;
@@ -271,7 +285,7 @@ begin
   Agenda.CercaSlotLiberiAula(Aula, edDalGiorno.Date, edAlGiorno.Date, TimeOf(edDalleOreAula.Time), TimeOf(edAlleOreAula.Time), edDurata.Value, edPasso.Value, chkFineSettimana.Checked);
 
   if Agenda.SlotLiberiAula.IsEmpty then
-    ConfirmOk('Nessun orario in cui siano liberi sia l''aula sia tu.');
+    ConfirmOk('Nessun orario in cui risultino liberi sia l''aula sia chi prenota.');
 end;
 
 procedure TFormPrenotaAulaDaAgenda.PrenotaExecute(Sender: TObject);
@@ -284,11 +298,11 @@ begin
   FPrenotato := true;
 
   if PrenotazioniAccese then
-    ConfirmOk('Nell''agenda e'' stata attivata la visualizzazione delle prenotazioni aule, per mostrare quella appena fatta.');
+    ConfirmOk('Nell''agenda è stata attivata la visualizzazione delle prenotazioni aule, per mostrare quella appena fatta.');
 
   // si ripete la ricerca: l'orario appena preso sparisce dall'elenco
   if dxLayoutGroupModi.ItemIndex = 0 then
-    CercaAuleLibere.Execute
+    RicercaAuleLibere(false)
   else
     CercaOrariAula.Execute;
 end;
@@ -303,9 +317,12 @@ begin
   Close;
 end;
 
-procedure TFormPrenotaAulaDaAgenda.viewRisultatiDblClick(Sender: TObject);
+procedure TFormPrenotaAulaDaAgenda.viewRisultatiShowCard(Sender: TObject; Inserting: Boolean);
 begin
-  Prenota.Execute;
+  // il doppio clic sulla riga (e i comandi Modifica della vista) prenotano l'aula o l'orario scelto;
+  // gli elenchi non si inseriscono a mano
+  if not Inserting then
+    Prenota.Execute;
 end;
 
 procedure TFormPrenotaAulaDaAgenda.edAulaKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
