@@ -250,7 +250,7 @@ begin
         if not(OraInizio.IsNull or OraFine.IsNull) then
           if OraInizio.Value >= OraFine.Value then
             if OraFine.Value <> EncodeTime(0, 0, 0, 0) then
-              raise exception.Create('Intevallo orario non valido.');
+              raise exception.Create('Intervallo orario non valido.');
 
         if OraInizio.IsNull or OraFine.IsNull then
           Ore.Clear

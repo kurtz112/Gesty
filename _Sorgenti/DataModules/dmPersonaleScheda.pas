@@ -365,7 +365,7 @@ begin
       begin
         if not(OraInizio.IsNull or OraFine.IsNull) then
           if OraInizio.Value >= OraFine.Value then
-            raise exception.Create('Intevallo orario non valido.');
+            raise exception.Create('Intervallo orario non valido.');
 
         if OraInizio.IsNull or OraFine.IsNull then
           Ore.Clear
@@ -713,7 +713,7 @@ begin
   if presenze.count = 0 then
     exit;
 
-  if not ConfirmYesNo('Si desidere generare i rilevamenti per le presenze selezionate?') then
+  if not ConfirmYesNo('Si desidera generare i rilevamenti per le presenze selezionate?') then
     exit;
 
   OreLibere := getDataSet('Personale_Presenze_Libere');
