@@ -302,9 +302,8 @@ begin
         FuoriSede.FieldByName('ALLE_ORE').AsDateTime := params.OraFine;
       end;
 
-    if params.ReadOnly then
-      // Mantis #197 - 2026-09-30: era cardScadenze, la scheda sbagliata
-      cardFuoriSede.ReadOnly := true;
+    // Mantis #197 - 2026-09-30: era cardScadenze, la scheda sbagliata
+    cardFuoriSede.ReadOnly := params.ReadOnly;
 
     result := cardFuoriSede.Execute;
   finally
@@ -333,8 +332,7 @@ begin
         Agenda.FieldByName('ORA_FINE').AsDateTime := params.OraFine;
       end;
 
-    if params.ReadOnly then
-      cardAgenda.ReadOnly := true;
+    cardAgenda.ReadOnly := params.ReadOnly;
 
     result := cardAgenda.Execute;
   finally
@@ -385,8 +383,8 @@ begin
           Orario.FieldByName(params.FieldName5).Value := params.Value5;
       end;
 
-    if params.ReadOnly then
-      cardOrario.ReadOnly := true;
+    // 2026-12-11: il valore si imposta sempre, altrimenti la sola lettura restava per le aperture successive
+    cardOrario.ReadOnly := params.ReadOnly;
 
     result := cardOrario.Execute;
   finally
@@ -418,8 +416,7 @@ begin
           PrenotazioneAule.FieldByName('AULA').Value := params.Aula;
       end;
 
-    if params.ReadOnly then
-      cardPrenotazioneAule.ReadOnly := true;
+    cardPrenotazioneAule.ReadOnly := params.ReadOnly;
 
     result := cardPrenotazioneAule.Execute;
   finally
@@ -563,8 +560,7 @@ begin
           Riunioni.FieldByName('AULA').Value := params.Aula;
       end;
 
-    if params.ReadOnly then
-      cardRiunioni.ReadOnly := true;
+    cardRiunioni.ReadOnly := params.ReadOnly;
 
     result := cardRiunioni.Execute;
   finally
@@ -606,8 +602,7 @@ begin
         Scadenze.FieldByName('DATA_SCADENZA').AsDateTime := params.Data;
       end;
 
-    if params.ReadOnly then
-      cardScadenze.ReadOnly := true;
+    cardScadenze.ReadOnly := params.ReadOnly;
 
     result := cardScadenze.Execute;
   finally
@@ -1257,7 +1252,7 @@ begin
       begin
         if not(OraInizio.IsNull or OraFine.IsNull) then
           if OraInizio.Value >= OraFine.Value then
-            raise exception.Create('Intevallo orario non valido.');
+            raise exception.Create('Intervallo orario non valido.');
 
         if OraInizio.IsNull or OraFine.IsNull then
           Ore.Clear
@@ -1467,16 +1462,31 @@ begin
       // "Privato" = "Falso"
       // "Riservatezza" = "Normale"
 
+      // 2026-12-11: la riga ha le 22 colonne dell'intestazione (prima ne aveva 9, copiate dall'esportazione
+      // per Google Calendar); i campi che il calendario non conosce restano vuoti
       result := '';
-      result := result + AnsiQuotedStr(event.Caption, '"') + ',';
-      result := result + FormatDateTime('dd/mm/yyyy', event.Start) + ',';
-      result := result + FormatDateTime('hh:nn', event.Start) + ',';
-      result := result + FormatDateTime('dd/mm/yyyy', event.Finish) + ',';
-      result := result + FormatDateTime('hh:nn', event.Finish) + ',';
-      result := result + 'false' + ','; // AllDayEvent
-      result := result + AnsiQuotedStr(event.Message, '"') + ',';
-      result := result + AnsiQuotedStr(varTostr(event.ResourceID), '"') + ',';
-      result := result + 'false' + sLineBreak; // Private
+      result := result + AnsiQuotedStr(event.Caption, '"') + ','; // Oggetto
+      result := result + FormatDateTime('dd/mm/yyyy', event.Start) + ','; // Data inizio
+      result := result + FormatDateTime('hh:nn:ss', event.Start) + ','; // Ora inizio
+      result := result + FormatDateTime('dd/mm/yyyy', event.Finish) + ','; // Data fine
+      result := result + FormatDateTime('hh:nn:ss', event.Finish) + ','; // Ora fine
+      result := result + '"Falso",'; // Giornata intera
+      result := result + '"Falso",'; // Promemoria attivato/disattivato
+      result := result + ','; // Data promemoria
+      result := result + ','; // Ora promemoria
+      result := result + ','; // Organizzatore riunione
+      result := result + ','; // Partecipanti necessari
+      result := result + ','; // Partecipanti facoltativi
+      result := result + ','; // Risorse riunione
+      result := result + ','; // Categorie
+      result := result + ','; // Dati fatturazione
+      result := result + AnsiQuotedStr(event.Message, '"') + ','; // Descrizione
+      result := result + ','; // Indennita' trasferta
+      result := result + ','; // Luogo
+      result := result + '"2",'; // Mostra ora come
+      result := result + '"Normale",'; // Priorita'
+      result := result + '"Falso",'; // Privato
+      result := result + '"Normale"' + sLineBreak; // Riservatezza
     end;
 
   ExportScheduler(Scheduler, FileName, header, exportFunc);
