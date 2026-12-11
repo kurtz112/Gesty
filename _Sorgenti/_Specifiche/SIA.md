@@ -1,8 +1,8 @@
 ---
 area: SIA
 progetto: Gesty
-aggiornato: 2026-11-30
-rilascio: Ticket_Gesty/372 - [EMAIL ESTERNA] Ticket 368/001
+aggiornato: 2026-12-11
+rilascio: Ticket_Gesty/389 - SIA Importo Intervento Modificabile/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -19,11 +19,11 @@ carattere_titoli: "Calibri Light"
 
 # SIA - Servizio Inclusione Adulti
 
-Questa specifica descrive i macrogruppi del modulo SIA, i filtri sulla barra di Interventi, Finanziamenti e Riepilogo fatture, il macrogruppo proposto dall'assistente sociale, la coerenza di macrogruppo fra intervento e coperture, la scelta del finanziamento di una copertura e il colore dei macrogruppi, i trasferimenti fra quote, il consuntivo delle coperture e il riepilogo dei residui per comune (modulo LZ `SIA_ServizioInclusioneAdulti`, form `TFormSIA_ServizioInclusioneAdulti`). Il resto del modulo (fatture, rendicontazione) si aggiunge quando un lavoro lo toccherà.
+Questa specifica descrive i macrogruppi del modulo SIA, i filtri sulla barra di Interventi, Finanziamenti e Riepilogo fatture, il macrogruppo proposto dall'assistente sociale, la coerenza di macrogruppo fra intervento e coperture, la scelta del finanziamento di una copertura e il colore dei macrogruppi, l'importo nominale dell'intervento, i trasferimenti fra quote, il consuntivo delle coperture e il riepilogo dei residui per comune (modulo LZ `SIA_ServizioInclusioneAdulti`, form `TFormSIA_ServizioInclusioneAdulti`). Il resto del modulo (fatture, rendicontazione) si aggiunge quando un lavoro lo toccherà.
 
 **Fuori da questa specifica:** la coerenza fra comune dell'intervento e comune del finanziamento non è un vincolo: la decisione aspetta la risposta del cliente sui voucher di gruppo, e intanto il riepilogo dei residui la segnala come anomalia (GESTY-SIA-019). Vedi `OUT\20261106-macrogruppi-e-residui-sia-codebri`.
 
-**Origine.** Scritta il 2026-11-06 per il rilascio dei macrogruppi, riconsegnata il 2026-11-08 con il rilascio 003, che riprende senza modifiche il 001 scartato perché prematuro. La migrazione è stata provata su una copia di produzione di CODEBRI. Il 2026-11-23, con il rilascio 006, si aggiungono i requisiti GESTY-SIA-008..013 sulla richiesta del cliente dello stesso giorno: ogni intervento è coperto solo dalla quota Comuni o solo dalla quota Equipe, e il macrogruppo si ricava dall'assistente sociale. Il 2026-11-28, con il rilascio 009 (che sostituisce il 008, mai sigillato), si aggiungono i requisiti GESTY-SIA-014..020 sulle risposte del cliente del 27/11 alla proposta dell'08/11: trasferimenti fra quote, consuntivo calcolato e bloccabile, residuo sul disponibile, riepilogo dei residui per comune e migrazione dei trasferimenti 2026 di CODEBRI. Il 2026-11-30, con il rilascio `Ticket_Gesty/372 - [EMAIL ESTERNA] Ticket 368/001` (🎫 #372), si aggiungono GESTY-SIA-021 e 022: la utente confondeva le quote Comuni con quelle Equipe, che hanno descrizioni quasi uguali.
+**Origine.** Scritta il 2026-11-06 per il rilascio dei macrogruppi, riconsegnata il 2026-11-08 con il rilascio 003, che riprende senza modifiche il 001 scartato perché prematuro. La migrazione è stata provata su una copia di produzione di CODEBRI. Il 2026-11-23, con il rilascio 006, si aggiungono i requisiti GESTY-SIA-008..013 sulla richiesta del cliente dello stesso giorno: ogni intervento è coperto solo dalla quota Comuni o solo dalla quota Equipe, e il macrogruppo si ricava dall'assistente sociale. Il 2026-11-28, con il rilascio 009 (che sostituisce il 008, mai sigillato), si aggiungono i requisiti GESTY-SIA-014..020 sulle risposte del cliente del 27/11 alla proposta dell'08/11: trasferimenti fra quote, consuntivo calcolato e bloccabile, residuo sul disponibile, riepilogo dei residui per comune e migrazione dei trasferimenti 2026 di CODEBRI. Il 2026-11-30, con il rilascio `Ticket_Gesty/372 - [EMAIL ESTERNA] Ticket 368/001` (🎫 #372), si aggiungono GESTY-SIA-021 e 022: la utente confondeva le quote Comuni con quelle Equipe, che hanno descrizioni quasi uguali. L'11 dicembre 2026, con il rilascio `Ticket_Gesty/389 - SIA Importo Intervento Modificabile/001` (🎫 #389), si aggiunge GESTY-SIA-023: l'importo nominale dell'intervento si può correggere a mano, come già previsto dal 🎫 #122 ma rimasto bloccato nella scheda.
 
 ## GESTY-SIA-001 I macrogruppi stanno in una tabella
 I macrogruppi sono le righe di `SIA_MACROGRUPPI`: codice, descrizione, quota percentuale (solo informativa, nessun calcolo la usa), ordine, predefinito, colore (GESTY-SIA-022) e note. Il cliente ne aggiunge altri dalla voce «Macrogruppi» di «Tabelle SIA», senza modifiche al programma. Le righe iniziali sono `EQUIPE` (30%) e `COMUNI` (70%).
@@ -207,3 +207,21 @@ Ogni macrogruppo ha un colore (`SIA_MACROGRUPPI.COLORE`), scelto nella scheda de
 - **Dato** l'intervento 98197 con una copertura sulla quota Comuni di Cesano e una sulla quota Equipe di Cesano Maderno
 - **Quando** si apre la linguetta Coperture
 - **Allora** la prima riga ha il riquadro verde e la seconda quello arancione
+
+## GESTY-SIA-023 L'importo nominale dell'intervento si può correggere a mano
+Nella scheda dell'intervento i campi «Imp. Nomin. Iva Esclusa» e «Imp. Nomin. Iva Inclusa» partono dal calcolo automatico (tariffa oraria vigente alla data di inizio x ore totali) e si possono sovrascrivere: serve per allineare l'importo alla fattura o per un costo che non nasce da ore x tariffa. I due importi si correggono in modo indipendente. Un valore diverso dal calcolato viene conservato (`IMPORTO_NOMINALE_IVA_INCLUSA_FORZATO`, `IMPORTO_NOMINALE_IVA_ESCLUSA_FORZATO`); un valore uguale al calcolato, o il campo svuotato, riporta il calcolo automatico. La correzione si azzera se cambiano le ore totali, la tipologia, la data di inizio o la cooperativa (da esente IVA a non esente o viceversa), perché si riferirebbe a un preventivo diverso. Residuo, percentuale e stato delle coperture usano l'importo corretto. Duplicando un intervento gli importi ripartono dal calcolato. Le tariffe orarie restano di sola lettura. Introdotto dal 🎫 #122 (database e trigger); la scheda lo permette dal 🎫 #389.
+
+### Scenario: importo corretto a mano
+- **Dato** un intervento con 28 ore e tariffa IVA esclusa 24,29 (importo calcolato 680,12)
+- **Quando** si scrive 680,00 nell'importo IVA esclusa e si salva
+- **Allora** riaprendo l'intervento l'importo è 680,00 e la copertura calcola il residuo su 680,00
+
+### Scenario: importo riportato al calcolo
+- **Dato** un intervento con importo IVA esclusa corretto a 680,00
+- **Quando** si scrive 680,12 (uguale al calcolato) o si svuota il campo e si salva
+- **Allora** l'importo torna automatico e la correzione non è più registrata
+
+### Scenario: cambio delle ore dopo la correzione
+- **Dato** un intervento con importo corretto a mano
+- **Quando** si cambiano le ore totali e si salva
+- **Allora** la correzione si azzera e l'importo è quello calcolato sulle nuove ore
