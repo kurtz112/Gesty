@@ -164,6 +164,10 @@ begin
 
   if HourOf(LastOraFine) >= 23 then
     LastOraFine := EncodeTime(07, 00, 00, 00);
+
+  // 2026-12-11: il rilevamento si salva anche senza incarico valido, ma l'operatore ne e' avvisato
+  if Assigned(DataSet.FindField('ID_INCARICO')) and DataSet.FieldByName('ID_INCARICO').IsNull then
+    ConfirmOk('Attenzione: il rilevamento e'' stato salvato senza un incarico valido, quindi le ore non sono imputate a nessun incarico.');
 end;
 
 procedure TRilevamentoOre.RilevamentoOreNewRecord(DataSet: TDataSet);

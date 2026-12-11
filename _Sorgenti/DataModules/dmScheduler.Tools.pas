@@ -1351,6 +1351,11 @@ procedure TSchedulerTools.RilevamentoOreBeforePost(DataSet: TDataSet);
 begin
   SiMain.EnterMethod(Self, 'RilevamentoOreBeforePost');
   inherited;
+
+  // 2026-12-11: il rilevamento si salva anche senza incarico valido, ma l'operatore ne e' avvisato
+  if Assigned(DataSet.FindField('ID_INCARICO')) and DataSet.FieldByName('ID_INCARICO').IsNull then
+    ConfirmOk('Attenzione: il rilevamento viene salvato senza un incarico valido, quindi le ore non sono imputate a nessun incarico.');
+
   SiMain.LeaveMethod(Self, 'RilevamentoOreBeforePost');
 end;
 
