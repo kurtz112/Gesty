@@ -215,17 +215,13 @@ begin
 
   edRichiedente.EditValue := Common.CurrentIdRisorsa;
 
+  // Correzione guide 2026-12-11: il testo di prova del riepilogo non deve restare nella pagina finale
+  memoRiepilogo.Clear;
+
   ActiveControl := edCodiceFiscale;
 
-  if DebugHook <> 0 then
-    if Config.zSystem.IsAdmin then
-    begin
-      edCodiceFiscale.EditValue := 'ZBRLCU71B11L872Z';
-      edPartitaIVA.EditValue := '01675770034';
-      edRichiedente.EditValue := 12;
-
-      memoEsigenza.Lines.Text := 'Esigenza';
-    end;
+  // Correzione guide 2026-12-11: tolto il blocco che sotto DebugHook precompilava un codice fiscale e una
+  // partita IVA reali (dati personali non devono stare nel sorgente)
 
   dx.SetEditability(edRichiedente, edRequired);
 end;
@@ -291,6 +287,12 @@ var
   oid: Integer;
 begin
   inherited;
+
+  // Correzione guide 2026-12-11: un file non PDF arrivava al database e dava il messaggio tecnico
+  // "validation error for variable FILE_TYPE"; ora si rifiuta prima dell'importazione
+  if not SameText(ExtractFileExt(FileName), '.pdf') then
+    raise Exception.Create('Sono ammessi solo file PDF.');
+
   oid := GetOid(Sender.DataSet, viewerAllegati.FieldNameOID);
   idFile := ImportObjFile(oid, Sender.DataSet, FileName, nil, false);
   WizNuovaRichiestaAttivazione.SetTipoAllegatoRequired;
@@ -354,8 +356,13 @@ begin
     else
       if Wizard.ActivePage = pageAllegati then
       begin
+        // Correzione guide 2026-12-11: ANewPage e' un parametro per valore, assegnarlo non fermava il
+        // passaggio: la pagina finale si apriva lo stesso con il riepilogo vuoto
         if not WizNuovaRichiestaAttivazione.VerificaAllegati then
+        begin
+          AAllow := False;
           ANewPage := pageAllegati;
+        end;
       end;
   end;
 

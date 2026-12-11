@@ -47,7 +47,10 @@ type
   private
   private
     FIdAzienda: integer;
+    // Correzione guide 2026-12-11: l'azienda e' estera (casella Estero della ricerca)
+    FEstero: boolean;
     function GetIdAzienda: integer;
+    procedure VerificaDuplicati;
   public
     function ConfermaAnnulla: boolean;
     function ConfermaChiusura: boolean;
@@ -78,6 +81,7 @@ constructor TWizNuovaAziendaOspitante.Create(aOwner: TComponent);
 begin
   inherited;
   FIdAzienda := -1;
+  FEstero := false;
   SetAutoCommit(false);
 end;
 
@@ -92,6 +96,23 @@ begin
   result := false;
 
   Aziende.CheckBrowseMode;
+
+  // Correzione guide 2026-12-11: partita IVA e codice fiscale gia' presenti in un'altra azienda
+  // (con il codice fiscale vuoto il controllo della procedura non scattava e nasceva un doppione)
+  try
+    VerificaDuplicati;
+  except
+    on E: Exception do
+    begin
+      ConfirmOk(E.Message);
+      Exit;
+    end;
+  end;
+
+  // Correzione guide 2026-12-11: prima si controllavano solo azienda e sedi; contatti e convenzioni
+  // lasciati in modifica venivano registrati alla chiusura senza controllo
+  Contatti.CheckBrowseMode;
+  Convenzioni.CheckBrowseMode;
 
   SediOperative.CheckBrowseMode;
   if SediOperative.IsEmpty then
@@ -114,7 +135,8 @@ begin
 
   StringList := TStringList.Create;
   try
-    StringList.Add('Id Azienda: ' + Aziende.FieldByName('ID_AZIENDA').asString);
+    // Correzione guide 2026-12-11: l'identificativo compariva senza il separatore delle migliaia
+    StringList.Add('Id Azienda: ' + FormatFloat('#,##0', Aziende.FieldByName('ID_AZIENDA').AsLargeInt));
     StringList.Add('Ragione Sociale: ' + Aziende.FieldByName('RAGIONE_SOCIALE').asString);
     StringList.Add('Codice Fiscale: ' + Aziende.FieldByName('CODICE_FISCALE').asString);
     // ZC 09.12.2026: il riepilogo mostrava solo il codice fiscale
@@ -168,24 +190,61 @@ var
   sp: TSP_AZIENDA_OSPIT_CHECK_COD_FISC;
 begin
   inherited;
-  sp := TSP_AZIENDA_OSPIT_CHECK_COD_FISC.Create(WriteTrans);
-  try
-    sp.id_Azienda := Aziende.FieldByName('ID_AZIENDA').AsInteger;
-    sp.Codice_Fiscale := Aziende.FieldByName('CODICE_FISCALE').asString;
-    sp.Partita_Iva := Aziende.FieldByName('PARTITA_IVA').asString;
-    sp.ExecuteWithoutCommit;
-  finally
-    FreeAndNil(sp);
+
+  if FEstero then
+  begin
+    // Correzione guide 2026-12-11: la procedura del database non conosce la casella Estero e rifiutava
+    // un codice straniero con un messaggio sul codice fiscale non valido: per le aziende estere si
+    // controlla qui solo che almeno uno dei due dati ci sia
+    if Aziende.FieldByName('CODICE_FISCALE').asString.IsEmpty and Aziende.FieldByName('PARTITA_IVA').asString.IsEmpty then
+      raise Exception.Create('Codice fiscale o partita IVA non specificati.');
+  end
+  else
+  begin
+    sp := TSP_AZIENDA_OSPIT_CHECK_COD_FISC.Create(WriteTrans);
+    try
+      sp.id_Azienda := Aziende.FieldByName('ID_AZIENDA').AsInteger;
+      sp.Codice_Fiscale := Aziende.FieldByName('CODICE_FISCALE').asString;
+      sp.Partita_Iva := Aziende.FieldByName('PARTITA_IVA').asString;
+      sp.ExecuteWithoutCommit;
+    finally
+      FreeAndNil(sp);
+    end;
   end;
+
+  VerificaDuplicati;
+end;
+
+// Correzione guide 2026-12-11: la procedura AZIENDA_OSPIT_CHECK_COD_FISC confronta l'identificativo con
+// COALESCE(:ID_AZIENDA, AZIENDE.ID_AZIENDA) e per un'azienda nuova non trova mai doppioni; il controllo
+// si fa quindi anche qui, sul codice fiscale e sulla partita IVA, escludendo l'azienda stessa
+procedure TWizNuovaAziendaOspitante.VerificaDuplicati;
+var
+  IdAziendaCorrente: integer;
+  CodiceFiscale, PartitaIva: string;
+begin
+  IdAziendaCorrente := Aziende.FieldByName('ID_AZIENDA').AsInteger;
+  CodiceFiscale := Trim(Aziende.FieldByName('CODICE_FISCALE').asString);
+  PartitaIva := Trim(Aziende.FieldByName('PARTITA_IVA').asString);
+
+  if PartitaIva <> '' then
+    if Config.Database.ExecSQLScalar('SELECT COUNT(*) FROM AZIENDE WHERE AZIENDE.ID_AZIENDA <> :ID_AZIENDA AND AZIENDE.PARTITA_IVA = :PARTITA_IVA', [IdAziendaCorrente, PartitaIva]) > 0 then
+      raise Exception.Create('Partita IVA gi' + #224 + ' presente in aziende.');
+
+  if CodiceFiscale <> '' then
+    if Config.Database.ExecSQLScalar('SELECT COUNT(*) FROM AZIENDE WHERE AZIENDE.ID_AZIENDA <> :ID_AZIENDA AND AZIENDE.CODICE_FISCALE = :CODICE_FISCALE', [IdAziendaCorrente, CodiceFiscale]) > 0 then
+      raise Exception.Create('Codice fiscale gi' + #224 + ' presente in aziende.');
 end;
 
 procedure TWizNuovaAziendaOspitante.InizializzaAzienda(const CodiceFiscale, PartitaIva: string; const Estero: boolean);
 var
   sp: TSP_AZIENDA_OSPITANTE_GET;
+  AziendaEsistenteRifiutata: boolean;
 begin
   inherited;
 
   FIdAzienda := -1;
+  FEstero := Estero;
 
   if not CodiceFiscale.IsEmpty then
     if not zCodiceFiscale.CodiceFiscaleValido(CodiceFiscale, Estero) then
@@ -214,6 +273,17 @@ begin
     FreeAndNil(sp);
   end;
 
+  // Correzione guide 2026-12-11: prima l'azienda gia' presente si apriva in modifica senza alcun
+  // avviso; ora si chiede conferma e, rispondendo No, non si apre nessuna scheda
+  AziendaEsistenteRifiutata := false;
+
+  if FIdAzienda <> -1 then
+    if not ConfirmYesNo('L''azienda ' + #232 + ' gi' + #224 + ' presente: aprirla?') then
+    begin
+      FIdAzienda := -1;
+      AziendaEsistenteRifiutata := true;
+    end;
+
   /// ///////////
   if Aziende.Active then
   begin
@@ -224,6 +294,9 @@ begin
     Aziende.Active := True;
 
   /// ///////////
+
+  if AziendaEsistenteRifiutata then
+    Exit;
 
   if FIdAzienda = -1 then
   begin

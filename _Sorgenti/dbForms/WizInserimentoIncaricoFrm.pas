@@ -282,9 +282,9 @@ end;
 
 function TWizInserimentoIncaricoForm.ConfermaAnnulla: Boolean;
 begin
-  result := False;
-  if CloseQuery then
-    result := WizInserimentoIncarico.ConfermaAnnulla;
+  // Correzione guide 2026-12-11: CloseQuery chiedeva "Salvo le modifiche?" e con Si' salvava; ora la
+  // domanda e il rollback sono nel DataModule (ConfermaAnnulla)
+  result := WizInserimentoIncarico.ConfermaAnnulla;
 end;
 
 procedure TWizInserimentoIncaricoForm.InserimentoPersonaleExecute(Sender: TObject);
@@ -387,7 +387,12 @@ begin
       begin
         WizInserimentoIncarico.Corsi.CheckBrowseMode;
         WizInserimentoIncarico.VerificaIncarico(True);
-      end;
+      end
+      else
+        // Correzione guide 2026-12-11: le ore residue negative dei piani si scoprivano solo alla
+        // Conferma; ora si controllano lasciando la pagina dei piani
+        if Wizard.ActivePage = pagePIP then
+          WizInserimentoIncarico.VerificaIncarico(False);
 
     ANewPage := NextVisiblePage;
 

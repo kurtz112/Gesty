@@ -133,7 +133,9 @@ end;
 function TWizNuovaAziendaOspitanteForm.ConfermaAnnulla: Boolean;
 begin
   result := False;
-  if CloseQuery then
+  // Correzione guide 2026-12-11: CloseQuery chiedeva "Salvo le modifiche?" in una procedura che
+  // salva solo alla Conferma; la domanda e' quella di un annullamento
+  if ConfirmYesNo('Annullare l''inserimento? I dati inseriti non saranno salvati.') then
     result := WizNuovaAziendaOspitante.ConfermaAnnulla;
 end;
 

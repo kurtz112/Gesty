@@ -71,6 +71,11 @@ type
     procedure IncaricoAfterOpen(DataSet: TDataSet);
     procedure IncaricoBeforePost(DataSet: TDataSet);
     procedure NuovoProgettoNewRecord(DataSet: TDataSet);
+    procedure ServiziBeforePost(DataSet: TDataSet);
+  private
+    // Correzione guide 2026-12-11
+    function NominativoCollaboratore: string;
+    function MessaggioPulito(const Messaggio: string): string;
   private
     FDataFine: TDateTime;
     FDataInizio: TDateTime;
@@ -173,6 +178,7 @@ implementation
 
 uses
   System.Math,
+  System.StrUtils,
   System.DateUtils,
   System.Variants,
   Vcl.Forms,
@@ -207,11 +213,94 @@ begin
   FMotivazioneDefault := '';
 
   SetAutoCommit(false);
+
+  // Correzione guide 2026-12-11: messaggio chiaro per le ore del servizio a zero
+  Servizi.BeforePost := ServiziBeforePost;
+end;
+
+// Correzione guide 2026-12-11: con Ore Pip a zero arrivava il testo tecnico del vincolo
+// del database ("violazione della regola: CHECK(ORE_PIP>0")
+procedure TWizInserimentoIncarico.ServiziBeforePost(DataSet: TDataSet);
+var
+  OrePip: TField;
+begin
+  OrePip := Servizi.FindField('ORE_PIP');
+
+  if Assigned(OrePip) then
+    if (not OrePip.IsNull) and (OrePip.AsFloat <= 0) then
+      raise Exception.Create('Le ore del servizio devono essere maggiori di zero.');
+end;
+
+// Correzione guide 2026-12-11: toglie da un errore del database le parti tecniche
+// ("[FireDAC][Phys][FB]", "exception N", "E", "At function ...") e lascia il testo dell'errore
+function TWizInserimentoIncarico.MessaggioPulito(const Messaggio: string): string;
+var
+  Righe: TStringList;
+  Riga: string;
+  I: integer;
+begin
+  result := '';
+
+  Righe := TStringList.Create;
+  try
+    Righe.Text := Messaggio;
+
+    for I := 0 to Righe.Count - 1 do
+    begin
+      Riga := Trim(Righe[I]);
+
+      while Riga.StartsWith('[') and (Pos(']', Riga) > 0) do
+        Riga := Trim(Copy(Riga, Pos(']', Riga) + 1, MaxInt));
+
+      if StartsText('At ', Riga) then
+        break;
+
+      if (Riga = '') or SameText(Riga, 'E') or SameText(Riga, 'E.') or StartsText('exception', Riga) then
+        continue;
+
+      if result <> '' then
+        result := result + ' ';
+
+      result := result + Riga;
+    end;
+  finally
+    FreeAndNil(Righe);
+  end;
+
+  if result = '' then
+    result := Messaggio;
+end;
+
+function TWizInserimentoIncarico.NominativoCollaboratore: string;
+var
+  Valore: Variant;
+begin
+  result := Incarico.FieldByName('NOMINATIVO_O_RAGIONE_SOCIALE').AsString;
+
+  if result <> '' then
+    exit;
+
+  if Incarico.FieldByName('ID_RISORSA').IsNull then
+    exit;
+
+  Valore := Config.Database.ExecSQLScalar('SELECT RISORSE_ELENCO.NOMINATIVO_O_RAGIONE_SOCIALE FROM RISORSE_ELENCO WHERE RISORSE_ELENCO.ID_RISORSA = :ID_RISORSA', [Incarico.FieldByName('ID_RISORSA').asLargeInt]);
+
+  if not (VarIsNull(Valore) or VarIsClear(Valore)) then
+    result := VarToStr(Valore);
 end;
 
 function TWizInserimentoIncarico.ConfermaAnnulla: boolean;
 begin
-  // Rollback(false, true); No, lo fa già BaseDataModule
+  // Correzione guide 2026-12-11: prima la domanda era "Salvo le modifiche?" (CloseQuery della classe
+  // base) e con Si' l'incarico veniva salvato. Ora la domanda e' quella di un annullamento e il Si'
+  // scarta tutto; se l'incarico e' ancora come l'ha creato il wizard non si chiede nulla.
+  result := false;
+
+  if not IncaricoNonToccato then
+    if not ConfirmYesNo('Annullare l''inserimento? I dati inseriti non saranno salvati.', mtConfirmation) then
+      exit;
+
+  Rollback(false);
   result := true;
 end;
 
@@ -292,7 +381,11 @@ begin
       exit;
 
   VerificaIncarico(true);
-  VerificaCV;
+
+  // Correzione guide 2026-12-11: la risposta No alla domanda sul curriculum non fermava il
+  // salvataggio perche' il risultato di VerificaCV non veniva guardato
+  if not VerificaCV then
+    exit;
 
   // generare il collegato?
 
@@ -371,6 +464,9 @@ begin
   FTipoIncarico := TipoIncarico;
   FMateria := Materia;
   FTotaleOreAttribuite := TotaleOreAttribuite;
+  // Correzione guide 2026-12-11: senza una transazione avviata ogni Post si conferma da solo e
+  // Annulla non ha nulla da annullare (stessa correzione di Inserimento Piani Personalizzati)
+  StartTransaction;
   OpenDataSets;
   Incarico.Insert;
 end;
@@ -378,6 +474,7 @@ end;
 procedure TWizInserimentoIncarico.InsertIncaricoDaOrario(const aIdOrario: integer);
 begin
   FIdOrario := aIdOrario;
+  StartTransaction;
   OpenDataSets;
   Incarico.Insert;
 end;
@@ -525,6 +622,7 @@ procedure TWizInserimentoIncarico.DuplicaIncarico(const aIdIncarico: integer);
 begin
   FIdPersonale := -1;
   FIdIncarico := aIdIncarico;
+  StartTransaction;
   OpenDataSets;
   // Mantis #183 - 2026-10-06: nessuna autorizzazione si copia, ne' l'utente che
   // l'ha data (ID_UTENTE_ATTIVAZIONE, prima ID_SUPERVISORE, veniva copiato)
@@ -550,7 +648,9 @@ begin
   StringList := TStringList.Create;
   try
     StringList.Add('Id Incarico: ' + Incarico.FieldByName('ID_INCARICO').AsString);
-    StringList.Add('Collaboratore: ' + Incarico.FieldByName('NOMINATIVO_O_RAGIONE_SOCIALE').AsString);
+    // Correzione guide 2026-12-11: il campo dell'incarico non e' ancora valorizzato (il dataset non
+    // si rilegge dopo il salvataggio), quindi il nominativo si legge dall'elenco delle risorse
+    StringList.Add('Collaboratore: ' + NominativoCollaboratore);
     StringList.Add('Progetto: ' + Incarico.FieldByName('DENOMINAZIONE_PROGETTO').AsString);
     StringList.Add('Tipo Incarico: ' + Incarico.FieldByName('TIPO_INCARICO').AsString);
     StringList.Add('Totale Ore: ' + Incarico.FieldByName('TOTALE_ORE_ATTRIBUITE').AsString);
@@ -724,6 +824,7 @@ procedure TWizInserimentoIncarico.RettificaIncarico(const aIdIncarico: integer);
 begin
   FIdPersonale := -1;
   FIdIncarico := aIdIncarico;
+  StartTransaction;
   OpenDataSets;
   Incarico.Edit;
 end;
@@ -990,7 +1091,14 @@ begin
     sp.Data_Inizio_Incarico := DataInizioIncarico;
     sp.Id_Inquadramento_Attuale := idInquadramentoAttuale;
 
-    sp.ExecuteWithoutCommit;
+    // Correzione guide 2026-12-11: l'errore della procedura ("Tipo inquadramento non trovato.")
+    // arrivava preceduto dal testo tecnico di FireDAC; si ripropone il solo testo dell'errore
+    try
+      sp.ExecuteWithoutCommit;
+    except
+      on E: EFDDBEngineException do
+        raise Exception.Create(MessaggioPulito(E.Message));
+    end;
 
     if (not sp.Id_Inquadramento.Isnull) and (sp.Id_Inquadramento.Value <> -1) then
     begin
@@ -1107,6 +1215,7 @@ begin
   FIdProgetto := IdProgetto;
   FIdCorso := IdCorso;
   FTotaleOreAttribuite := TotaleOreAttribuite;
+  StartTransaction;
   OpenDataSets;
   Incarico.Insert;
 end;

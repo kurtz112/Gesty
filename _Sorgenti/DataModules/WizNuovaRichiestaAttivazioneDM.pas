@@ -51,6 +51,7 @@ type
     procedure RichiestaAttivazioneAfterInsert(DataSet: TDataSet);
     procedure RichiestaAttivazioneAfterPost(DataSet: TDataSet);
     procedure RichiestaAttivazioneBeforeOpen(DataSet: TDataSet);
+    procedure AllegatiBeforePost(DataSet: TDataSet);
   private
   private
     FidRichiestaAttivazione: integer;
@@ -101,6 +102,23 @@ begin
   FTipoRisorsa := trPersonale;
   //
   SetAutoCommit(false);
+
+  // Correzione guide 2026-12-11: il tipo dell'allegato si controlla al salvataggio della scheda
+  Allegati.BeforePost := AllegatiBeforePost;
+end;
+
+// Correzione guide 2026-12-11: SetTipoAllegatoRequired imposta Required sul campo TIPO_ALLEGATO, ma
+// e' un campo della vista OBJ_FILES_ELENCO (non della tabella) e TzFbDataSet.SetRequiredForJoinFields
+// toglie Required ai campi di join; l'obbligo non arrivava quindi alla scheda. Si controlla qui.
+procedure TWizNuovaRichiestaAttivazione.AllegatiBeforePost(DataSet: TDataSet);
+var
+  TipoAllegato: TField;
+begin
+  TipoAllegato := Allegati.FindField('TIPO_ALLEGATO');
+
+  if Assigned(TipoAllegato) then
+    if Trim(TipoAllegato.AsString) = '' then
+      raise Exception.Create('Il tipo di allegato ' + #232 + ' obbligatorio.');
 end;
 
 function TWizNuovaRichiestaAttivazione.ConfermaAnnulla: boolean;
@@ -120,13 +138,25 @@ end;
 function TWizNuovaRichiestaAttivazione.GetRiepilogo: string;
 var
   StringList: TStringList;
+  Nominativo: string;
 begin
   result := '';
 
   StringList := TStringList.Create;
   try
-    StringList.Add('Id RichiestaAttivazione: ' + RichiestaAttivazione.FieldByName('ID_RICHIESTA_ATTIVAZIONE').asString);
-    StringList.Add('Nominativo: ' + RichiestaAttivazione.FieldByName('NOMINATIVO').asString);
+    // Correzione guide 2026-12-11: etichette in italiano corrente e nominativo ricomposto dai campi
+    // della richiesta (il campo NOMINATIVO non e' valorizzato prima del salvataggio)
+    StringList.Add('Richiesta numero: ' + RichiestaAttivazione.FieldByName('ID_RICHIESTA_ATTIVAZIONE').asString);
+
+    Nominativo := Trim(RichiestaAttivazione.FieldByName('NOMINATIVO').asString);
+
+    if Nominativo = '' then
+      if TipoRisorsa = trAzienda then
+        Nominativo := Trim(RichiestaAttivazione.FieldByName('RAGIONE_SOCIALE').asString)
+      else
+        Nominativo := Trim(RichiestaAttivazione.FieldByName('COGNOME').asString + ' ' + RichiestaAttivazione.FieldByName('NOME').asString);
+
+    StringList.Add('Nominativo: ' + Nominativo);
     StringList.Add('Codice Fiscale: ' + RichiestaAttivazione.FieldByName('CODICE_FISCALE').asString);
 
     result := StringList.Text;
