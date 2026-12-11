@@ -17,6 +17,7 @@ uses
   FireDAC.DApt,
   FireDAC.Comp.DataSet,
   FireDAC.Comp.Client,
+  Vcl.Dialogs,
   Base_DataModule,
   dbMaster,
   zFbDataSet,
@@ -37,6 +38,9 @@ type
     dlgServizi: TzDbViewDlg;
     procedure PianoAfterPost(DataSet: TDataSet);
     procedure PianoBeforeOpen(DataSet: TDataSet);
+    // Correzione guide 2026-12-11: controlli con messaggi chiari al posto dei vincoli del database
+    procedure PianoBeforePost(DataSet: TDataSet);
+    procedure ServiziBeforePost(DataSet: TDataSet);
   private
     FIdPianoPersonalizzato: integer;
     FidProgetto: integer;
@@ -73,6 +77,33 @@ begin
   FIdPianoPersonalizzato := -1;
   FDataInizioProgetto := 0;
   SetAutoCommit(false);
+
+  // Correzione guide 2026-12-11: i vincoli del database davano messaggi tecnici con la parentesi non chiusa
+  Piano.BeforePost := PianoBeforePost;
+  Servizi.BeforePost := ServiziBeforePost;
+end;
+
+procedure TWizInserimentoPianiPersonalizzati.PianoBeforePost(DataSet: TDataSet);
+begin
+  // Correzione guide 2026-12-11: messaggio chiaro al posto di CHECK(DATA_INIZIO<=DATA_FINE
+  if not Piano.FieldByName('DATA_INIZIO').IsNull then
+    if not Piano.FieldByName('DATA_FINE').IsNull then
+      if Piano.FieldByName('DATA_FINE').AsDateTime < Piano.FieldByName('DATA_INIZIO').AsDateTime then
+      begin
+        ConfirmOk('La data di fine non pu' + #242 + ' precedere la data di inizio.', mtWarning);
+        Abort;
+      end;
+end;
+
+procedure TWizInserimentoPianiPersonalizzati.ServiziBeforePost(DataSet: TDataSet);
+begin
+  // Correzione guide 2026-12-11: messaggio chiaro al posto di ORE_PIP>0
+  if not Servizi.FieldByName('ORE_PIP').IsNull then
+    if Servizi.FieldByName('ORE_PIP').AsFloat <= 0 then
+    begin
+      ConfirmOk('Le ore devono essere maggiori di zero.', mtWarning);
+      Abort;
+    end;
 end;
 
 function TWizInserimentoPianiPersonalizzati.ConfermaAnnulla: boolean;
@@ -83,6 +114,18 @@ end;
 
 function TWizInserimentoPianiPersonalizzati.ConfermaChiusura: boolean;
 begin
+  // Correzione guide 2026-12-11: un piano senza servizi non si registra
+  if Servizi.Active then
+  begin
+    Servizi.CheckBrowseMode;
+    if Servizi.IsEmpty then
+    begin
+      ConfirmOk('Aggiungere almeno un servizio al piano prima di confermare.', mtWarning);
+      result := False;
+      exit;
+    end;
+  end;
+
   Commit;
   result := True;
 end;

@@ -106,7 +106,8 @@ procedure TWizInserimentoPianiPersonalizzatiForm.FormCreate(Sender: TObject);
 begin
   inherited;
 
-  Caption := 'Inserimento Piano Personalizzato';
+  // Correzione guide 2026-12-11: titolo allineato al dizionario (finestra e pagina avevano due titoli diversi)
+  Caption := 'Inserimento Piani Personalizzati';
   ReportGroup := 'Wizard Inserimento Piano Personalizzato';
 
   SetPageIndex([pageWelcome, pageServiziErogati, pageFinish]);

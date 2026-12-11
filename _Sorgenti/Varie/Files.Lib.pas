@@ -232,7 +232,8 @@ begin
         end;
 
         if Master.IsEmpty then
-          raise Exception.Create('E''necessario compilare prima la tabella ' + Master.Name + '.');
+          // Correzione guide 2026-12-11: refuso e nome interno del dataset nel messaggio
+          raise Exception.Create(#200 + ' necessario compilare prima la scheda principale (per esempio il genitore) e poi aggiungere l''allegato.');
 
         if FieldName <> '' then
         begin
