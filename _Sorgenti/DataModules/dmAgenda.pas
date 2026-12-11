@@ -35,6 +35,7 @@ uses
   zDbViewDlg,
   Gesty.Types,
   Gesty.Scheduler,
+  zDbScheduler,
   SmartInspect.Vcl.SiAuto,
   SmartInspect.Vcl;
 
@@ -81,6 +82,11 @@ type
     procedure SetPeriodo(DalGiorno: TDate; AlGiorno: TDate);
     procedure RefreshScheduler;
     function TipoEventiPerInserimento: TSchedulerTipoEventi;
+    // Colora lo sfondo dei giorni con una sede chiusa, un colore per sede, e
+    // tratteggia quelli in cui la scheda ha anche una presenza; e' il gestore di OnCaricaColoriGiorni del calendario
+    procedure CaricaColoriGiorni(Scheduler: TzDbScheduler; DalGiorno, AlGiorno: TDate);
+  private
+    function NuovaQuery(const Sql: string): TzFbDataSet;
   public // prenotazione di un'aula dall'agenda (TFormPrenotaAulaDaAgenda)
     function AuleLibere: TzFbDataSet;
     function SlotLiberiAula: TzFbDataSet;
@@ -123,6 +129,7 @@ implementation
 uses
   System.Threading,
   System.DateUtils,
+  System.Generics.Collections,
   Gesty_StoredProcs,
   zOffice.Reports,
 
@@ -210,6 +217,72 @@ begin
 
   if Assigned(SchedulerParams.AfterRefreshScheduler) then
     SchedulerParams.AfterRefreshScheduler();
+end;
+
+function TAgenda.NuovaQuery(const Sql: string): TzFbDataSet;
+begin
+  Result := TzFbDataSet.Create(Self);
+  Result.Connection := Config.Database;
+  Result.Transaction := ReadTrans;
+  Result.SQL.Text := Sql;
+end;
+
+procedure TAgenda.CaricaColoriGiorni(Scheduler: TzDbScheduler; DalGiorno, AlGiorno: TDate);
+const
+  // pastello, uno per sede (ambra, viola, verde, azzurro, rosa, acqua): scuri a sufficienza per vedersi, chiari per lasciare leggibile il testo
+  ColoriSedi: array [0 .. 5] of TColor = ($DAEEFA, $FEEDEE, $DEF3EA, $FBF1E6, $F0EAFB, $EEF5E1);
+var
+  Query: TzFbDataSet;
+  GiorniChiusi: TDictionary<Integer, Boolean>;
+  Giorno: TDate;
+begin
+  GiorniChiusi := TDictionary<Integer, Boolean>.Create;
+  try
+    Query := NuovaQuery('SELECT ENTI_SEDI_GIORNI_CHIUSURA.DATA_CHIUSURA, ENTI_SEDI_GIORNI_CHIUSURA.ID_ENTE, ENTI_SEDI_GIORNI_CHIUSURA.ID_SEDE ' +
+      'FROM ENTI_SEDI_GIORNI_CHIUSURA ' +
+      'WHERE ENTI_SEDI_GIORNI_CHIUSURA.DATA_CHIUSURA BETWEEN :DAL_GIORNO AND :AL_GIORNO');
+    try
+      Query.ParamByName('DAL_GIORNO').AsDate := DalGiorno;
+      Query.ParamByName('AL_GIORNO').AsDate := AlGiorno;
+      Query.Open;
+      while not Query.Eof do
+      begin
+        Giorno := Query.FieldByName('DATA_CHIUSURA').AsDateTime;
+        // il colore dipende dalla sede, non dal periodo: la stessa sede ha lo stesso colore a ogni mese
+        Scheduler.ColoraGiorno(Giorno, ColoriSedi[(Query.FieldByName('ID_ENTE').AsInteger + Query.FieldByName('ID_SEDE').AsInteger) mod Length(ColoriSedi)]);
+        GiorniChiusi.AddOrSetValue(Trunc(Giorno), True);
+        Query.Next;
+      end;
+    finally
+      FreeAndNil(Query);
+    end;
+
+    // presenze della scheda nei soli giorni di chiusura
+    if GiorniChiusi.Count > 0 then
+    begin
+      Query := NuovaQuery('SELECT DISTINCT PERSONALE_PRESENZE.DATA_PRESENZA ' +
+        'FROM PERSONALE_PRESENZE ' +
+        'WHERE PERSONALE_PRESENZE.ID_PERSONALE = :ID_PERSONALE AND ' +
+        'PERSONALE_PRESENZE.DATA_PRESENZA BETWEEN :DAL_GIORNO AND :AL_GIORNO');
+      try
+        Query.ParamByName('ID_PERSONALE').AsInteger := IdRisorsa;
+        Query.ParamByName('DAL_GIORNO').AsDate := DalGiorno;
+        Query.ParamByName('AL_GIORNO').AsDate := AlGiorno;
+        Query.Open;
+        while not Query.Eof do
+        begin
+          Giorno := Query.FieldByName('DATA_PRESENZA').AsDateTime;
+          if GiorniChiusi.ContainsKey(Trunc(Giorno)) then
+            Scheduler.TratteggiaGiorno(Giorno);
+          Query.Next;
+        end;
+      finally
+        FreeAndNil(Query);
+      end;
+    end;
+  finally
+    FreeAndNil(GiorniChiusi);
+  end;
 end;
 
 function TAgenda.TipoEventiPerInserimento: TSchedulerTipoEventi;

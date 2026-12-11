@@ -124,7 +124,6 @@ type
     MostraScadenze: TAction;
     MostraFuoriSede: TAction;
     procedure FormShow(Sender: TObject);
-    procedure FrameSchedulerSchedulerCustomDrawContent(Sender: TObject; ACanvas: TcxCanvas; AViewInfo: TcxSchedulerContentCellViewInfo; var ADone: Boolean);
     procedure MostraAgendaPersonaleExecute(Sender: TObject);
     procedure MostraAgendaPersonaleUpdate(Sender: TObject);
     procedure MostraAssenzeExecute(Sender: TObject);
@@ -149,8 +148,6 @@ type
     procedure MostraScadenzeUpdate(Sender: TObject);
   private
     AnchorDate: TDateTime;
-  private
-    function EsistePresenza(inizio, fine: TDateTime): Boolean;
   private // prenotazione di un'aula dall'agenda
     procedure AggiungiVociPrenotazioneAula;
     procedure LeggiSelezione(out Data: TDate; out DalleOre, AlleOre: TTime);
@@ -350,7 +347,11 @@ begin
   // Mantis #203 - 2026-10-02: il calendario di zPack sta nel .dfm come componente semplice,
   // come TzDbView: le personalizzazioni del calendario si impostano qui e non nel .dfm
   FrameScheduler.Scheduler.DateNavigator.ColCount := 1;
-  FrameScheduler.Scheduler.OnCustomDrawContent := FrameSchedulerSchedulerCustomDrawContent;
+  // sfondo dei giorni con una sede chiusa e presenze della scheda: lo disegna il calendario, i dati li carica il modulo dati
+  FrameScheduler.OnCaricaColoriGiorni := procedure(DalGiorno, AlGiorno: TDate)
+    begin
+      Agenda.CaricaColoriGiorni(FrameScheduler, DalGiorno, AlGiorno);
+    end;
   // FrameScheduler.dxBarManagerBarFree.Images := FrameScheduler.imagesScheduler;
   flagActions.Images := dx.Immagini;
 
@@ -706,25 +707,6 @@ begin
   MostraFuoriSede.Checked := Agenda.MostraFuoriSede;
 end;
 
-procedure TFormAgenda.FrameSchedulerSchedulerCustomDrawContent(Sender: TObject; ACanvas: TcxCanvas; AViewInfo: TcxSchedulerContentCellViewInfo; var ADone: Boolean);
-begin
-  inherited;
-  FrameScheduler.SchedulerCustomDrawContent(Sender, ACanvas, AViewInfo, ADone);
-
-  if not(AViewInfo is TcxSchedulerMonthDayContentCellViewInfo) then
-    if EsistePresenza(AViewInfo.TimeStart, AViewInfo.TimeFinish) then
-    begin
-      AViewInfo.Color := TcxSchedulerPainterHelper.GetContentColor(ACanvas.Brush.Color, False);
-      ACanvas.Brush.Style := bsDiagCross;
-      AViewInfo.Draw(ACanvas);
-      ADone := True;
-    end;
-end;
-
-function TFormAgenda.EsistePresenza(inizio, fine: TDateTime): Boolean;
-begin
-  Result := False; // HourOf(inizio) >= 12;
-end;
 
 end.
 
