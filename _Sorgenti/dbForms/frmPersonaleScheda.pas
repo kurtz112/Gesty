@@ -81,6 +81,7 @@ implementation
 uses
   System.DateUtils,
   zBaseLib,
+  zMsg,
   dmPersonaleScheda,
    
   zDX,
@@ -231,6 +232,13 @@ begin
   end
   else
   begin
+    // 2026-12-11: senza presenze spuntate la domanda di conferma compariva comunque (valeva la riga evidenziata)
+    if viewPresenze.SelectedCount = 0 then
+    begin
+      ConfirmOk('Spuntare almeno una presenza per generare i rilevamenti.');
+      Exit;
+    end;
+
     presenze := TList<integer>.Create;
     try
       viewPresenze.GetSelectedRows('ID_PRESENZA_LIBERA', presenze);
