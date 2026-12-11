@@ -33,7 +33,17 @@ type
     interventoNUMERO_MESI: TField;
     interventoNUMERO_SETTIMANE: TField;
     interventoNUMERO_ORE_TOTALI: TField;
+    // Mantis #388 - 2026-12-11: campi dell'intestatario, per l'intervento di gruppo
+    interventoID_GRUPPO_SIA: TField;
+    interventoCODICE_FISCALE: TField;
+    interventoCOGNOME: TField;
+    interventoNOME: TField;
+    // Collegamento in codice alla tabella dell'intervento: aggiorna gli asterischi a ogni cambio di record o di dato
+    FonteDatiIntestatario: TDataSource;
     procedure Sia_InterventiDateChanged(Sender: TField);
+    procedure Sia_InterventiGruppoChanged(Sender: TField);
+    procedure Sia_InterventiCodiceFiscaleChanged(Sender: TField);
+    procedure Sia_InterventiIntestatarioDataChange(Sender: TObject; Field: TField);
   private
     procedure Sia_InterventiAfterCreateFields(DataSet: TDataSet);
     procedure Sia_InterventiBeforePost(DataSet: TDataSet);
@@ -148,6 +158,72 @@ begin
   interventoTIPO_PERIODO.OnChange := Sia_InterventiDateChanged;
   interventoPIANO_UTILIZZO_ORE_SETTIMANA.OnChange := Sia_InterventiDateChanged;
   interventoPIANO_UTILIZZO_ORE_MENSILI.OnChange := Sia_InterventiDateChanged;
+
+  // Mantis #388 - 2026-12-11: intervento di gruppo (corso diviso fra i comuni). Quando e' scelto un gruppo
+  // l'intestatario non e' una persona: cognome, nome e codice fiscale non sono obbligatori (la scheda
+  // mostra l'asterisco solo per le persone). Il dizionario non porta piu' l'obbligo fisso su questi tre campi.
+  interventoID_GRUPPO_SIA := DataSet.FieldByName('ID_GRUPPO_SIA');
+  interventoCODICE_FISCALE := DataSet.FieldByName('CODICE_FISCALE');
+  interventoCOGNOME := DataSet.FieldByName('COGNOME');
+  interventoNOME := DataSet.FieldByName('NOME');
+
+  interventoID_GRUPPO_SIA.OnChange := Sia_InterventiGruppoChanged;
+  interventoCODICE_FISCALE.OnChange := Sia_InterventiCodiceFiscaleChanged;
+
+  // Il collegamento (TDataSource) si crea una sola volta e segue il dataset anche se viene riaperto.
+  // Ogni scorrimento o cambio di dato lo avvisa: la card rilegge Required subito dopo di lui.
+  if FonteDatiIntestatario = nil then
+  begin
+    FonteDatiIntestatario := TDataSource.Create(Self);
+    FonteDatiIntestatario.OnDataChange := Sia_InterventiIntestatarioDataChange;
+  end;
+
+  FonteDatiIntestatario.DataSet := DataSet;
+end;
+
+// Mantis #388 - 2026-12-11: cognome, nome e codice fiscale sono obbligatori solo se l'intestatario e' una persona.
+procedure TSIA_ServizioInclusioneAdulti.Sia_InterventiIntestatarioDataChange(Sender: TObject; Field: TField);
+var
+  IntestatarioPersona: Boolean;
+begin
+  if (interventoID_GRUPPO_SIA = nil) or (interventoCODICE_FISCALE = nil) or (interventoCOGNOME = nil) or (interventoNOME = nil) then
+    Exit;
+
+  // Il campo cambia solo se serve: un'assegnazione inutile rimetterebbe in moto la scheda
+  IntestatarioPersona := interventoID_GRUPPO_SIA.IsNull;
+
+  if interventoCODICE_FISCALE.Required <> IntestatarioPersona then
+    interventoCODICE_FISCALE.Required := IntestatarioPersona;
+
+  if interventoCOGNOME.Required <> IntestatarioPersona then
+    interventoCOGNOME.Required := IntestatarioPersona;
+
+  if interventoNOME.Required <> IntestatarioPersona then
+    interventoNOME.Required := IntestatarioPersona;
+end;
+
+// Mantis #388 - 2026-12-11: scelto un gruppo, i dati della persona della scheda non hanno piu' senso.
+// Cognome resta: la scelta del gruppo vi riporta la descrizione, che l'elenco mostra come intestatario.
+procedure TSIA_ServizioInclusioneAdulti.Sia_InterventiGruppoChanged(Sender: TField);
+begin
+  if Sender.IsNull then
+    Exit;
+
+  if not interventoCODICE_FISCALE.IsNull then
+    interventoCODICE_FISCALE.Clear;
+
+  if not interventoNOME.IsNull then
+    interventoNOME.Clear;
+end;
+
+// Mantis #388 - 2026-12-11: indicata una persona (codice fiscale) l'intervento non e' piu' di gruppo.
+procedure TSIA_ServizioInclusioneAdulti.Sia_InterventiCodiceFiscaleChanged(Sender: TField);
+begin
+  if Sender.IsNull then
+    Exit;
+
+  if not interventoID_GRUPPO_SIA.IsNull then
+    interventoID_GRUPPO_SIA.Clear;
 end;
 
 procedure TSIA_ServizioInclusioneAdulti.Sia_InterventiDateChanged(Sender: TField);

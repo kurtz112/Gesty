@@ -2,7 +2,7 @@
 area: SIA
 progetto: Gesty
 aggiornato: 2026-12-11
-rilascio: Ticket_Gesty/389 - SIA Importo Intervento Modificabile/002
+rilascio: Ticket_Gesty/388 - SIA Voucher Di Gruppo Senza Intestatario/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -19,11 +19,11 @@ carattere_titoli: "Calibri Light"
 
 # SIA - Servizio Inclusione Adulti
 
-Questa specifica descrive i macrogruppi del modulo SIA, i filtri sulla barra di Interventi, Finanziamenti e Riepilogo fatture, il macrogruppo proposto dall'assistente sociale, la coerenza di macrogruppo fra intervento e coperture, la scelta del finanziamento di una copertura e il colore dei macrogruppi, l'importo nominale dell'intervento, i trasferimenti fra quote, il consuntivo delle coperture e il riepilogo dei residui per comune (modulo LZ `SIA_ServizioInclusioneAdulti`, form `TFormSIA_ServizioInclusioneAdulti`). Il resto del modulo (fatture, rendicontazione) si aggiunge quando un lavoro lo toccherà.
+Questa specifica descrive i macrogruppi del modulo SIA, i filtri sulla barra di Interventi, Finanziamenti e Riepilogo fatture, il macrogruppo proposto dall'assistente sociale, la coerenza di macrogruppo fra intervento e coperture, la scelta del finanziamento di una copertura e il colore dei macrogruppi, l'importo nominale dell'intervento, gli interventi di gruppo senza persona intestataria, i trasferimenti fra quote, il consuntivo delle coperture e il riepilogo dei residui per comune (modulo LZ `SIA_ServizioInclusioneAdulti`, form `TFormSIA_ServizioInclusioneAdulti`). Il resto del modulo (fatture, rendicontazione) si aggiunge quando un lavoro lo toccherà.
 
-**Fuori da questa specifica:** la coerenza fra comune dell'intervento e comune del finanziamento non è un vincolo: la decisione aspetta la risposta del cliente sui voucher di gruppo, e intanto il riepilogo dei residui la segnala come anomalia (GESTY-SIA-019). Vedi `OUT\20261106-macrogruppi-e-residui-sia-codebri`.
+**Fuori da questa specifica:** la coerenza fra comune dell'intervento e comune del finanziamento non è un vincolo: il voucher di gruppo del corso di italiano, diviso fra i comuni, si inserisce come sette interventi dello stesso gruppo (GESTY-SIA-024), e il riepilogo dei residui segnala la differenza di comune come anomalia (GESTY-SIA-019). Vedi `OUT\20261106-macrogruppi-e-residui-sia-codebri`.
 
-**Origine.** Scritta il 2026-11-06 per il rilascio dei macrogruppi, riconsegnata il 2026-11-08 con il rilascio 003, che riprende senza modifiche il 001 scartato perché prematuro. La migrazione è stata provata su una copia di produzione di CODEBRI. Il 2026-11-23, con il rilascio 006, si aggiungono i requisiti GESTY-SIA-008..013 sulla richiesta del cliente dello stesso giorno: ogni intervento è coperto solo dalla quota Comuni o solo dalla quota Equipe, e il macrogruppo si ricava dall'assistente sociale. Il 2026-11-28, con il rilascio 009 (che sostituisce il 008, mai sigillato), si aggiungono i requisiti GESTY-SIA-014..020 sulle risposte del cliente del 27/11 alla proposta dell'08/11: trasferimenti fra quote, consuntivo calcolato e bloccabile, residuo sul disponibile, riepilogo dei residui per comune e migrazione dei trasferimenti 2026 di CODEBRI. Il 2026-11-30, con il rilascio `Ticket_Gesty/372 - [EMAIL ESTERNA] Ticket 368/001` (🎫 #372), si aggiungono GESTY-SIA-021 e 022: la utente confondeva le quote Comuni con quelle Equipe, che hanno descrizioni quasi uguali. L'11 dicembre 2026, con il rilascio `Ticket_Gesty/389 - SIA Importo Intervento Modificabile/001` (🎫 #389), si aggiunge GESTY-SIA-023: l'importo nominale dell'intervento si può correggere a mano, come già previsto dal 🎫 #122 ma rimasto bloccato nella scheda. Con il rilascio `Ticket_Gesty/389 - SIA Importo Intervento Modificabile/002` la correzione non si azzera più al cambio di ore, tipologia o data di inizio (risposta del cliente dell'11/12: per il corso di italiano l'importo è fisso).
+**Origine.** Scritta il 2026-11-06 per il rilascio dei macrogruppi, riconsegnata il 2026-11-08 con il rilascio 003, che riprende senza modifiche il 001 scartato perché prematuro. La migrazione è stata provata su una copia di produzione di CODEBRI. Il 2026-11-23, con il rilascio 006, si aggiungono i requisiti GESTY-SIA-008..013 sulla richiesta del cliente dello stesso giorno: ogni intervento è coperto solo dalla quota Comuni o solo dalla quota Equipe, e il macrogruppo si ricava dall'assistente sociale. Il 2026-11-28, con il rilascio 009 (che sostituisce il 008, mai sigillato), si aggiungono i requisiti GESTY-SIA-014..020 sulle risposte del cliente del 27/11 alla proposta dell'08/11: trasferimenti fra quote, consuntivo calcolato e bloccabile, residuo sul disponibile, riepilogo dei residui per comune e migrazione dei trasferimenti 2026 di CODEBRI. Il 2026-11-30, con il rilascio `Ticket_Gesty/372 - [EMAIL ESTERNA] Ticket 368/001` (🎫 #372), si aggiungono GESTY-SIA-021 e 022: la utente confondeva le quote Comuni con quelle Equipe, che hanno descrizioni quasi uguali. L'11 dicembre 2026, con il rilascio `Ticket_Gesty/389 - SIA Importo Intervento Modificabile/001` (🎫 #389), si aggiunge GESTY-SIA-023: l'importo nominale dell'intervento si può correggere a mano, come già previsto dal 🎫 #122 ma rimasto bloccato nella scheda. Con il rilascio `Ticket_Gesty/389 - SIA Importo Intervento Modificabile/002` la correzione non si azzera più al cambio di ore, tipologia o data di inizio (risposta del cliente dell'11/12: per il corso di italiano l'importo è fisso). Con il rilascio `Ticket_Gesty/388 - SIA Voucher Di Gruppo Senza Intestatario/001` (🎫 #388) si aggiunge GESTY-SIA-024: l'intestatario di un intervento può essere un gruppo invece di una persona.
 
 ## GESTY-SIA-001 I macrogruppi stanno in una tabella
 I macrogruppi sono le righe di `SIA_MACROGRUPPI`: codice, descrizione, quota percentuale (solo informativa, nessun calcolo la usa), ordine, predefinito, colore (GESTY-SIA-022) e note. Il cliente ne aggiunge altri dalla voce «Macrogruppi» di «Tabelle SIA», senza modifiche al programma. Le righe iniziali sono `EQUIPE` (30%) e `COMUNI` (70%).
@@ -230,3 +230,26 @@ Nella scheda dell'intervento i campi «Imp. Nomin. Iva Esclusa» e «Imp. Nomin.
 - **Dato** un intervento con importo corretto a mano
 - **Quando** si sceglie una cooperativa con regime IVA diverso e si salva
 - **Allora** la correzione si azzera e l'importo è quello calcolato
+
+## GESTY-SIA-024 L'intestatario di un intervento può essere un gruppo
+L'intestatario del voucher è una persona (anagrafica, con cognome, nome e codice fiscale) oppure un gruppo (tabella `SIA_GRUPPI`, voce di menu Tabelle SIA, Gruppi). Il gruppo serve per un intervento che non ha una persona intestataria, come il corso di italiano il cui costo si divide fra i comuni: ogni comune ha il suo intervento, tutti dello stesso gruppo, con il proprio importo, la propria copertura e le proprie fatture. Persone e gruppi hanno lo stesso schema delle altre anagrafiche del programma: l'identificativo sta in `OBJECTS`, e `SIA_INTESTATARI_VOUCHER` punta a `OBJECTS` e porta il tipo (`TIPO_INTESTATARIO`: P persona, G gruppo; dominio `SIA_TIPO_INTESTATARIO`). Un trigger controlla che il tipo corrisponda alla tabella in cui l'identificativo esiste. Nella scheda dell'intervento il campo «Gruppo» si compila solo per un intervento di gruppo: scegliendolo si svuotano codice fiscale e nome, e cognome mostra la descrizione del gruppo; indicando invece una persona il gruppo si svuota. Cognome, nome e codice fiscale sono obbligatori, con l'asterisco, solo quando l'intestatario è una persona: l'obbligo non sta più nel dizionario ma nel campo, che il modulo `dmSIA_ServizioInclusioneAdulti` accende e spegne a ogni cambio di record o di dato. Le viste degli interventi, delle fatture, delle coperture e dei residui mostrano il gruppo al posto del nominativo. Un gruppo non può essere destinatario effettivo: i partecipanti reali si inseriscono uno per uno. Un gruppo con interventi non si elimina. L'elenco degli intestatari (`Intestatari_Voucher`) continua a mostrare solo le persone.
+
+### Scenario: intervento di gruppo
+- **Dato** un gruppo «Corso di italiano» e un intervento nuovo
+- **Quando** si sceglie il gruppo, il comune, la tipologia e si salva senza cognome, nome e codice fiscale
+- **Allora** l'intervento è salvato con il gruppo come intestatario e l'elenco lo mostra con la descrizione del gruppo
+
+### Scenario: stesso gruppo per più comuni
+- **Dato** un gruppo con un intervento nel comune A
+- **Quando** si inserisce un secondo intervento dello stesso gruppo nel comune B
+- **Allora** i due interventi hanno importi, coperture e fatture distinti e il riepilogo dei residui li attribuisce ciascuno al proprio comune
+
+### Scenario: intervento di una persona
+- **Dato** un intervento nuovo senza gruppo
+- **Quando** si lascia vuoto il codice fiscale o il cognome
+- **Allora** la scheda mostra l'asterisco su cognome, nome e codice fiscale e il salvataggio è rifiutato
+
+### Scenario: gruppo usato da interventi
+- **Dato** un gruppo con almeno un intervento
+- **Quando** si prova a eliminarlo
+- **Allora** il programma lo rifiuta e chiede di eliminare prima gli interventi
