@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-11-30
+// Ultima modifica: 2026-12-11
 // ---------------------------------------------------------------------------
 unit frmOrientamento;
 
@@ -56,6 +56,7 @@ type
     SegnaPresenti: TAction;
     SegnaAssenti: TAction;
     TuttiPresenti: TAction;
+    ImportaPlacement: TAction;
     procedure RegistraInterazioneExecute(Sender: TObject);
     procedure CreaSchedaStudenteExecute(Sender: TObject);
     procedure IscriviAlProgettoExecute(Sender: TObject);
@@ -68,6 +69,7 @@ type
     procedure SegnaPresentiExecute(Sender: TObject);
     procedure SegnaAssentiExecute(Sender: TObject);
     procedure TuttiPresentiExecute(Sender: TObject);
+    procedure ImportaPlacementExecute(Sender: TObject);
   private
     procedure PartecipantiDaSegnare(Contatti: TList<Int64>);
     procedure SelezionePartecipantiConclusa;
@@ -277,6 +279,27 @@ begin
   inherited;
   Orientamento.SegnaTuttiPresenti;
   SelezionePartecipantiConclusa;
+end;
+
+// Mantis #356 - 2026-12-11: importa il foglio di placement del cliente (stesso tracciato di "Placement Della Classe")
+// nella classe del diplomato selezionato
+procedure TFormOrientamento.ImportaPlacementExecute(Sender: TObject);
+var
+  Finestra: TOpenDialog;
+begin
+  inherited;
+
+  Finestra := TOpenDialog.Create(nil);
+  try
+    Finestra.Title := 'Importa Placement';
+    Finestra.Filter := 'Fogli Excel (*.xlsx;*.xls)|*.xlsx;*.xls|Tutti i file (*.*)|*.*';
+    Finestra.Options := Finestra.Options + [ofFileMustExist, ofPathMustExist];
+
+    if Finestra.Execute then
+      Orientamento.ImportaPlacement(Finestra.FileName);
+  finally
+    FreeAndNil(Finestra);
+  end;
 end;
 
 end.

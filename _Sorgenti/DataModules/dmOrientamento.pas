@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-11-30
+// Ultima modifica: 2026-12-11
 // ---------------------------------------------------------------------------
 unit dmOrientamento;
 
@@ -152,6 +152,9 @@ type
     procedure DestinatariStessoStato;
     procedure InviaComunicazioni;
     procedure AttivaPlacement;
+    // Mantis #356 - 2026-12-11: importa nella classe del diplomato selezionato il foglio di placement del cliente
+    // (stesso tracciato di "Placement Della Classe"): una rilevazione occupazionale per riga, tutto o niente
+    procedure ImportaPlacement(const NomeFile: string);
     // Mantis #356 - 2026-11-30: partecipanti del calendario, scelta multipla dai contatti e presenze stile registro
     procedure AggiungiPartecipanti;
     procedure SegnaPresenti(Contatti: TList<Int64>);
@@ -170,7 +173,11 @@ var
 implementation
 
 uses
+  System.RegularExpressions,
+  FireDAC.Stan.Option,
   FireDAC.Stan.Param,
+  FireDAC.Comp.Client,
+  zOffice.Excel.ImportExport,
   zMsg,
   zOffice,
   zOffice.types,
@@ -196,6 +203,587 @@ const
   PARTECIPAZIONE_ASSENTE = 'ASS';
   // sportello di Servizi al Lavoro dei diplomati ITS (creato dallo script 04; la procedura lo crea se manca)
   SPORTELLO_PLACEMENT_ITS = 'Placement ITS';
+
+// --- importazione del foglio di placement ---------------------------------------------------------------------------------
+// Mantis #356 - 2026-12-11: il foglio ha il tracciato di "Placement Della Classe" (colonne A-K, nell'ordine). Le colonne si
+// leggono per posizione e non per nome, perche' le intestazioni del cliente hanno spazi doppi e puntini. Le celle di data
+// arrivano da Excel come numero se sono date vere e come testo se sono scritte a mano: ogni colonna di data e' quindi
+// mappata due volte (come numero e come testo) e si usa quella che ha un valore. La lettura delle date dal testo e' scritta
+// a mano e non dipende dalle impostazioni regionali del computer.
+
+const
+  CHIAVE_COGNOME = 'COGNOME';
+  CHIAVE_NOME = 'NOME';
+  CHIAVE_CODICE_FISCALE = 'CODICE_FISCALE';
+  CHIAVE_DID = 'DID';
+  CHIAVE_OCCUPATO_NUMERO = 'OCCUPATO_NUMERO';
+  CHIAVE_OCCUPATO_TESTO = 'OCCUPATO_TESTO';
+  CHIAVE_PERIODO_NUMERO = 'PERIODO_NUMERO';
+  CHIAVE_PERIODO_TESTO = 'PERIODO_TESTO';
+  CHIAVE_TIPOLOGIA = 'TIPOLOGIA';
+  CHIAVE_DATORE = 'DATORE';
+  CHIAVE_SETTORE = 'SETTORE';
+  CHIAVE_NOTE = 'NOTE';
+  // la colonna K (allegato) non si importa: il file si carica a mano dalla scheda della rilevazione
+  FONTE_RILEVAZIONE_ALTRO = 'ALT';
+  STATO_OCCUPATO = 'O';
+  STATO_DISOCCUPATO = 'D';
+  LUNGHEZZA_MASSIMA_TESTO = 100;
+
+type
+  TEsitoDataCella = (edcAssente, edcValida, edcNonValida);
+
+  TRigaPlacement = record
+    NumeroRiga: Integer;
+    Cognome: string;
+    Nome: string;
+    CodiceFiscale: string;
+    DidFatta: Boolean;
+    DataRilevazione: TDateTime;
+    DataInizioRapporto: TDateTime;
+    DataFineRapporto: TDateTime;
+    TipologiaContratto: string;
+    DatoreDiLavoro: string;
+    Settore: string;
+    Note: string;
+    IdAnagrafica: Int64;
+    IdStudenteProgetto: Int64;
+    IdAzienda: Int64;
+    StatoOccupazionale: string;
+    // scartata: non si importa; gia' presente: la rilevazione (stessa persona e stessa data) esiste e non si duplica
+    Scartata: Boolean;
+    GiaPresente: Boolean;
+    Motivo: string;
+    Avvisi: string;
+  end;
+
+procedure ScartaRigaPlacement(var Riga: TRigaPlacement; const Motivo: string);
+begin
+  Riga.Scartata := True;
+
+  if Riga.Motivo = '' then
+    Riga.Motivo := Motivo
+  else
+    Riga.Motivo := Riga.Motivo + '; ' + Motivo;
+end;
+
+procedure AvvisaRigaPlacement(var Riga: TRigaPlacement; const Avviso: string);
+begin
+  if Riga.Avvisi = '' then
+    Riga.Avvisi := Avviso
+  else
+    Riga.Avvisi := Riga.Avvisi + '; ' + Avviso;
+end;
+
+function TestoDellaCella(Valori: TzExcelRowValues; const Chiave: string): string;
+var
+  Valore: Variant;
+begin
+  Result := '';
+
+  if Valori.TryGetValue(Chiave, Valore) and not VarIsNull(Valore) and not VarIsEmpty(Valore) then
+    Result := Trim(VarToStr(Valore));
+end;
+
+function SpaziNormalizzati(const Testo: string): string;
+begin
+  Result := TRegEx.Replace(Trim(Testo), '\s+', ' ');
+end;
+
+// gg/mm/aaaa, gg-mm-aaaa, gg.mm.aaaa, anche con l'anno a due cifre, e aaaa-mm-gg; un'ora dopo la data si ignora
+function LeggiDataDalTesto(const Testo: string; out Data: TDateTime): Boolean;
+var
+  Pulito: string;
+  Parti: TArray<string>;
+  Primo, Secondo, Terzo: Integer;
+  Giorno, Mese, Anno: Integer;
+begin
+  Result := False;
+  Data := 0;
+
+  Pulito := Trim(Testo);
+
+  if Pos(' ', Pulito) > 0 then
+    Pulito := Copy(Pulito, 1, Pos(' ', Pulito) - 1);
+
+  Parti := Pulito.Split(['/', '.', '-']);
+
+  if Length(Parti) <> 3 then
+    Exit;
+
+  if not (TryStrToInt(Parti[0], Primo) and TryStrToInt(Parti[1], Secondo) and TryStrToInt(Parti[2], Terzo)) then
+    Exit;
+
+  if Length(Parti[0]) = 4 then
+  begin
+    Anno := Primo;
+    Mese := Secondo;
+    Giorno := Terzo;
+  end
+  else
+  begin
+    Giorno := Primo;
+    Mese := Secondo;
+    Anno := Terzo;
+
+    if (Length(Parti[2]) <= 2) and (Anno >= 0) and (Anno < 100) then
+      Anno := Anno + 2000;
+  end;
+
+  if (Anno < 1990) or (Anno > 2100) then
+    Exit;
+
+  Result := TryEncodeDate(Anno, Mese, Giorno, Data);
+end;
+
+function LeggiDataDallaCella(Valori: TzExcelRowValues; const ChiaveNumero, ChiaveTesto: string; out Data: TDateTime): TEsitoDataCella;
+var
+  Valore: Variant;
+  Testo: string;
+begin
+  Data := 0;
+
+  // data vera di Excel: arriva come numero (giorni dal 30/12/1899, lo stesso conto di TDateTime)
+  if Valori.TryGetValue(ChiaveNumero, Valore) and not VarIsNull(Valore) and not VarIsEmpty(Valore) then
+  begin
+    Data := Trunc(Double(Valore));
+
+    if (Data >= EncodeDate(1990, 1, 1)) and (Data <= EncodeDate(2100, 12, 31)) then
+      Result := edcValida
+    else
+    begin
+      Data := 0;
+      Result := edcNonValida;
+    end;
+
+    Exit;
+  end;
+
+  Testo := TestoDellaCella(Valori, ChiaveTesto);
+
+  if Testo = '' then
+    Result := edcAssente
+  else
+    if LeggiDataDalTesto(Testo, Data) then
+      Result := edcValida
+    else
+      Result := edcNonValida;
+end;
+
+// "DAL gg/mm/aaaa AL gg/mm/aaaa", solo "DAL ..." o solo "AL ..."; con una sola data senza parole vale come inizio
+function LeggiPeriodoDallaCella(Valori: TzExcelRowValues; out Inizio, Fine: TDateTime; out Errore: string): Boolean;
+var
+  Maiuscolo: string;
+  Corrispondenze: TMatchCollection;
+  SoloFine: Boolean;
+begin
+  Result := True;
+  Inizio := 0;
+  Fine := 0;
+  Errore := '';
+
+  // una sola data vera nella cella del periodo: e' l'inizio del rapporto
+  if LeggiDataDallaCella(Valori, CHIAVE_PERIODO_NUMERO, '', Inizio) <> edcAssente then
+  begin
+    if Inizio = 0 then
+    begin
+      Errore := 'periodo contratto non valido';
+      Result := False;
+    end;
+
+    Exit;
+  end;
+
+  Maiuscolo := UpperCase(TestoDellaCella(Valori, CHIAVE_PERIODO_TESTO));
+
+  if Maiuscolo = '' then
+    Exit;
+
+  Corrispondenze := TRegEx.Matches(Maiuscolo, '\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}');
+
+  case Corrispondenze.Count of
+    1:
+      begin
+        if not LeggiDataDalTesto(Corrispondenze[0].Value, Inizio) then
+          Errore := 'periodo contratto non leggibile'
+        else
+        begin
+          SoloFine := TRegEx.IsMatch(Maiuscolo, '\bAL\b') and not TRegEx.IsMatch(Maiuscolo, '\bDAL\b');
+
+          if SoloFine then
+          begin
+            Fine := Inizio;
+            Inizio := 0;
+          end;
+        end;
+      end;
+    2:
+      begin
+        if not (LeggiDataDalTesto(Corrispondenze[0].Value, Inizio) and LeggiDataDalTesto(Corrispondenze[1].Value, Fine)) then
+          Errore := 'periodo contratto non leggibile'
+        else
+          if Fine < Inizio then
+            Errore := 'periodo contratto con la fine prima dell''inizio';
+      end;
+  else
+    Errore := 'periodo contratto non leggibile';
+  end;
+
+  Result := Errore = '';
+end;
+
+// SI/S/YES/VERO/1 = vero; NO/N/FALSO/0 e cella vuota = falso; qualunque altro testo = falso, ma non riconosciuto
+function LeggiDid(const Testo: string; out Riconosciuto: Boolean): Boolean;
+var
+  Maiuscolo: string;
+begin
+  Maiuscolo := UpperCase(Trim(Testo));
+  Riconosciuto := True;
+  Result := False;
+
+  if MatchText(Maiuscolo, ['SI', 'S'#204, 'S', 'YES', 'Y', 'VERO', 'TRUE', '1', 'X']) then
+    Result := True
+  else
+    if not MatchText(Maiuscolo, ['', 'NO', 'N', 'FALSO', 'FALSE', '0']) then
+      Riconosciuto := False;
+end;
+
+function TroncaTestoPlacement(var Riga: TRigaPlacement; const Testo, Campo: string): string;
+begin
+  Result := Testo;
+
+  if Length(Result) > LUNGHEZZA_MASSIMA_TESTO then
+  begin
+    Result := Copy(Result, 1, LUNGHEZZA_MASSIMA_TESTO);
+    AvvisaRigaPlacement(Riga, Format('%s troncato a %d caratteri', [Campo, LUNGHEZZA_MASSIMA_TESTO]));
+  end;
+end;
+
+function LeggiRigaPlacement(const NumeroRiga: Integer; Valori: TzExcelRowValues): TRigaPlacement;
+var
+  Data: TDateTime;
+  Errore: string;
+  DidRiconosciuta: Boolean;
+  TestoDid: string;
+begin
+  Result := Default(TRigaPlacement);
+  Result.NumeroRiga := NumeroRiga;
+  Result.Cognome := SpaziNormalizzati(TestoDellaCella(Valori, CHIAVE_COGNOME));
+  Result.Nome := SpaziNormalizzati(TestoDellaCella(Valori, CHIAVE_NOME));
+  Result.CodiceFiscale := UpperCase(StringReplace(TestoDellaCella(Valori, CHIAVE_CODICE_FISCALE), ' ', '', [rfReplaceAll]));
+
+  TestoDid := TestoDellaCella(Valori, CHIAVE_DID);
+  Result.DidFatta := LeggiDid(TestoDid, DidRiconosciuta);
+
+  if not DidRiconosciuta then
+    AvvisaRigaPlacement(Result, Format('DID "%s" non riconosciuta, considerata NO', [TestoDid]));
+
+  case LeggiDataDallaCella(Valori, CHIAVE_OCCUPATO_NUMERO, CHIAVE_OCCUPATO_TESTO, Data) of
+    edcValida:
+      Result.DataRilevazione := Data;
+    edcNonValida:
+      ScartaRigaPlacement(Result, 'data "OCCUPATO AL" non valida');
+  else
+    ScartaRigaPlacement(Result, 'manca la data "OCCUPATO AL"');
+  end;
+
+  if not LeggiPeriodoDallaCella(Valori, Result.DataInizioRapporto, Result.DataFineRapporto, Errore) then
+    ScartaRigaPlacement(Result, Errore);
+
+  Result.TipologiaContratto := TroncaTestoPlacement(Result, SpaziNormalizzati(TestoDellaCella(Valori, CHIAVE_TIPOLOGIA)),
+    'Tipologia contrattuale');
+  Result.DatoreDiLavoro := TroncaTestoPlacement(Result, SpaziNormalizzati(TestoDellaCella(Valori, CHIAVE_DATORE)), 'Datore di lavoro');
+  Result.Settore := TroncaTestoPlacement(Result, SpaziNormalizzati(TestoDellaCella(Valori, CHIAVE_SETTORE)), 'Settore');
+  Result.Note := TestoDellaCella(Valori, CHIAVE_NOTE);
+
+  // lo stato occupazionale non e' nel foglio: con dati di lavoro (datore, periodo o tipologia) e' Occupato; senza, il piu'
+  // neutro che il dominio consente (Disoccupato) e la riga porta un avviso, perche' l'operatore lo possa correggere dalla scheda
+  if (Result.DatoreDiLavoro <> '') or (Result.TipologiaContratto <> '') or (Result.DataInizioRapporto <> 0) or
+    (Result.DataFineRapporto <> 0) then
+    Result.StatoOccupazionale := STATO_OCCUPATO
+  else
+  begin
+    Result.StatoOccupazionale := STATO_DISOCCUPATO;
+    AvvisaRigaPlacement(Result, 'nessun dato di lavoro: stato occupazionale Disoccupato, da correggere se non e'' corretto');
+  end;
+end;
+
+function NuovaQuerySql(const Sql: string; Transazione: TFDTransaction): TFDQuery;
+begin
+  Result := TFDQuery.Create(nil);
+  Result.Connection := Config.Database;
+  Result.Transaction := Transazione;
+  // tutte le righe subito: la transazione di lettura si chiude appena la query e' aperta
+  Result.FetchOptions.Mode := fmAll;
+  Result.SQL.Text := Sql;
+end;
+
+procedure ImpostaParametroTesto(Query: TFDQuery; const Nome, Valore: string);
+begin
+  Query.ParamByName(Nome).DataType := ftWideString;
+
+  if Valore = '' then
+    Query.ParamByName(Nome).Clear
+  else
+    Query.ParamByName(Nome).AsString := Valore;
+end;
+
+procedure ImpostaParametroMemo(Query: TFDQuery; const Nome, Valore: string);
+begin
+  Query.ParamByName(Nome).DataType := ftWideMemo;
+
+  if Valore = '' then
+    Query.ParamByName(Nome).Clear
+  else
+    Query.ParamByName(Nome).AsWideMemo := Valore;
+end;
+
+procedure ImpostaParametroData(Query: TFDQuery; const Nome: string; const Valore: TDateTime);
+begin
+  Query.ParamByName(Nome).DataType := ftDate;
+
+  if Valore = 0 then
+    Query.ParamByName(Nome).Clear
+  else
+    Query.ParamByName(Nome).AsDate := Valore;
+end;
+
+procedure ImpostaParametroIdentificativo(Query: TFDQuery; const Nome: string; const Valore: Int64);
+begin
+  Query.ParamByName(Nome).DataType := ftLargeint;
+
+  if Valore = 0 then
+    Query.ParamByName(Nome).Clear
+  else
+    Query.ParamByName(Nome).AsLargeInt := Valore;
+end;
+
+// Abbina ogni riga a una persona (codice fiscale) e alla sua iscrizione nella classe, e riconosce le rilevazioni gia' presenti
+procedure ControllaRighePlacement(Righe: TList<TRigaPlacement>; const IdProgetto: Int64; Transazione: TFDTransaction);
+var
+  QueryPersone: TFDQuery;
+  QueryIscrizioni: TFDQuery;
+  QueryRilevazioni: TFDQuery;
+  QueryAziende: TFDQuery;
+  Riga: TRigaPlacement;
+  Indice: Integer;
+  PersoneTrovate: Integer;
+  CognomeAnagrafe: string;
+  NomeAnagrafe: string;
+  ChiaviViste: TDictionary<string, Integer>;
+  Chiave: string;
+  RigaPrecedente: Integer;
+begin
+  QueryPersone := NuovaQuerySql(
+    'SELECT ' +
+    '    ANAGRAFE.ID_ANAGRAFICA, ' +
+    '    ANAGRAFE.COGNOME, ' +
+    '    ANAGRAFE.NOME ' +
+    'FROM ' +
+    '    ANAGRAFE ' +
+    'WHERE ' +
+    '    ANAGRAFE.CODICE_FISCALE = :CODICE_FISCALE', Transazione);
+  QueryIscrizioni := NuovaQuerySql(
+    'SELECT ' +
+    '    STUDENTI_PROGETTI.ID_STUDENTE_PROGETTO ' +
+    'FROM ' +
+    '    STUDENTI_PROGETTI ' +
+    'WHERE ' +
+    '    STUDENTI_PROGETTI.ID_PROGETTO = :ID_PROGETTO AND ' +
+    '    STUDENTI_PROGETTI.ID_STUDENTE = :ID_ANAGRAFICA ' +
+    'ORDER BY ' +
+    '    STUDENTI_PROGETTI.ID_STUDENTE_PROGETTO', Transazione);
+  QueryRilevazioni := NuovaQuerySql(
+    'SELECT FIRST 1 ' +
+    '    ANAGRAFE_RILEVAZIONI_OCCUPAZIONALI.ID_RILEVAZIONE ' +
+    'FROM ' +
+    '    ANAGRAFE_RILEVAZIONI_OCCUPAZIONALI ' +
+    'WHERE ' +
+    '    ANAGRAFE_RILEVAZIONI_OCCUPAZIONALI.ID_ANAGRAFICA = :ID_ANAGRAFICA AND ' +
+    '    ANAGRAFE_RILEVAZIONI_OCCUPAZIONALI.DATA_RILEVAZIONE = :DATA_RILEVAZIONE', Transazione);
+  QueryAziende := NuovaQuerySql(
+    'SELECT ' +
+    '    AZIENDE.ID_AZIENDA ' +
+    'FROM ' +
+    '    AZIENDE ' +
+    'WHERE ' +
+    '    AZIENDE.RAGIONE_SOCIALE = :RAGIONE_SOCIALE', Transazione);
+  ChiaviViste := TDictionary<string, Integer>.Create;
+  try
+    for Indice := 0 to Righe.Count - 1 do
+    begin
+      Riga := Righe[Indice];
+
+      // persona: il codice fiscale deve indicare una sola anagrafica
+      if Riga.CodiceFiscale = '' then
+        ScartaRigaPlacement(Riga, 'codice fiscale mancante')
+      else
+      begin
+        ImpostaParametroTesto(QueryPersone, 'CODICE_FISCALE', Riga.CodiceFiscale);
+        QueryPersone.Open;
+        try
+          PersoneTrovate := 0;
+          CognomeAnagrafe := '';
+          NomeAnagrafe := '';
+
+          while not QueryPersone.Eof do
+          begin
+            Inc(PersoneTrovate);
+
+            if PersoneTrovate = 1 then
+            begin
+              Riga.IdAnagrafica := QueryPersone.FieldByName('ID_ANAGRAFICA').AsLargeInt;
+              CognomeAnagrafe := QueryPersone.FieldByName('COGNOME').AsString;
+              NomeAnagrafe := QueryPersone.FieldByName('NOME').AsString;
+            end;
+
+            QueryPersone.Next;
+          end;
+        finally
+          QueryPersone.Close;
+        end;
+
+        if PersoneTrovate = 0 then
+          ScartaRigaPlacement(Riga, 'codice fiscale non trovato in anagrafe')
+        else
+          if PersoneTrovate > 1 then
+          begin
+            Riga.IdAnagrafica := 0;
+            ScartaRigaPlacement(Riga, 'codice fiscale presente su piu'' anagrafiche');
+          end
+          else
+            if not (SameText(SpaziNormalizzati(CognomeAnagrafe), Riga.Cognome) and SameText(SpaziNormalizzati(NomeAnagrafe), Riga.Nome)) then
+              AvvisaRigaPlacement(Riga, Format('cognome e nome del foglio non coincidono con l''anagrafe (%s %s)',
+                [Trim(CognomeAnagrafe), Trim(NomeAnagrafe)]));
+      end;
+
+      // iscrizione alla classe
+      if Riga.IdAnagrafica <> 0 then
+      begin
+        ImpostaParametroIdentificativo(QueryIscrizioni, 'ID_PROGETTO', IdProgetto);
+        ImpostaParametroIdentificativo(QueryIscrizioni, 'ID_ANAGRAFICA', Riga.IdAnagrafica);
+        QueryIscrizioni.Open;
+        try
+          if QueryIscrizioni.IsEmpty then
+            ScartaRigaPlacement(Riga, 'la persona non e'' iscritta alla classe selezionata')
+          else
+            Riga.IdStudenteProgetto := QueryIscrizioni.FieldByName('ID_STUDENTE_PROGETTO').AsLargeInt;
+        finally
+          QueryIscrizioni.Close;
+        end;
+      end;
+
+      // rilevazione gia' presente, nella base dati o piu' in alto nello stesso foglio
+      if (Riga.IdStudenteProgetto <> 0) and not Riga.Scartata then
+      begin
+        Chiave := IntToStr(Riga.IdAnagrafica) + '|' + IntToStr(Trunc(Riga.DataRilevazione));
+
+        if ChiaviViste.TryGetValue(Chiave, RigaPrecedente) then
+          ScartaRigaPlacement(Riga, Format('stessa persona e stessa data della riga %d del foglio', [RigaPrecedente]))
+        else
+        begin
+          ChiaviViste.Add(Chiave, Riga.NumeroRiga);
+
+          ImpostaParametroIdentificativo(QueryRilevazioni, 'ID_ANAGRAFICA', Riga.IdAnagrafica);
+          ImpostaParametroData(QueryRilevazioni, 'DATA_RILEVAZIONE', Riga.DataRilevazione);
+          QueryRilevazioni.Open;
+          try
+            if not QueryRilevazioni.IsEmpty then
+            begin
+              Riga.GiaPresente := True;
+              Riga.Motivo := 'rilevazione gia'' presente per questa persona e questa data';
+            end;
+          finally
+            QueryRilevazioni.Close;
+          end;
+        end;
+      end;
+
+      // datore di lavoro: se coincide con una sola azienda dell'archivio si collega, altrimenti resta il testo
+      if (Riga.DatoreDiLavoro <> '') and not Riga.Scartata and not Riga.GiaPresente then
+      begin
+        ImpostaParametroTesto(QueryAziende, 'RAGIONE_SOCIALE', Riga.DatoreDiLavoro);
+        QueryAziende.Open;
+        try
+          if QueryAziende.RecordCount = 1 then
+            Riga.IdAzienda := QueryAziende.FieldByName('ID_AZIENDA').AsLargeInt
+          else
+            if QueryAziende.RecordCount > 1 then
+              AvvisaRigaPlacement(Riga, 'datore di lavoro presente piu'' volte in archivio: resta il solo testo');
+        finally
+          QueryAziende.Close;
+        end;
+      end;
+
+      Righe[Indice] := Riga;
+    end;
+  finally
+    FreeAndNil(ChiaviViste);
+    FreeAndNil(QueryAziende);
+    FreeAndNil(QueryRilevazioni);
+    FreeAndNil(QueryIscrizioni);
+    FreeAndNil(QueryPersone);
+  end;
+end;
+
+// Scrive le rilevazioni delle righe valide sulla transazione indicata; commit e rollback li fa il chiamante
+function ScriviRighePlacement(Righe: TList<TRigaPlacement>; Transazione: TFDTransaction): Integer;
+var
+  Query: TFDQuery;
+  Riga: TRigaPlacement;
+begin
+  Result := 0;
+
+  Query := NuovaQuerySql(
+    'INSERT INTO ANAGRAFE_RILEVAZIONI_OCCUPAZIONALI ( ' +
+    '    ID_ANAGRAFICA, ID_STUDENTE_PROGETTO, DATA_RILEVAZIONE, FONTE_RILEVAZIONE, STATO_OCCUPAZIONALE, DID_FATTA, ' +
+    '    TIPOLOGIA_CONTRATTO, ID_AZIENDA, AZIENDA, SETTORE, DATA_INIZIO_RAPPORTO, DATA_FINE_RAPPORTO, NOTE_RILEVAZIONE) ' +
+    'VALUES ( ' +
+    '    :ID_ANAGRAFICA, :ID_STUDENTE_PROGETTO, :DATA_RILEVAZIONE, :FONTE_RILEVAZIONE, :STATO_OCCUPAZIONALE, :DID_FATTA, ' +
+    '    :TIPOLOGIA_CONTRATTO, :ID_AZIENDA, :AZIENDA, :SETTORE, :DATA_INIZIO_RAPPORTO, :DATA_FINE_RAPPORTO, :NOTE_RILEVAZIONE)',
+    Transazione);
+  try
+    for Riga in Righe do
+    begin
+      if Riga.Scartata or Riga.GiaPresente then
+        Continue;
+
+      ImpostaParametroIdentificativo(Query, 'ID_ANAGRAFICA', Riga.IdAnagrafica);
+      ImpostaParametroIdentificativo(Query, 'ID_STUDENTE_PROGETTO', Riga.IdStudenteProgetto);
+      ImpostaParametroData(Query, 'DATA_RILEVAZIONE', Riga.DataRilevazione);
+      ImpostaParametroTesto(Query, 'FONTE_RILEVAZIONE', FONTE_RILEVAZIONE_ALTRO);
+      ImpostaParametroTesto(Query, 'STATO_OCCUPAZIONALE', Riga.StatoOccupazionale);
+      Query.ParamByName('DID_FATTA').DataType := ftBoolean;
+      Query.ParamByName('DID_FATTA').AsBoolean := Riga.DidFatta;
+      ImpostaParametroTesto(Query, 'TIPOLOGIA_CONTRATTO', Riga.TipologiaContratto);
+      ImpostaParametroIdentificativo(Query, 'ID_AZIENDA', Riga.IdAzienda);
+
+      // con l'azienda collegata il testo libero non serve
+      if Riga.IdAzienda <> 0 then
+        ImpostaParametroTesto(Query, 'AZIENDA', '')
+      else
+        ImpostaParametroTesto(Query, 'AZIENDA', Riga.DatoreDiLavoro);
+
+      ImpostaParametroTesto(Query, 'SETTORE', Riga.Settore);
+      ImpostaParametroData(Query, 'DATA_INIZIO_RAPPORTO', Riga.DataInizioRapporto);
+      ImpostaParametroData(Query, 'DATA_FINE_RAPPORTO', Riga.DataFineRapporto);
+      ImpostaParametroMemo(Query, 'NOTE_RILEVAZIONE', Riga.Note);
+
+      Query.ExecSQL;
+      Inc(Result);
+    end;
+  finally
+    FreeAndNil(Query);
+  end;
+end;
+
+function NomeRigaPlacement(const Riga: TRigaPlacement): string;
+begin
+  Result := Format('riga %d', [Riga.NumeroRiga]);
+
+  if (Riga.Cognome <> '') or (Riga.Nome <> '') then
+    Result := Result + ' - ' + Trim(Riga.Cognome + ' ' + Riga.Nome);
+end;
 
 { TOrientamento }
 
@@ -1478,6 +2066,186 @@ begin
   ReopenDataSet('Alumni_Elenco');
 
   ShowMessage('Diplomato iscritto al placement: disponibilita'', candidature e colloqui si registrano in Servizi al Lavoro.');
+end;
+
+// --- importazione del foglio di placement della classe -------------------------------------------------------------------
+
+procedure TOrientamento.ImportaPlacement(const NomeFile: string);
+var
+  Diplomati: TzFbDataSet;
+  Classe: TzFbDataSet;
+  Rilevazioni: TzFbDataSet;
+  IdProgetto: Int64;
+  DescrizioneClasse: string;
+  Righe: TList<TRigaPlacement>;
+  Riga: TRigaPlacement;
+  Opzioni: TzExcelImportOptions;
+  Riepilogo: TStringList;
+  DaImportare: Integer;
+  Scartate: Integer;
+  GiaPresenti: Integer;
+  ConAvvisi: Integer;
+  Importate: Integer;
+begin
+  // Mantis #356 - 2026-12-11: il foglio del cliente (stesso tracciato di "Placement Della Classe") torna nelle rilevazioni
+  // occupazionali: una riga, una rilevazione, abbinata alla persona per codice fiscale e all'iscrizione della classe del
+  // diplomato selezionato. Prima si mostra il riepilogo (righe valide, scartate con il motivo, avvisi) e si scrive solo
+  // dopo la conferma, in un'unica transazione: o entrano tutte le righe valide o nessuna
+  Diplomati := GetDataSet('Alumni_Elenco');
+
+  if not Diplomati.Active or Diplomati.IsEmpty then
+    raise Exception.Create('Selezionare nell''elenco dei diplomati un diplomato della classe in cui importare il foglio.');
+
+  Diplomati.CheckBrowseMode;
+
+  if Modified then
+    raise Exception.Create('Ci sono modifiche non salvate nel modulo: salvarle o annullarle prima di importare il foglio.');
+
+  IdProgetto := Diplomati.FieldByName('ID_PROGETTO').AsLargeInt;
+  DescrizioneClasse := Trim(Diplomati.FieldByName('DENOMINAZIONE_PROGETTO').AsString + ' ' +
+    Diplomati.FieldByName('ANNO_FORMATIVO').AsString);
+
+  Righe := TList<TRigaPlacement>.Create;
+  Riepilogo := TStringList.Create;
+  try
+    // colonne A-K per posizione; la riga 1 e' l'intestazione; la colonna K (allegato) non si legge
+    Opzioni := Default(TzExcelImportOptions);
+    Opzioni.FileName := NomeFile;
+    Opzioni.SheetIndex := 0;
+    Opzioni.StartRow := 1;
+    Opzioni.StartCol := 0;
+    Opzioni.TrimStrings := True;
+    Opzioni.SkipEmptyRows := True;
+    Opzioni.AutoDetect := admNone;
+    Opzioni.CsvOptions := TzCsvOptions.Default;
+    Opzioni.ColumnMaps := [
+      TzExcelColumnMap.Create(0, CHIAVE_COGNOME, eftString),
+      TzExcelColumnMap.Create(1, CHIAVE_NOME, eftString),
+      TzExcelColumnMap.Create(2, CHIAVE_CODICE_FISCALE, eftString),
+      TzExcelColumnMap.Create(3, CHIAVE_DID, eftString),
+      TzExcelColumnMap.Create(4, CHIAVE_OCCUPATO_NUMERO, eftFloat),
+      TzExcelColumnMap.Create(4, CHIAVE_OCCUPATO_TESTO, eftString),
+      TzExcelColumnMap.Create(5, CHIAVE_PERIODO_NUMERO, eftFloat),
+      TzExcelColumnMap.Create(5, CHIAVE_PERIODO_TESTO, eftString),
+      TzExcelColumnMap.Create(6, CHIAVE_TIPOLOGIA, eftString),
+      TzExcelColumnMap.Create(7, CHIAVE_DATORE, eftString),
+      TzExcelColumnMap.Create(8, CHIAVE_SETTORE, eftString),
+      TzExcelColumnMap.Create(9, CHIAVE_NOTE, eftString)];
+
+    TzExcelHelper.ImportFromExcel(Opzioni,
+      function(ARowIndex: Integer; AValues: TzExcelRowValues; const AErrors: TArray<string>): Boolean
+      begin
+        // gli errori di conversione del foglio non servono: ogni cella si controlla in LeggiRigaPlacement
+        Righe.Add(LeggiRigaPlacement(ARowIndex + 1, AValues));
+        Result := True;
+      end);
+
+    if Righe.Count = 0 then
+    begin
+      ConfirmOk('Il foglio non contiene righe da importare (la prima riga e'' l''intestazione).', mtWarning);
+      Exit;
+    end;
+
+    ControllaRighePlacement(Righe, IdProgetto, ReadTrans);
+
+    DaImportare := 0;
+    Scartate := 0;
+    GiaPresenti := 0;
+    ConAvvisi := 0;
+
+    for Riga in Righe do
+    begin
+      if Riga.Scartata then
+        Inc(Scartate)
+      else
+        if Riga.GiaPresente then
+          Inc(GiaPresenti)
+        else
+          Inc(DaImportare);
+
+      if Riga.Avvisi <> '' then
+        Inc(ConAvvisi);
+    end;
+
+    Riepilogo.Add(Format('Classe: %s', [DescrizioneClasse]));
+    Riepilogo.Add(Format('File: %s', [ExtractFileName(NomeFile)]));
+    Riepilogo.Add(Format('Righe lette: %d', [Righe.Count]));
+    Riepilogo.Add(Format('Da importare: %d', [DaImportare]));
+    Riepilogo.Add(Format('Scartate: %d', [Scartate]));
+    Riepilogo.Add(Format('Gia'' presenti, non duplicate: %d', [GiaPresenti]));
+    Riepilogo.Add(Format('Con avvisi: %d', [ConAvvisi]));
+
+    if Scartate > 0 then
+    begin
+      Riepilogo.Add('');
+      Riepilogo.Add('RIGHE SCARTATE');
+
+      for Riga in Righe do
+        if Riga.Scartata then
+          Riepilogo.Add(Format('%s: %s', [NomeRigaPlacement(Riga), Riga.Motivo]));
+    end;
+
+    if GiaPresenti > 0 then
+    begin
+      Riepilogo.Add('');
+      Riepilogo.Add('GIA'' PRESENTI');
+
+      for Riga in Righe do
+        if Riga.GiaPresente then
+          Riepilogo.Add(Format('%s: %s', [NomeRigaPlacement(Riga), Riga.Motivo]));
+    end;
+
+    if ConAvvisi > 0 then
+    begin
+      Riepilogo.Add('');
+      Riepilogo.Add('AVVISI (le righe si importano)');
+
+      for Riga in Righe do
+        if (Riga.Avvisi <> '') and not Riga.Scartata and not Riga.GiaPresente then
+          Riepilogo.Add(Format('%s: %s', [NomeRigaPlacement(Riga), Riga.Avvisi]));
+    end;
+
+    if DaImportare = 0 then
+    begin
+      Riepilogo.Insert(0, 'Nessuna riga da importare.');
+      Riepilogo.Insert(1, '');
+      InputMemo('Importa Placement', 'Il foglio non produce nessuna rilevazione.', Riepilogo);
+      Exit;
+    end;
+
+    // il riepilogo si mostra in una finestra con OK e Annulla: OK conferma, Annulla non scrive nulla
+    if not InputMemo('Importa Placement', Format('Verranno create %d rilevazioni. Confermare con OK, Annulla per non importare.',
+      [DaImportare]), Riepilogo) then
+      Exit;
+
+    StartTransaction;
+    try
+      Importate := ScriviRighePlacement(Righe, WriteTrans);
+      Commit(False);
+    except
+      Rollback(False, False);
+      raise;
+    end;
+
+    // gli elenchi aperti si rileggono: placement della classe, rilevazioni del diplomato, riga del diplomato
+    Classe := FindDataSet('Alumni_Placement_Classe');
+
+    if Assigned(Classe) and Classe.Active then
+      ReopenDataSet('Alumni_Placement_Classe');
+
+    Rilevazioni := FindDataSet('Alumni_Rilevazioni_Occupazionali');
+
+    if Assigned(Rilevazioni) and Rilevazioni.Active then
+      ReopenDataSet('Alumni_Rilevazioni_Occupazionali');
+
+    RilevazioneModificata(nil);
+
+    ConfirmOk(Format('Importazione conclusa: %d rilevazioni create, %d righe scartate, %d gia'' presenti.',
+      [Importate, Scartate, GiaPresenti]), mtInformation);
+  finally
+    FreeAndNil(Riepilogo);
+    FreeAndNil(Righe);
+  end;
 end;
 
 end.
