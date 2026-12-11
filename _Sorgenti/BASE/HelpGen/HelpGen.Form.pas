@@ -30,6 +30,7 @@ uses
   Data.DB,
   dxCore,
   dxCoreClasses,
+  dxCoreGraphics,
   cxGraphics,
   dxGDIPlusAPI,
   dxGDIPlusClasses,
@@ -142,8 +143,12 @@ uses
   SmartInspect.Vcl.SiAuto,
   SmartInspect.Vcl;
 
+const
+  // Messaggio che la form manda a se stessa quando cambia lo skin: la guida si ricarica fuori dalla notifica
+  HelpFormSkinChangedMessage = WM_APP + 321;
+
 type
-  THelpForm = class(TForm)
+  THelpForm = class(TForm, IcxLookAndFeelNotificationListener)
     dxRichEditControl: TdxRichEditControl;
   private
     FHelpSubject: IHelpSubject;
@@ -163,6 +168,8 @@ type
     FButtonForward: TcxButton;
     FButtonPrint: TcxButton;
     FButtonSavePdf: TcxButton;
+    // Interruttore "Colori skin": si vede solo con uno skin scuro
+    FButtonSkinColors: TcxButton;
     FSearchEdit: TcxButtonEdit;
     FButtonEdit: TcxButton;
     FButtonEditNotes: TcxButton;
@@ -191,6 +198,26 @@ type
     // Guide della finestra chiamante (principale e aggiuntive, solo file esistenti): gruppo in cima all'elenco
     FGroupGuides: TStringList;
     FGroupShown: string;
+    // Colori dello skin sulla guida: scelta dell'utente (vale finche' la form vive) e stato del testo mostrato
+    FUseSkinColors: Boolean;
+    FSkinColorsApplied: Boolean;
+    // fondo della vista com'era alla creazione: si rimette quando la guida e' in chiaro
+    FLightViewBackColor: TdxAlphaColor;
+    // stampa o PDF in corso con la guida ricaricata in chiaro
+    FLightOutputActive: Boolean;
+    FSkinChangePosted: Boolean;
+    procedure LoadGuideDocument(const FileName: string; UseSkinColors: Boolean);
+    procedure LoadMissingGuideDocument(UseSkinColors: Boolean);
+    procedure ReloadCurrentGuide(UseSkinColors: Boolean);
+    procedure ApplyGuideColors(UseSkinColors: Boolean);
+    function BeginLightOutput: Boolean;
+    procedure EndLightOutput(RestoreSkinColors: Boolean);
+    procedure ButtonSkinColorsClick(Sender: TObject);
+    procedure SkinChangedMessage(var Message: TMessage); message HelpFormSkinChangedMessage;
+    // IcxLookAndFeelNotificationListener
+    function GetObject: TObject;
+    procedure MasterLookAndFeelChanged(Sender: TcxLookAndFeel; AChangedValues: TcxLookAndFeelValues);
+    procedure MasterLookAndFeelDestroying(Sender: TcxLookAndFeel);
     procedure BuildGroupGuides(const ASubject: IHelpSubject);
     function TargetGuide: string;
     procedure ApplyMode;
@@ -277,6 +304,10 @@ uses
   zMsg,
   HelpGen.Generator,
   HelpGen.Editor.Form,
+  dxRichEdit.DocumentModel.Core,
+  dxRichEdit.DocumentModel.Simple,
+  dxRichEdit.DocumentModel.CharacterFormatting,
+  dxRichEdit.DocumentModel.PieceTable,
   System.Types;
 
 {$R *.dfm}
@@ -317,6 +348,455 @@ const
   // Pagina mostrata quando la finestra non ha una guida
   MissingGuideTitle = 'Guida non presente';
 
+type
+  // Tavolozza della guida: i colori con cui il testo mostrato segue lo skin attivo. I file .docx non cambiano:
+  // i colori si rimappano sul documento in memoria, dopo il caricamento
+  THelpGuidePalette = record
+    Background: TdxAlphaColor;
+    Text: TdxAlphaColor;
+    Heading: TdxAlphaColor;
+    Link: TdxAlphaColor;
+    TableHeaderBackground: TdxAlphaColor;
+    AlternateRowBackground: TdxAlphaColor;
+    Border: TdxAlphaColor;
+    // tavolozza chiara fissa: i colori delle guide come sono nei file
+    class function Light: THelpGuidePalette; static;
+    // tavolozza letta dal painter dello skin attivo; senza skin resta quella chiara
+    class function FromSkinPainter: THelpGuidePalette; static;
+  end;
+
+const
+  // distanza minima di luminosita' (0..255) fra un testo e il fondo perche' resti leggibile
+  GuideMinimumContrast = 100;
+  // un fondo da qui in su e' "chiaro" e su uno skin scuro si sostituisce; da GuideWhiteFillLuma in su e' bianco
+  GuideLightFillLuma = 160;
+  GuideWhiteFillLuma = 250;
+
+// Luminosita' percepita (pesi ITU-R BT.601), da 0 a 255: la stessa di TSmartSplashForm.IsDarkSkin
+function GuideColorLuma(Color: TdxAlphaColor): Integer;
+begin
+  Result := (dxGetRed(Color) * 299 + dxGetGreen(Color) * 587 + dxGetBlue(Color) * 114) div 1000;
+end;
+
+// Vero per nero, grigi e bianco: colori senza una tinta da conservare
+function GuideColorIsNeutral(Color: TdxAlphaColor): Boolean;
+var
+  Highest, Lowest: Integer;
+begin
+  Highest := Max(dxGetRed(Color), Max(dxGetGreen(Color), dxGetBlue(Color)));
+  Lowest := Min(dxGetRed(Color), Min(dxGetGreen(Color), dxGetBlue(Color)));
+  Result := Highest - Lowest < 32;
+end;
+
+function GuideColorsContrast(First, Second: TdxAlphaColor): Boolean;
+begin
+  Result := Abs(GuideColorLuma(First) - GuideColorLuma(Second)) >= GuideMinimumContrast;
+end;
+
+// Miscela due colori: SecondPercent e' la quota del secondo, da 0 a 100
+function GuideBlendColors(First, Second: TdxAlphaColor; SecondPercent: Integer): TdxAlphaColor;
+
+  function Blend(FirstPart, SecondPart: Integer): Byte;
+  begin
+    Result := (FirstPart * (100 - SecondPercent) + SecondPart * SecondPercent) div 100;
+  end;
+
+begin
+  Result := dxMakeAlphaColor(Blend(dxGetRed(First), dxGetRed(Second)), Blend(dxGetGreen(First), dxGetGreen(Second)),
+    Blend(dxGetBlue(First), dxGetBlue(Second)));
+end;
+
+// Skin scuro: stesso criterio di TSmartSplashForm.IsDarkSkin (zz.SplashWait), ripetuto qui per non legare la guida
+// alla schermata di avvio. Si guarda il colore di fondo del painter attivo: sotto 128 di luminosita' e' scuro
+function GuideSkinIsDark: Boolean;
+var
+  Painter: TcxCustomLookAndFeelPainter;
+  Background: TColor;
+begin
+  Painter := RootLookAndFeel.Painter;
+
+  if not Assigned(Painter) then
+    exit(false);
+
+  Background := Painter.LayoutControlEmptyAreaColor;
+
+  // clDefault e clNone non sono colori veri: darebbero luminosita' 0, cioe' sempre "scuro"
+  if (Background = clDefault) or (Background = clNone) then
+    Background := Painter.DefaultContentColor;
+
+  if (Background = clDefault) or (Background = clNone) then
+    exit(false);
+
+  Result := GuideColorLuma(dxColorToAlphaColor(ColorToRGB(Background))) < 128;
+end;
+
+class function THelpGuidePalette.Light: THelpGuidePalette;
+begin
+  Result.Background := TdxAlphaColors.White;
+  Result.Text := TdxAlphaColors.Black;
+  Result.Heading := TdxAlphaColors.Black;
+  Result.Link := dxMakeAlphaColor(5, 99, 193);
+  Result.TableHeaderBackground := dxMakeAlphaColor(220, 237, 220);
+  Result.AlternateRowBackground := dxMakeAlphaColor(240, 248, 240);
+  Result.Border := dxMakeAlphaColor(200, 200, 200);
+end;
+
+// Come TzMarkdownViewerSkinManager.SchemaColoriDalPainter di zMarkdownViewer: il painter radice tiene conto anche
+// della tavolozza scelta per lo skin
+class function THelpGuidePalette.FromSkinPainter: THelpGuidePalette;
+var
+  Painter: TcxCustomLookAndFeelPainter;
+
+  function PainterColor(Color: TColor; Fallback: TdxAlphaColor): TdxAlphaColor;
+  begin
+    if (Color = clDefault) or (Color = clNone) then
+      Result := Fallback
+    else
+      Result := dxColorToAlphaColor(ColorToRGB(Color));
+  end;
+
+begin
+  Result := Light;
+  Painter := RootLookAndFeel.SkinPainter;
+
+  if not Assigned(Painter) then
+    exit;
+
+  Result.Background := PainterColor(Painter.DefaultContentColor, Result.Background);
+  Result.Text := PainterColor(Painter.DefaultContentTextColor, Result.Text);
+
+  // uno skin che non dichiara il colore del testo lascerebbe nero su scuro
+  if not GuideColorsContrast(Result.Text, Result.Background) then
+    if GuideColorLuma(Result.Background) < 128 then
+      Result.Text := TdxAlphaColors.White
+    else
+      Result.Text := TdxAlphaColors.Black;
+
+  Result.Heading := Result.Text;
+  Result.Link := PainterColor(Painter.DefaultHyperlinkTextColor, Result.Link);
+
+  if not GuideColorsContrast(Result.Link, Result.Background) then
+    Result.Link := GuideBlendColors(Result.Link, Result.Text, 60);
+
+  Result.TableHeaderBackground := PainterColor(Painter.DefaultHeaderColor, Result.Background);
+  Result.Border := PainterColor(Painter.DefaultGridLineColor, GuideBlendColors(Result.Background, Result.Text, 30));
+  // riga alterna: il fondo con una punta del colore del testo, cosi' si distingue su qualunque skin
+  Result.AlternateRowBackground := GuideBlendColors(Result.Background, Result.Text, 8);
+end;
+
+// Colore di un testo sul fondo della tavolozza. Vero se va cambiato, e NewColor e' il colore nuovo.
+// Automatico (vuoto) e neri o grigi poco leggibili diventano NeutralColor (testo o titolo della tavolozza);
+// un colore con una tinta resta com'e' se si legge, altrimenti si avvicina al colore del testo tenendo la tinta
+function RemapGuideTextColor(Color: TdxAlphaColor; const Palette: THelpGuidePalette; NeutralColor: TdxAlphaColor;
+  out NewColor: TdxAlphaColor): Boolean;
+var
+  Step: Integer;
+begin
+  NewColor := Color;
+
+  if TdxAlphaColors.IsEmpty(Color) then
+  begin
+    NewColor := NeutralColor;
+    exit(true);
+  end;
+
+  if GuideColorsContrast(Color, Palette.Background) then
+    exit(false);
+
+  if GuideColorIsNeutral(Color) then
+    NewColor := NeutralColor
+  else
+    for Step := 1 to 5 do
+    begin
+      NewColor := GuideBlendColors(Color, Palette.Text, Step * 20);
+
+      if GuideColorsContrast(NewColor, Palette.Background) then
+        break;
+    end;
+
+  Result := NewColor <> Color;
+end;
+
+// Fondo di cella, di tabella o di paragrafo su uno skin scuro. Vero se va cambiato: il bianco diventa il fondo
+// della tavolozza, un fondo chiaro diventa LightFill (riga alterna o intestazione). Vuoto e fondi scuri restano
+function RemapGuideFillColor(Color: TdxAlphaColor; const Palette: THelpGuidePalette; LightFill: TdxAlphaColor;
+  out NewColor: TdxAlphaColor): Boolean;
+var
+  Luma: Integer;
+begin
+  NewColor := Color;
+
+  if TdxAlphaColors.IsEmpty(Color) or (GuideColorLuma(Palette.Background) >= 128) then
+    exit(false);
+
+  Luma := GuideColorLuma(Color);
+
+  if Luma >= GuideWhiteFillLuma then
+    NewColor := Palette.Background
+  else
+    if Luma >= GuideLightFillLuma then
+      NewColor := LightFill;
+
+  Result := NewColor <> Color;
+end;
+
+// Bordo visibile senza tinta (automatico, nero, grigio): prende il colore del bordo della tavolozza
+function RemapGuideBorderColor(Color: TdxAlphaColor; LineStyle: TdxRichEditTableBorderLineStyle;
+  const Palette: THelpGuidePalette): Boolean;
+begin
+  Result := (LineStyle <> TdxRichEditTableBorderLineStyle.&Nil) and (LineStyle <> TdxRichEditTableBorderLineStyle.None) and
+    (Color <> Palette.Border) and (TdxAlphaColors.IsEmpty(Color) or GuideColorIsNeutral(Color));
+end;
+
+procedure RecolorGuideCellBorder(const Border: IdxRichEditTableCellBorder; const Palette: THelpGuidePalette);
+begin
+  if Assigned(Border) and RemapGuideBorderColor(Border.LineColor, Border.LineStyle, Palette) then
+    Border.LineColor := Palette.Border;
+end;
+
+procedure RecolorGuideTableBorder(const Border: IdxRichEditTableBorder; const Palette: THelpGuidePalette);
+begin
+  if Assigned(Border) and RemapGuideBorderColor(Border.LineColor, Border.LineStyle, Palette) then
+    Border.LineColor := Palette.Border;
+end;
+
+procedure RecolorGuideCellBorders(const Borders: IdxRichEditTableCellBorders; const Palette: THelpGuidePalette);
+begin
+  if not Assigned(Borders) then
+    exit;
+
+  RecolorGuideCellBorder(Borders.Top, Palette);
+  RecolorGuideCellBorder(Borders.Bottom, Palette);
+  RecolorGuideCellBorder(Borders.Left, Palette);
+  RecolorGuideCellBorder(Borders.Right, Palette);
+end;
+
+procedure RecolorGuideTableBorders(const Borders: IdxRichEditTableBorders; const Palette: THelpGuidePalette);
+begin
+  if not Assigned(Borders) then
+    exit;
+
+  RecolorGuideTableBorder(Borders.Top, Palette);
+  RecolorGuideTableBorder(Borders.Bottom, Palette);
+  RecolorGuideTableBorder(Borders.Left, Palette);
+  RecolorGuideTableBorder(Borders.Right, Palette);
+  RecolorGuideTableBorder(Borders.InsideHorizontalBorder, Palette);
+  RecolorGuideTableBorder(Borders.InsideVerticalBorder, Palette);
+end;
+
+// Colore del testo di uno stile (o dei valori predefiniti): si tocca solo se lo stile lo dichiara
+procedure RecolorGuideStyleCharacters(const Properties: IdxRichEditCharacterPropertiesBase; const Palette: THelpGuidePalette;
+  NeutralColor: TdxAlphaColor);
+var
+  NewColor: TdxAlphaColor;
+begin
+  if Assigned(Properties) and (not Properties.ForeColor.IsNull) and
+    RemapGuideTextColor(Properties.ForeColor.Value, Palette, NeutralColor, NewColor) then
+    Properties.ForeColor := NewColor;
+end;
+
+// Fondo e bordi di cella dichiarati da uno stile di tabella
+procedure RecolorGuideStyleCells(const Properties: IdxRichEditTableCellPropertiesBase; const Palette: THelpGuidePalette;
+  LightFill: TdxAlphaColor);
+var
+  NewColor: TdxAlphaColor;
+begin
+  if not Assigned(Properties) then
+    exit;
+
+  if (not Properties.CellBackgroundColor.IsNull) and
+    RemapGuideFillColor(Properties.CellBackgroundColor.Value, Palette, LightFill, NewColor) then
+    Properties.CellBackgroundColor := NewColor;
+
+  RecolorGuideCellBorders(Properties.TableCellBorders, Palette);
+end;
+
+// Fondo e bordi di tabella dichiarati da uno stile di tabella
+procedure RecolorGuideStyleTable(const Properties: IdxRichEditTablePropertiesBase; const Palette: THelpGuidePalette;
+  LightFill: TdxAlphaColor);
+var
+  NewColor: TdxAlphaColor;
+begin
+  if not Assigned(Properties) then
+    exit;
+
+  if (not Properties.TableBackgroundColor.IsNull) and
+    RemapGuideFillColor(Properties.TableBackgroundColor.Value, Palette, LightFill, NewColor) then
+    Properties.TableBackgroundColor := NewColor;
+
+  RecolorGuideTableBorders(Properties.TableBorders, Palette);
+end;
+
+function IsGuideHeadingStyle(const StyleName: string): Boolean;
+begin
+  Result := StartsText('heading', StyleName) or StartsText('title', StyleName) or StartsText('subtitle', StyleName) or
+    StartsText('titolo', StyleName) or StartsText('sottotitolo', StyleName) or StartsText('intestazione', StyleName);
+end;
+
+function IsGuideHyperlinkStyle(const StyleName: string): Boolean;
+begin
+  Result := ContainsText(StyleName, 'hyperlink') or ContainsText(StyleName, 'collegamento');
+end;
+
+// Stili di paragrafo, di carattere e di tabella, e i valori predefiniti del documento
+procedure RecolorGuideStyles(const Document: IdxRichEditDocument; const Palette: THelpGuidePalette);
+var
+  Index: Integer;
+  ParagraphStyle: IdxRichEditParagraphStyle;
+  CharacterStyle: IdxRichEditCharacterStyle;
+  TableStyle: IdxRichEditTableStyle;
+  ParagraphFormat: IdxRichEditParagraphPropertiesBase;
+  NewColor: TdxAlphaColor;
+begin
+  // testo senza un colore proprio: prende quello della tavolozza dai valori predefiniti, senza toccare i paragrafi
+  if Document.DefaultCharacterProperties.ForeColor.IsNull then
+    Document.DefaultCharacterProperties.ForeColor := Palette.Text
+  else
+    RecolorGuideStyleCharacters(Document.DefaultCharacterProperties, Palette, Palette.Text);
+
+  for Index := 0 to Document.ParagraphStyles.Count - 1 do
+  begin
+    ParagraphStyle := Document.ParagraphStyles[Index];
+
+    if IsGuideHeadingStyle(ParagraphStyle.Name) then
+      RecolorGuideStyleCharacters(ParagraphStyle.CharacterProperties, Palette, Palette.Heading)
+    else
+      RecolorGuideStyleCharacters(ParagraphStyle.CharacterProperties, Palette, Palette.Text);
+
+    ParagraphFormat := ParagraphStyle.ParagraphProperties;
+
+    if Assigned(ParagraphFormat) and (not ParagraphFormat.BackColor.IsNull) and
+      RemapGuideFillColor(ParagraphFormat.BackColor.Value, Palette, Palette.AlternateRowBackground, NewColor) then
+      ParagraphFormat.BackColor := NewColor;
+  end;
+
+  for Index := 0 to Document.CharacterStyles.Count - 1 do
+  begin
+    CharacterStyle := Document.CharacterStyles[Index];
+
+    if IsGuideHyperlinkStyle(CharacterStyle.Name) then
+      CharacterStyle.ForeColor := Palette.Link
+    else
+      RecolorGuideStyleCharacters(CharacterStyle, Palette, Palette.Text);
+  end;
+
+  for Index := 0 to Document.TableStyles.Count - 1 do
+  begin
+    TableStyle := Document.TableStyles[Index];
+    RecolorGuideStyleCharacters(TableStyle.CharacterProperties, Palette, Palette.Text);
+    RecolorGuideStyleCells(TableStyle.TableCellProperties, Palette, Palette.AlternateRowBackground);
+    RecolorGuideStyleTable(TableStyle.TableProperties, Palette, Palette.AlternateRowBackground);
+
+    // gli stili condizionali (righe pari e dispari, prima riga, prima colonna...) non si toccano: l'API li legge
+    // solo con CreateConditionalStyle, che crea vuoti quelli mancanti, e la sola esistenza di uno stile "prima riga"
+    // o "prima colonna" sposta le bande della tabella. I loro fondi arrivano alle celle come valore effettivo
+    // e li cambia RecolorGuideTables, cella per cella
+  end;
+end;
+
+// Formattazione diretta delle tabelle: fondi e bordi dichiarati sulla tabella e sulle singole celle
+procedure RecolorGuideTables(const Document: IdxRichEditDocument; const Palette: THelpGuidePalette);
+var
+  TableIndex, RowIndex, CellIndex: Integer;
+  Table: IdxRichEditTable;
+  Row: IdxRichEditTableRow;
+  Cell: IdxRichEditTableCell;
+  NewColor: TdxAlphaColor;
+begin
+  for TableIndex := 0 to Document.Tables.Count - 1 do
+  begin
+    Table := Document.Tables[TableIndex];
+    Table.BeginUpdate;
+    try
+      if RemapGuideFillColor(Table.TableBackgroundColor, Palette, Palette.AlternateRowBackground, NewColor) then
+        Table.TableBackgroundColor := NewColor;
+
+      RecolorGuideTableBorders(Table.Borders, Palette);
+
+      for RowIndex := 0 to Table.Rows.Count - 1 do
+      begin
+        Row := Table.Rows[RowIndex];
+
+        for CellIndex := 0 to Row.Cells.Count - 1 do
+        begin
+          Cell := Row.Cells[CellIndex];
+
+          if RemapGuideFillColor(Cell.BackgroundColor, Palette, Palette.AlternateRowBackground, NewColor) then
+            Cell.BackgroundColor := NewColor;
+
+          RecolorGuideCellBorders(Cell.Borders, Palette);
+        end;
+      end;
+    finally
+      Table.EndUpdate;
+    end;
+  end;
+end;
+
+// Colori dati a mano al testo, un tratto alla volta. Si scorrono i tratti del modello del documento perche'
+// l'API del documento non distingue, su un intervallo, un colore ereditato dallo stile da colori misti,
+// e a cercarli per bisezione si arriverebbe al singolo carattere su tutto il testo.
+// Solo il corpo della guida (tabelle comprese): intestazioni e pie' di pagina non si vedono nella vista semplice
+procedure RecolorGuideRuns(Control: TdxRichEditControl; const Palette: THelpGuidePalette);
+var
+  DocumentModel: TdxDocumentModel;
+  PieceTable: TdxPieceTable;
+  Properties: TdxCharacterProperties;
+  RunIndex: Integer;
+  NewColor: TdxAlphaColor;
+  Highlight: TdxAlphaColor;
+begin
+  DocumentModel := Control.DocumentModel;
+  PieceTable := DocumentModel.MainPieceTable;
+  DocumentModel.BeginUpdate;
+  try
+    for RunIndex := 0 to PieceTable.Runs.Count - 1 do
+    begin
+      Properties := PieceTable.Runs[RunIndex].CharacterProperties;
+
+      if Properties.UseBackColor then
+        Highlight := Properties.BackColor
+      else
+        Highlight := TdxAlphaColors.Empty;
+
+      // testo evidenziato con un colore chiaro: deve restare scuro, altrimenti sparisce sull'evidenziazione
+      if (not TdxAlphaColors.IsEmpty(Highlight)) and (Highlight <> TdxAlphaColors.Transparent) and
+        (GuideColorLuma(Highlight) >= GuideLightFillLuma) then
+      begin
+        if not (Properties.UseForeColor and (not TdxAlphaColors.IsEmpty(Properties.ForeColor)) and
+          GuideColorsContrast(Properties.ForeColor, Highlight)) then
+          Properties.ForeColor := TdxAlphaColors.Black;
+      end
+      else
+        if Properties.UseForeColor and RemapGuideTextColor(Properties.ForeColor, Palette, Palette.Text, NewColor) then
+          Properties.ForeColor := NewColor;
+    end;
+  finally
+    DocumentModel.EndUpdate;
+  end;
+end;
+
+// Testo del documento: fondi chiari dei paragrafi e colori scuri dati a mano
+procedure RecolorGuideText(Control: TdxRichEditControl; const Palette: THelpGuidePalette);
+var
+  Document: IdxRichEditDocument;
+  Index: Integer;
+  Paragraph: IdxRichEditParagraph;
+  NewColor: TdxAlphaColor;
+begin
+  Document := Control.Document;
+
+  for Index := 0 to Document.Paragraphs.Count - 1 do
+  begin
+    Paragraph := Document.Paragraphs[Index];
+
+    if RemapGuideFillColor(Paragraph.BackColor, Palette, Palette.AlternateRowBackground, NewColor) then
+      Paragraph.BackColor := NewColor;
+  end;
+
+  RecolorGuideRuns(Control, Palette);
+end;
+
 
 constructor THelpForm.Create(aOwner: TComponent);
 begin
@@ -328,13 +808,19 @@ begin
   FTreeFiles := TStringList.Create;
   FResultFiles := TStringList.Create;
   FGroupGuides := TStringList.Create;
+  // i colori dello skin sono accesi finche' l'utente non li spegne: la scelta non si salva
+  FUseSkinColors := true;
 
   BuildInterface;
   ApplyMode;
+
+  // cambio di skin a form aperta: la guida mostrata si ricarica con i colori nuovi
+  RootLookAndFeel.AddChangeListener(Self);
 end;
 
 destructor THelpForm.Destroy;
 begin
+  RootLookAndFeel.RemoveChangeListener(Self);
   ClearSubject;
   FreeAndNil(FIndex);
   FreeAndNil(FHistory);
@@ -521,7 +1007,16 @@ begin
   FButtonPrint.Left := Left;
   Inc(Left, FButtonPrint.Width + 4);
   FButtonSavePdf.Left := Left;
-  Inc(Left, FButtonSavePdf.Width + 16);
+  Inc(Left, FButtonSavePdf.Width);
+
+  if FButtonSkinColors.Visible then
+  begin
+    Inc(Left, 4);
+    FButtonSkinColors.Left := Left;
+    Inc(Left, FButtonSkinColors.Width);
+  end;
+
+  Inc(Left, 16);
 
   Right := FToolbar.ClientWidth - 4;
   PlaceRight(FButtonClose);
@@ -543,6 +1038,8 @@ begin
   FButtonPrint.Enabled := not FHelpFileName.IsEmpty;
   // senza una guida aperta (pagina "Guida non presente") non c'e' niente da salvare
   FButtonSavePdf.Enabled := not FHelpFileName.IsEmpty;
+  // con uno skin chiaro la guida e' gia' in chiaro: l'interruttore non serve
+  FButtonSkinColors.Visible := GuideSkinIsDark;
   FButtonEdit.Visible := zHelpConfig.IsAdministrator;
   FButtonEditNotes.Visible := zHelpConfig.CanEditGuides;
   FButtonEditNotes.Caption := IfThen(zHelpConfig.IsAdministrator, 'Modifica note', 'Modifica');
@@ -566,6 +1063,14 @@ begin
   FButtonForward := NewToolbarButton('Avanti', 'arrowright', 64, ButtonForwardClick);
   FButtonPrint := NewToolbarButton('Stampa', 'print', 64, ButtonPrintClick);
   FButtonSavePdf := NewToolbarButton('Salva PDF', 'action_export_topdf', 80, ButtonSavePdfClick);
+  // pulsante a due stati: acceso = la guida prende i colori dello skin scuro, spento = guida in chiaro
+  FButtonSkinColors := NewToolbarButton('Colori skin', 'editcolors', 90, ButtonSkinColorsClick);
+  FButtonSkinColors.SpeedButtonOptions.GroupIndex := 1;
+  FButtonSkinColors.SpeedButtonOptions.AllowAllUp := true;
+  FButtonSkinColors.SpeedButtonOptions.Down := FUseSkinColors;
+  FButtonSkinColors.Hint := 'Mostra la guida con i colori dello skin; spento, la guida torna in chiaro';
+  FButtonSkinColors.ShowHint := true;
+  FButtonSkinColors.Visible := GuideSkinIsDark;
   FButtonEdit := NewToolbarButton('Modifica guida', 'edit', 110, ButtonEditClick);
   FButtonEditNotes := NewToolbarButton('Modifica note', 'bo_note', 110, ButtonEditNotesClick);
   FButtonClose := NewToolbarButton('Chiudi', 'action_exit', 64, ButtonCloseClick);
@@ -657,6 +1162,7 @@ begin
   // una sola pagina continua, larga quanto la finestra: la vista a pagine ne affiancava due
   dxRichEditControl.ActiveViewType := TdxRichEditViewType.Simple;
   dxRichEditControl.OnHyperlinkClick := RichEditHyperlinkClick;
+  FLightViewBackColor := dxRichEditControl.ActiveView.BackColor;
   // zoom iniziale: su schermi larghi (almeno 1600 pixel) il testo parte ingrandito al 140%, cosi' la colonna e' ben leggibile
   if Screen.WorkAreaWidth >= 1600 then
     dxRichEditControl.ActiveView.ZoomFactor := 1.4;
@@ -901,13 +1407,22 @@ begin
 end;
 
 procedure THelpForm.ShowMissingGuide;
-var
-  TitleStyle: IdxRichEditParagraphStyle;
-  CharacterFormat: IdxRichEditCharacterProperties;
 begin
   FCurrentGuide := '';
   FHelpFileName := '';
 
+  LoadMissingGuideDocument(true);
+  ApplyMode;
+  Caption := 'Guide';
+  SelectGuideInTree('');
+end;
+
+// Pagina "Guida non presente": UseSkinColors come in LoadGuideDocument
+procedure THelpForm.LoadMissingGuideDocument(UseSkinColors: Boolean);
+var
+  TitleStyle: IdxRichEditParagraphStyle;
+  CharacterFormat: IdxRichEditCharacterProperties;
+begin
   dxRichEditControl.CreateNewDocument;
   dxRichEditControl.Document.AppendText(MissingGuideTitle + sLineBreak);
   dxRichEditControl.Document.AppendText('Per questa finestra non esiste ancora una guida. Scegliete una guida dall''elenco a sinistra o usate Cerca.');
@@ -924,10 +1439,119 @@ begin
     dxRichEditControl.Document.EndUpdateCharacters(CharacterFormat);
   end;
 
+  ApplyGuideColors(UseSkinColors);
   ResetDocumentState;
-  ApplyMode;
-  Caption := 'Guide';
-  SelectGuideInTree('');
+end;
+
+// Carica nel controllo la guida, le note dell'ente e i collegamenti fra guide. UseSkinColors falso la lascia in chiaro
+// comunque (stampa e PDF); vero le da' i colori dello skin, se lo skin e' scuro e l'interruttore e' acceso
+procedure THelpForm.LoadGuideDocument(const FileName: string; UseSkinColors: Boolean);
+begin
+  dxRichEditControl.Document.LoadDocument(FileName, TdxRichEditDocumentFormat.Undefined);
+  AppendHelpNotes(dxRichEditControl.Document, FileName);
+  ApplyGuideLinks(FileName);
+  ApplyGuideColors(UseSkinColors);
+
+  ResetDocumentState;
+end;
+
+// Ricarica la guida mostrata (o la pagina "Guida non presente") senza toccare cronologia ed elenco
+procedure THelpForm.ReloadCurrentGuide(UseSkinColors: Boolean);
+begin
+  if FHelpFileName.IsEmpty then
+    LoadMissingGuideDocument(UseSkinColors)
+  else
+    if FileExists(FHelpFileName) then
+      LoadGuideDocument(FHelpFileName, UseSkinColors);
+end;
+
+// Veste del testo mostrato. Con uno skin scuro e l'interruttore acceso il fondo della vista e i colori del documento
+// in memoria seguono lo skin: stili, tabelle e formattazione diretta. Le immagini restano come sono. Negli altri casi
+// il documento resta com'e' nel file e la vista riprende il suo fondo. Il chiamante azzera poi lo stato "modificato"
+procedure THelpForm.ApplyGuideColors(UseSkinColors: Boolean);
+var
+  Palette: THelpGuidePalette;
+  Document: IdxRichEditDocument;
+begin
+  FSkinColorsApplied := UseSkinColors and FUseSkinColors and GuideSkinIsDark;
+
+  if not FSkinColorsApplied then
+  begin
+    dxRichEditControl.ActiveView.BackColor := FLightViewBackColor;
+    exit;
+  end;
+
+  Palette := THelpGuidePalette.FromSkinPainter;
+  // il fondo della vista colora solo la visualizzazione: non entra nel documento
+  dxRichEditControl.ActiveView.BackColor := Palette.Background;
+
+  Document := dxRichEditControl.Document;
+  Document.BeginUpdate;
+  try
+    RecolorGuideStyles(Document, Palette);
+    RecolorGuideTables(Document, Palette);
+    RecolorGuideText(dxRichEditControl, Palette);
+  finally
+    Document.EndUpdate;
+  end;
+end;
+
+// Stampa e PDF escono in chiaro: se la guida ha i colori dello skin si ricarica com'e' nel file.
+// Restituisce vero se dopo va rimessa la veste (EndLightOutput)
+function THelpForm.BeginLightOutput: Boolean;
+begin
+  Result := FSkinColorsApplied;
+  FLightOutputActive := true;
+
+  if Result then
+    ReloadCurrentGuide(false);
+end;
+
+procedure THelpForm.EndLightOutput(RestoreSkinColors: Boolean);
+begin
+  FLightOutputActive := false;
+
+  if RestoreSkinColors then
+    ReloadCurrentGuide(true);
+end;
+
+procedure THelpForm.ButtonSkinColorsClick(Sender: TObject);
+begin
+  if FUseSkinColors = FButtonSkinColors.SpeedButtonOptions.Down then
+    exit;
+
+  FUseSkinColors := FButtonSkinColors.SpeedButtonOptions.Down;
+  ReloadCurrentGuide(true);
+end;
+
+function THelpForm.GetObject: TObject;
+begin
+  Result := Self;
+end;
+
+// Lo skin e' cambiato: la guida si ricarica con un messaggio alla form, a notifica conclusa
+procedure THelpForm.MasterLookAndFeelChanged(Sender: TcxLookAndFeel; AChangedValues: TcxLookAndFeelValues);
+begin
+  if FSkinChangePosted or (csDestroying in ComponentState) or not HandleAllocated then
+    exit;
+
+  FSkinChangePosted := PostMessage(Handle, HelpFormSkinChangedMessage, 0, 0);
+end;
+
+procedure THelpForm.MasterLookAndFeelDestroying(Sender: TcxLookAndFeel);
+begin
+  // niente da rilasciare: la form non tiene riferimenti al LookAndFeel radice
+end;
+
+procedure THelpForm.SkinChangedMessage(var Message: TMessage);
+begin
+  FSkinChangePosted := false;
+  UpdateToolbar;
+
+  // prima della prima guida non c'e' niente da ricaricare; durante stampa o PDF la guida deve restare in chiaro,
+  // e al ritorno si ricarica comunque con lo skin del momento
+  if FShownOnce and not FLightOutputActive then
+    ReloadCurrentGuide(true);
 end;
 
 procedure THelpForm.ShowGuideView(const FileName: string);
@@ -935,11 +1559,7 @@ begin
   FCurrentGuide := FileName;
   FHelpFileName := FileName;
 
-  dxRichEditControl.Document.LoadDocument(FileName, TdxRichEditDocumentFormat.Undefined);
-  AppendHelpNotes(dxRichEditControl.Document, FileName);
-  ApplyGuideLinks(FileName);
-
-  ResetDocumentState;
+  LoadGuideDocument(FileName, true);
   ApplyMode;
 
   if Assigned(FIndex) and (FIndex.TitleOf(FileName) <> '') then
@@ -1236,11 +1856,20 @@ end;
 // La stampa DevExpress si crea alla prima stampa: crearla all'apertura fa leggere subito la stampante
 // predefinita di Windows, e se e' di rete o condivisa Windows apre la propria finestra di configurazione
 procedure THelpForm.ButtonPrintClick(Sender: TObject);
+var
+  RestoreSkinColors: Boolean;
 begin
   EnsurePrinter;
 
-  // La stampa apre prima l'anteprima, da cui l'utente stampa
-  FPrinterLink.Preview(true);
+  // con i colori dello skin la stampa uscirebbe chiaro su bianco: la guida si ricarica in chiaro per l'anteprima
+  // (che e' modale) e riprende la veste al ritorno
+  RestoreSkinColors := BeginLightOutput;
+  try
+    // La stampa apre prima l'anteprima, da cui l'utente stampa
+    FPrinterLink.Preview(true);
+  finally
+    EndLightOutput(RestoreSkinColors);
+  end;
 end;
 
 // Stampa DevExpress del testo mostrato: serve a Stampa e a Salva PDF, e si crea la prima volta che uno dei due la chiede
@@ -1290,6 +1919,7 @@ var
   SaveDialog: TdxSaveFileDialog;
   Options: TdxPSPDFReportExportOptions;
   FileNamePdf: string;
+  RestoreSkinColors: Boolean;
 begin
   if FHelpFileName.IsEmpty then
     exit;
@@ -1328,7 +1958,13 @@ begin
 
     StartWait('Salvo il PDF...', true);
     try
-      FPrinter.ExportToPDF(FileNamePdf, false, Options, FPrinterLink);
+      // il PDF esce in chiaro come la stampa
+      RestoreSkinColors := BeginLightOutput;
+      try
+        FPrinter.ExportToPDF(FileNamePdf, false, Options, FPrinterLink);
+      finally
+        EndLightOutput(RestoreSkinColors);
+      end;
     finally
       StopWait;
     end;
