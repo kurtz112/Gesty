@@ -38,12 +38,12 @@ type
     interventoCODICE_FISCALE: TField;
     interventoCOGNOME: TField;
     interventoNOME: TField;
-    // Collegamento in codice alla tabella dell'intervento: aggiorna gli asterischi a ogni cambio di record o di dato
-    FonteDatiIntestatario: TDataSource;
     procedure Sia_InterventiDateChanged(Sender: TField);
     procedure Sia_InterventiGruppoChanged(Sender: TField);
     procedure Sia_InterventiCodiceFiscaleChanged(Sender: TField);
-    procedure Sia_InterventiIntestatarioDataChange(Sender: TObject; Field: TField);
+    // Gli asterischi (Required) seguono il tipo di intestatario: si aggiornano agli eventi del dataset, senza collegamenti creati in codice
+    procedure AggiornaObbligoIntestatario;
+    procedure Sia_InterventiIntestatarioEvento(DataSet: TDataSet);
   private
     procedure Sia_InterventiAfterCreateFields(DataSet: TDataSet);
     procedure Sia_InterventiBeforePost(DataSet: TDataSet);
@@ -106,6 +106,10 @@ begin
     DataSet.OnAfterCreateFields := Sia_InterventiAfterCreateFields;
     DataSet.BeforePost := Sia_InterventiBeforePost;
     DataSet.AfterPost := Sia_InterventiAfterPost;
+    // Mantis #388: l'obbligo di cognome, nome e codice fiscale dipende dal gruppo del record corrente
+    DataSet.OnNewRecord := Sia_InterventiIntestatarioEvento;
+    DataSet.BeforeEdit := Sia_InterventiIntestatarioEvento;
+    DataSet.AfterScroll := Sia_InterventiIntestatarioEvento;
   end
   else
     if SameText(DataSetName, 'Sia_Coperture') then
@@ -170,44 +174,60 @@ begin
   interventoID_GRUPPO_SIA.OnChange := Sia_InterventiGruppoChanged;
   interventoCODICE_FISCALE.OnChange := Sia_InterventiCodiceFiscaleChanged;
 
-  // Il collegamento (TDataSource) si crea una sola volta e segue il dataset anche se viene riaperto.
-  // Ogni scorrimento o cambio di dato lo avvisa: la card rilegge Required subito dopo di lui.
-  if FonteDatiIntestatario = nil then
-  begin
-    FonteDatiIntestatario := TDataSource.Create(Self);
-    FonteDatiIntestatario.OnDataChange := Sia_InterventiIntestatarioDataChange;
-  end;
+  AggiornaObbligoIntestatario;
+end;
 
-  FonteDatiIntestatario.DataSet := DataSet;
+procedure TSIA_ServizioInclusioneAdulti.Sia_InterventiIntestatarioEvento(DataSet: TDataSet);
+begin
+  AggiornaObbligoIntestatario;
 end;
 
 // Mantis #388 - 2026-12-11: cognome, nome e codice fiscale sono obbligatori solo se l'intestatario e' una persona.
-procedure TSIA_ServizioInclusioneAdulti.Sia_InterventiIntestatarioDataChange(Sender: TObject; Field: TField);
+procedure TSIA_ServizioInclusioneAdulti.AggiornaObbligoIntestatario;
 var
   IntestatarioPersona: Boolean;
+
+  // Il campo cambia solo se serve: un'assegnazione inutile rimetterebbe in moto la scheda.
+  // La scheda ridisegna l'asterisco di un campo solo quando il campo avvisa i controlli: se e'
+  // vuoto e in modifica, lo si avvisa svuotandolo di nuovo (non cambia nessun valore).
+  procedure ImpostaObbligo(Campo: TField);
+  begin
+    if Campo.Required = IntestatarioPersona then
+      Exit;
+
+    Campo.Required := IntestatarioPersona;
+
+    if Campo.IsNull and (Campo.DataSet.State in [dsInsert, dsEdit]) then
+      Campo.Clear;
+  end;
+
 begin
   if (interventoID_GRUPPO_SIA = nil) or (interventoCODICE_FISCALE = nil) or (interventoCOGNOME = nil) or (interventoNOME = nil) then
     Exit;
 
-  // Il campo cambia solo se serve: un'assegnazione inutile rimetterebbe in moto la scheda
   IntestatarioPersona := interventoID_GRUPPO_SIA.IsNull;
 
-  if interventoCODICE_FISCALE.Required <> IntestatarioPersona then
-    interventoCODICE_FISCALE.Required := IntestatarioPersona;
-
-  if interventoCOGNOME.Required <> IntestatarioPersona then
-    interventoCOGNOME.Required := IntestatarioPersona;
-
-  if interventoNOME.Required <> IntestatarioPersona then
-    interventoNOME.Required := IntestatarioPersona;
+  ImpostaObbligo(interventoCODICE_FISCALE);
+  ImpostaObbligo(interventoCOGNOME);
+  ImpostaObbligo(interventoNOME);
 end;
 
 // Mantis #388 - 2026-12-11: scelto un gruppo, i dati della persona della scheda non hanno piu' senso.
 // Cognome resta: la scelta del gruppo vi riporta la descrizione, che l'elenco mostra come intestatario.
 procedure TSIA_ServizioInclusioneAdulti.Sia_InterventiGruppoChanged(Sender: TField);
 begin
+  // L'obbligo segue il gruppo anche quando lo si toglie
+  AggiornaObbligoIntestatario;
+
   if Sender.IsNull then
+  begin
+    // Tolto il gruppo, il cognome contiene ancora la descrizione del gruppo (non e' il cognome di una persona):
+    // lo si svuota, cosi' la persona ricomincia da campi vuoti e l'asterisco torna.
+    if (not interventoCOGNOME.IsNull) and (Sender.DataSet.State in [dsInsert, dsEdit]) then
+      interventoCOGNOME.Clear;
+
     Exit;
+  end;
 
   if not interventoCODICE_FISCALE.IsNull then
     interventoCODICE_FISCALE.Clear;
