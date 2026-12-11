@@ -152,7 +152,7 @@ type
     procedure DestinatariStessoStato;
     procedure InviaComunicazioni;
     procedure AttivaPlacement;
-    // Mantis #356 - 2026-12-11: importa nella classe del diplomato selezionato il foglio di placement del cliente
+    // Mantis #356 - 2026-12-11: importa nella classe scelta nel filtro Classe di "Placement Della Classe" il foglio di placement del cliente
     // (stesso tracciato di "Placement Della Classe"): una rilevazione occupazionale per riga, tutto o niente
     procedure ImportaPlacement(const NomeFile: string);
     // Mantis #356 - 2026-11-30: partecipanti del calendario, scelta multipla dai contatti e presenze stile registro
@@ -783,6 +783,34 @@ begin
 
   if (Riga.Cognome <> '') or (Riga.Nome <> '') then
     Result := Result + ' - ' + Trim(Riga.Cognome + ' ' + Riga.Nome);
+end;
+
+// Mantis #356 - 2026-12-11: nome della classe come compare nella tendina del filtro Classe (vista ALUMNI_PLACEMENT_CLASSI);
+// se la classe non e' piu' nell'elenco resta il solo identificativo
+function DescrizioneClasseDaIdProgetto(const IdProgetto: Int64; Transazione: TFDTransaction): string;
+var
+  Query: TFDQuery;
+begin
+  Result := Format('progetto %d', [IdProgetto]);
+  Query := NuovaQuerySql(
+    'SELECT ' +
+    '    ALUMNI_PLACEMENT_CLASSI.DESCRIZIONE_CLASSE ' +
+    'FROM ' +
+    '    ALUMNI_PLACEMENT_CLASSI ' +
+    'WHERE ' +
+    '    ALUMNI_PLACEMENT_CLASSI.ID_PROGETTO = :ID_PROGETTO', Transazione);
+  try
+    ImpostaParametroIdentificativo(Query, 'ID_PROGETTO', IdProgetto);
+    Query.Open;
+    try
+      if not Query.IsEmpty then
+        Result := Query.FieldByName('DESCRIZIONE_CLASSE').AsString;
+    finally
+      Query.Close;
+    end;
+  finally
+    FreeAndNil(Query);
+  end;
 end;
 
 { TOrientamento }
@@ -2072,8 +2100,8 @@ end;
 
 procedure TOrientamento.ImportaPlacement(const NomeFile: string);
 var
-  Diplomati: TzFbDataSet;
   Classe: TzFbDataSet;
+  ParametroClasse: TFDParam;
   Rilevazioni: TzFbDataSet;
   IdProgetto: Int64;
   DescrizioneClasse: string;
@@ -2088,22 +2116,22 @@ var
   Importate: Integer;
 begin
   // Mantis #356 - 2026-12-11: il foglio del cliente (stesso tracciato di "Placement Della Classe") torna nelle rilevazioni
-  // occupazionali: una riga, una rilevazione, abbinata alla persona per codice fiscale e all'iscrizione della classe del
-  // diplomato selezionato. Prima si mostra il riepilogo (righe valide, scartate con il motivo, avvisi) e si scrive solo
-  // dopo la conferma, in un'unica transazione: o entrano tutte le righe valide o nessuna
-  Diplomati := GetDataSet('Alumni_Elenco');
+  // occupazionali: una riga, una rilevazione, abbinata alla persona per codice fiscale e all'iscrizione della classe scelta
+  // nel filtro Classe di "Placement Della Classe". Prima si mostra il riepilogo (righe valide, scartate con il motivo,
+  // avvisi) e si scrive solo dopo la conferma, in un'unica transazione: o entrano tutte le righe valide o nessuna
+  Classe := GetDataSet('Alumni_Placement_Classe');
 
-  if not Diplomati.Active or Diplomati.IsEmpty then
-    raise Exception.Create('Selezionare nell''elenco dei diplomati un diplomato della classe in cui importare il foglio.');
+  // la classe e' il parametro che il filtro Classe imposta sul dataset del placement
+  ParametroClasse := Classe.Params.FindParam('ID_PROGETTO');
 
-  Diplomati.CheckBrowseMode;
+  if not Assigned(ParametroClasse) or ParametroClasse.IsNull then
+    raise Exception.Create('Scegliere la classe nel filtro Classe prima di importare il foglio.');
 
   if Modified then
     raise Exception.Create('Ci sono modifiche non salvate nel modulo: salvarle o annullarle prima di importare il foglio.');
 
-  IdProgetto := Diplomati.FieldByName('ID_PROGETTO').AsLargeInt;
-  DescrizioneClasse := Trim(Diplomati.FieldByName('DENOMINAZIONE_PROGETTO').AsString + ' ' +
-    Diplomati.FieldByName('ANNO_FORMATIVO').AsString);
+  IdProgetto := ParametroClasse.AsLargeInt;
+  DescrizioneClasse := DescrizioneClasseDaIdProgetto(IdProgetto, ReadTrans);
 
   Righe := TList<TRigaPlacement>.Create;
   Riepilogo := TStringList.Create;
@@ -2228,9 +2256,7 @@ begin
     end;
 
     // gli elenchi aperti si rileggono: placement della classe, rilevazioni del diplomato, riga del diplomato
-    Classe := FindDataSet('Alumni_Placement_Classe');
-
-    if Assigned(Classe) and Classe.Active then
+    if Classe.Active then
       ReopenDataSet('Alumni_Placement_Classe');
 
     Rilevazioni := FindDataSet('Alumni_Rilevazioni_Occupazionali');

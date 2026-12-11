@@ -91,6 +91,16 @@ inherited GestyFilterDefs: TGestyFilterDefs
     Left = 280
     Top = 554
   end
+  object lkPlacementClassi: TzFbDataSet
+    FetchOptions.AssignedValues = [evDetailDelay]
+    FetchOptions.DetailDelay = 300
+    UpdateOptions.AssignedValues = [uvAutoCommitUpdates]
+    ActivationMode = amManual
+    AutoCommit = False
+    TableName = 'ALUMNI_PLACEMENT_CLASSI'
+    Left = 40
+    Top = 402
+  end
   object lkAbitareEmergenza_Comuni: TzFbDataSet
     FetchOptions.AssignedValues = [evDetailDelay]
     FetchOptions.DetailDelay = 300

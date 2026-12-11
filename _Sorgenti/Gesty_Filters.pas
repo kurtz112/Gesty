@@ -49,6 +49,7 @@ type
     lkSia_Macrogruppi: TzFbDataSet;
     lkSia_Comuni: TzFbDataSet;
     lkSportelliSAL: TzFbDataSet;
+    lkPlacementClassi: TzFbDataSet;
     lkFigureProfessionali: TzFbDataSet;
     lkMansioniAziendali: TzFbDataSet;
   public
@@ -232,6 +233,20 @@ type
   // Lookup: lkSportelliSAL → SPORTELLO_SAL / SPORTELLO_SAL
 
   TSportelloSALBarFilter = class(TzToolFilter)
+  public
+    class function FilterName: string; override;
+    function Description: string; override;
+    procedure Apply(Component: TComponent; DataSet: TzFbDataSet); override;
+    class procedure InitProperties(Props: TcxImageComboBoxProperties);
+  end;
+
+  // ── Classe (Placement Della Classe) ──────────────────────────────────────────
+  // Mantis #356 - 2026-12-11: tendina delle classi del modulo Orientamento.
+  // Lookup: lkPlacementClassi → ID_PROGETTO / DESCRIZIONE_CLASSE.
+  // A differenza degli altri filtri a elenco non ha la voce "Tutti": una classe
+  // si sceglie sempre, e senza scelta il dataset resta vuoto.
+
+  TClasseBarFilter = class(TzToolFilter)
   public
     class function FilterName: string; override;
     function Description: string; override;
@@ -1269,6 +1284,56 @@ begin
     Combo.EditValue := Null;
 end;
 
+// ── TClasseBarFilter ──────────────────────────────────────────────────────────
+
+class procedure TClasseBarFilter.InitProperties(Props: TcxImageComboBoxProperties);
+begin
+  InitFromDataSet(Props, GestyFilters.lkPlacementClassi, 'ID_PROGETTO', 'DESCRIZIONE_CLASSE');
+  // la voce "Tutti" e' sempre la prima: qui non serve, il placement e' sempre di una classe sola
+  if (Props.Items.Count > 0) and VarIsNull(Props.Items[0].Value) then
+    Props.Items.Delete(0);
+  // le descrizioni sono lunghe: l'elenco si apre piu' largo della casella
+  Props.DropDownWidth := 700;
+end;
+
+class function TClasseBarFilter.FilterName: string;
+begin
+  Result := 'Classe';
+end;
+
+function TClasseBarFilter.Description: string;
+begin
+  Result := 'Filtro classe (default: nessuna classe scelta)';
+end;
+
+procedure TClasseBarFilter.Apply(Component: TComponent; DataSet: TzFbDataSet);
+var
+  Bar: TdxBar;
+  Combo: TcxBarEditItem;
+  ComboProps: TcxImageComboBoxProperties;
+const
+  ComboName = ToolFilterPrefix + 'Classe';
+begin
+  Bar := GetToolbar(Component);
+  if not Assigned(Bar) then
+    Exit;
+  if TzDxBarHelper.ItemExists(Bar, ComboName) then
+    Exit;
+
+  Combo := TzDxBarHelper.CreateCombo(Bar, ComboName, FilterCaption('Classe:'), FilterHint('classe'), FilterPosition);
+  ComboProps := Combo.Properties as TcxImageComboBoxProperties;
+
+  InitProperties(ComboProps);
+
+  Combo.Tag := NativeInt(DataSet);
+  SetFilterWidth(Combo, 450);
+  BindFilter(Combo, FilterFieldName('ID_PROGETTO'));
+  if InitialValue = ivCustom then
+    Combo.EditValue := CustomEditValue
+  else
+    Combo.EditValue := Null;
+end;
+
 // ── TPickListBarFilter ────────────────────────────────────────────────────────
 
 class function TPickListBarFilter.FilterName: string;
@@ -1541,6 +1606,7 @@ TzToolFilterRegistry.Register(TAbitareEmergenzaComuniBarFilter);
 TzToolFilterRegistry.Register(TSiaMacrogruppiBarFilter);
 TzToolFilterRegistry.Register(TSiaComuniBarFilter);
 TzToolFilterRegistry.Register(TSportelloSALBarFilter);
+TzToolFilterRegistry.Register(TClasseBarFilter);
 TzToolFilterRegistry.Register(TPickListBarFilter);
 TzToolFilterRegistry.Register(TBooleanBarFilter);
 TzToolFilterRegistry.Register(TDateBarFilter);
