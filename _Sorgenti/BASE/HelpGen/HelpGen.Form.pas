@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-12-10
+// Ultima modifica: 2026-12-11
 // ---------------------------------------------------------------------------
 
 unit HelpGen.Form;
@@ -270,7 +270,7 @@ type
     constructor Create(aOwner: TComponent); Override;
     destructor Destroy; override;
   public
-    // Apre la guida della finestra chiamante; FocusDocument porta il fuoco sul testo (F1) o sull'elenco (pulsante Guide)
+    // Apre la guida della finestra chiamante, con il fuoco sul testo. FocusDocument resta per i chiamanti ma non conta piu'
     procedure ShowGuide(HelpSubject: IHelpSubject; FocusDocument: Boolean);
 
     property HelpFileName: String read FHelpFileName;
@@ -1040,6 +1040,18 @@ begin
   FButtonSavePdf.Enabled := not FHelpFileName.IsEmpty;
   // con uno skin chiaro la guida e' gia' in chiaro: l'interruttore non serve
   FButtonSkinColors.Visible := GuideSkinIsDark;
+
+  if FUseSkinColors then
+  begin
+    FButtonSkinColors.OptionsImage.ImageIndex := dx.IndiceIcona('fontcolor');
+    FButtonSkinColors.Hint := 'Visualizza la guida con i colori originali del testo';
+  end
+  else
+  begin
+    FButtonSkinColors.OptionsImage.ImageIndex := dx.IndiceIcona('action_chooseskin');
+    FButtonSkinColors.Hint := 'Visualizza la guida con i colori dello skin attivo';
+  end;
+
   FButtonEdit.Visible := zHelpConfig.IsAdministrator;
   FButtonEditNotes.Visible := zHelpConfig.CanEditGuides;
   FButtonEditNotes.Caption := IfThen(zHelpConfig.IsAdministrator, 'Modifica note', 'Modifica');
@@ -1064,11 +1076,9 @@ begin
   FButtonPrint := NewToolbarButton('Stampa', 'print', 64, ButtonPrintClick);
   FButtonSavePdf := NewToolbarButton('Salva PDF', 'action_export_topdf', 80, ButtonSavePdfClick);
   // pulsante a due stati: acceso = la guida prende i colori dello skin scuro, spento = guida in chiaro
-  FButtonSkinColors := NewToolbarButton('Colori skin', 'editcolors', 90, ButtonSkinColorsClick);
-  FButtonSkinColors.SpeedButtonOptions.GroupIndex := 1;
-  FButtonSkinColors.SpeedButtonOptions.AllowAllUp := true;
-  FButtonSkinColors.SpeedButtonOptions.Down := FUseSkinColors;
-  FButtonSkinColors.Hint := 'Mostra la guida con i colori dello skin; spento, la guida torna in chiaro';
+  // solo icona: icona e suggerimento dicono cosa succede premendo, e cambiano in UpdateToolbar
+  FButtonSkinColors := NewToolbarButton('', 'fontcolor', 8, ButtonSkinColorsClick);
+  FButtonSkinColors.OptionsImage.Margin := -1;
   FButtonSkinColors.ShowHint := true;
   FButtonSkinColors.Visible := GuideSkinIsDark;
   FButtonEdit := NewToolbarButton('Modifica guida', 'edit', 110, ButtonEditClick);
@@ -1387,16 +1397,14 @@ begin
   else
     OpenGuide(SubjectGuideFileName);
 
-  if FocusDocument then
-    ActiveControl := nil
-  else
-    ActiveControl := FTree;
+  // all'apertura il fuoco va sempre al testo della guida, cosi' frecce, PagSu e PagGiu' scorrono subito
+  ActiveControl := dxRichEditControl;
 
   if Visible then
   begin
     BringToFront;
 
-    if FocusDocument then
+    if dxRichEditControl.CanFocus then
       dxRichEditControl.SetFocus;
   end
   else
@@ -1517,11 +1525,9 @@ end;
 
 procedure THelpForm.ButtonSkinColorsClick(Sender: TObject);
 begin
-  if FUseSkinColors = FButtonSkinColors.SpeedButtonOptions.Down then
-    exit;
-
-  FUseSkinColors := FButtonSkinColors.SpeedButtonOptions.Down;
+  FUseSkinColors := not FUseSkinColors;
   ReloadCurrentGuide(true);
+  UpdateToolbar;
 end;
 
 function THelpForm.GetObject: TObject;
