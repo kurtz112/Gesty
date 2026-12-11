@@ -484,6 +484,11 @@ begin
   FDisabilitaEventiDB := false;
   FShuttingDown := false;
 
+  // ZC 11.12.2026: come in WT, i log delle eccezioni e delle sessioni di diagnostica stanno in
+  // logs\__exceptions accanto all'eseguibile, dentro la stessa cartella logs del registro delle
+  // chiamate: una sola cartella da concedere in scrittura agli utenti.
+  TzExceptionManager.LogFolder := ExtractFilePath(ParamStr(0)) + 'logs\__exceptions';
+
   FiltroClipboard.Attivo := true; // Attiva il filtro dei caratteri spuri nel paste da clipboard
 
   Moduli := TModuli.Create(TModulo);
