@@ -86,7 +86,7 @@ inherited FormOrientamento: TFormOrientamento
     end
     object ImportaPlacement: TAction
       Caption = 'Importa Placement'
-      Hint = 'Importa nella classe del diplomato selezionato il foglio di placement del cliente: una rilevazione per riga, con riepilogo e conferma prima di scrivere'
+      Hint = 'Importa nella classe scelta nel filtro Classe il foglio di placement del cliente: una rilevazione per riga, con riepilogo e conferma prima di scrivere'
       ImageIndex = 1346
       OnExecute = ImportaPlacementExecute
     end

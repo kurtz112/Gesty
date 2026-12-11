@@ -282,12 +282,14 @@ begin
 end;
 
 // Mantis #356 - 2026-12-11: importa il foglio di placement del cliente (stesso tracciato di "Placement Della Classe")
-// nella classe del diplomato selezionato
+// nella classe scelta nel filtro Classe; la classe si controlla prima della scelta del file
 procedure TFormOrientamento.ImportaPlacementExecute(Sender: TObject);
 var
   Finestra: TOpenDialog;
 begin
   inherited;
+
+  Orientamento.ControllaClassePlacementScelta;
 
   Finestra := TOpenDialog.Create(nil);
   try

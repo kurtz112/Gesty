@@ -1287,11 +1287,36 @@ end;
 // ── TClasseBarFilter ──────────────────────────────────────────────────────────
 
 class procedure TClasseBarFilter.InitProperties(Props: TcxImageComboBoxProperties);
+var
+  DataSet: TzFbDataSet;
 begin
-  InitFromDataSet(Props, GestyFilters.lkPlacementClassi, 'ID_PROGETTO', 'DESCRIZIONE_CLASSE');
-  // la voce "Tutti" e' sempre la prima: qui non serve, il placement e' sempre di una classe sola
-  if (Props.Items.Count > 0) and VarIsNull(Props.Items[0].Value) then
-    Props.Items.Delete(0);
+  // Mantis #356 - 2026-12-11: il dataset generato da TableName chiude la SELECT con ORDER BY della chiave primaria, che
+  // annulla l'ordine della vista (anno formativo decrescente) e mostrava le classi dalla piu' vecchia. L'ordine si
+  // impone qui, dopo il ripristino della SELECT predefinita e prima dell'apertura; InitFromDataSet non si usa perche'
+  // riapre il dataset subito dopo il ripristino
+  Props.Items.Clear;
+  DataSet := GestyFilters.lkPlacementClassi;
+  DataSet.RevertSQL(False);
+  try
+    DataSet.OrderBy := 'ALUMNI_PLACEMENT_CLASSI.ANNO_FORMATIVO DESC, ALUMNI_PLACEMENT_CLASSI.DESCRIZIONE_CLASSE';
+    DataSet.Active := True;
+    DataSet.DisableControls;
+    try
+      DataSet.First;
+
+      // la voce "Tutti" qui non serve: il placement e' sempre di una classe sola
+      while not DataSet.Eof do
+      begin
+        TzToolFilterHelper.AddPickListValue(Props, DataSet.FieldByName('ID_PROGETTO').Value,
+          DataSet.FieldByName('DESCRIZIONE_CLASSE').AsString);
+        DataSet.Next;
+      end;
+    finally
+      DataSet.EnableControls;
+    end;
+  finally
+    DataSet.Active := False;
+  end;
   // le descrizioni sono lunghe: l'elenco si apre piu' largo della casella
   Props.DropDownWidth := 700;
 end;

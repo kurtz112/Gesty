@@ -154,6 +154,7 @@ type
     procedure AttivaPlacement;
     // Mantis #356 - 2026-12-11: importa nella classe scelta nel filtro Classe di "Placement Della Classe" il foglio di placement del cliente
     // (stesso tracciato di "Placement Della Classe"): una rilevazione occupazionale per riga, tutto o niente
+    procedure ControllaClassePlacementScelta;
     procedure ImportaPlacement(const NomeFile: string);
     // Mantis #356 - 2026-11-30: partecipanti del calendario, scelta multipla dai contatti e presenze stile registro
     procedure AggiungiPartecipanti;
@@ -480,7 +481,13 @@ begin
 
   case LeggiDataDallaCella(Valori, CHIAVE_OCCUPATO_NUMERO, CHIAVE_OCCUPATO_TESTO, Data) of
     edcValida:
-      Result.DataRilevazione := Data;
+      begin
+        Result.DataRilevazione := Data;
+
+        // Mantis #356 - 2026-12-11: una rilevazione non puo' essere di un giorno che deve ancora venire
+        if Trunc(Data) > Trunc(Date) then
+          ScartaRigaPlacement(Result, 'data "OCCUPATO AL" successiva a oggi');
+      end;
     edcNonValida:
       ScartaRigaPlacement(Result, 'data "OCCUPATO AL" non valida');
   else
@@ -2058,6 +2065,8 @@ begin
       raise Exception.Create('Attivita'' non trovata: potrebbe essere stata eliminata. Aggiornare il calendario.');
   end;
 
+  // Mantis #356 - 2026-12-11: dal Calendario la scheda si consulta soltanto; le attivita' si modificano dal loro elenco
+  dlgAttivita.ReadOnly := True;
   dlgAttivita.DataSet := Attivita;
   Result := dlgAttivita.Execute;
 end;
@@ -2097,6 +2106,17 @@ begin
 end;
 
 // --- importazione del foglio di placement della classe -------------------------------------------------------------------
+
+// Mantis #356 - 2026-12-11: la classe da cui importare e' quella scelta nel filtro Classe; l'errore esce prima della scelta del file
+procedure TOrientamento.ControllaClassePlacementScelta;
+var
+  Parametro: TFDParam;
+begin
+  Parametro := GetDataSet('Alumni_Placement_Classe').Params.FindParam('ID_PROGETTO');
+
+  if not Assigned(Parametro) or Parametro.IsNull then
+    raise Exception.Create('Scegliere la classe nel filtro Classe prima di importare il foglio.');
+end;
 
 procedure TOrientamento.ImportaPlacement(const NomeFile: string);
 var
