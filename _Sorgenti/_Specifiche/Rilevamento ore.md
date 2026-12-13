@@ -235,10 +235,18 @@ Se per il mese della data sono registrate le ore del cedolino del dipendente (`P
 ## GESTY-RIL-017 Fatturata e ore di recupero
 Due campi del rilevamento richiedono un'autorizzazione propria: segnare o togliere "fatturata" richiede `Risorse.OreRilevateFatturate`; indicare ore di recupero (`ORE_RECUPERO` maggiore di zero) richiede `Risorse.OreRecuperoAttivitaDiverse`. Chi non ha la seconda vede le ore di recupero a zero negli elenchi.
 
+Segnare "fatturata" su ore già validate non rifà i controlli dell'inserimento (validità dell'incarico alla data, sovrapposizioni, tetti di ore): il flag non cambia nessun dato su cui si basano e le ore validate sono già protette dalla rettifica (Mantis #391 e #392, 2026-12-13). Vale per la riga che era e resta validata; le righe non validate e ogni modifica di altri campi passano dai controlli completi.
+
 ### Scenario: ore di recupero senza autorizzazione
 - **Dato** un utente senza `Risorse.OreRecuperoAttivitaDiverse`
 - **Quando** inserisce un rilevamento con ore di recupero
 - **Allora** il salvataggio si ferma con l'errore di autorizzazione
+
+### Scenario: fatturare ore validate su un incarico che non copre più la data
+- **Dato** un rilevamento validato del 27/02/2026 su un incarico che oggi inizia il 06/03/2026
+- **Quando** un utente con `Risorse.OreRilevateFatturate` imposta "fatturata"
+- **Allora** il flag si salva, senza l'errore "Incarico non valido per questo rilevamento ore"
+- **Provato** il 2026-12-13 su una copia di Codebri (rilevamenti 19758-19761): prima della correzione l'errore compariva, dopo il flag si salva. Non ancora scritto come caso di `collaudo_specifiche`.
 
 ## GESTY-RIL-018 Cancellazione e collegamenti
 Cancellare un rilevamento lo scollega da tutte le righe che lo citano: righe elaborate dei file GRS, ore di sostegno, interventi integrativi, orario delle lezioni. Quelle righe restano, senza rilevamento.
