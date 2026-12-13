@@ -131,6 +131,7 @@ uses
   dxPSRichEditControlLnk,
   Base_Frame,
   zDbScheduler,
+  zDbScheduler.Types,
   dmScheduler.Tools,
   cxDBExtLookupComboBox,
   cxCheckBox,
@@ -325,6 +326,23 @@ begin
     end;
   FrameScheduler.Scheduler.OnDragDrop := FrameSchedulerSchedulerDragDrop;
   FrameScheduler.Scheduler.OnDragOver := FrameSchedulerSchedulerDragOver;
+  // Correzione 2026-12-13: Nuova Lezione dal tasto destro precompila progetto e corso
+  // selezionati, come il trascinamento. Senza progetto (anche con l'elenco vuoto, per
+  // esempio in un'installazione nuova) IdProgetto vale -1 e la scheda si apre vuota
+  FrameScheduler.OnPreparaNuovoEvento := procedure(var Params: TzSchedulerEventParams)
+    begin
+      if Orario.IdProgetto = -1 then
+        Exit;
+
+      Params.FieldName1 := 'ID_PROGETTO';
+      Params.Value1 := Orario.IdProgetto;
+
+      if Orario.IdCorso <> -1 then
+      begin
+        Params.FieldName2 := 'ID_CORSO';
+        Params.Value2 := Orario.IdCorso;
+      end;
+    end;
   FrameScheduler.AddToolbarButton(ApriGeneraCalendario).ButtonStyle := bsChecked;
   FrameScheduler.AddToolbarButton(RegistroStudenti);
 
