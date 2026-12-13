@@ -840,6 +840,8 @@ var
   Mail: TMail;
   zViewerMailWriter: TzOfficeMailWriter;
   SMTPServerParams: TSMTPServerParams;
+  FinestreDisattivate: TTaskWindowList;
+  ErroreInvio: string;
 begin
   // if not Config.zSystem.SettingExists('EVITA_INVIO_MAIL_OCCASIONALI') then
 
@@ -880,12 +882,31 @@ begin
     exit;
   end;
 
-  zViewerMailWriter := TzOfficeMailWriter.Create(Self);
+  // Correzione guide 2026-12-13: l'invio avviene con la procedura guidata non ancora
+  // distrutta. Il writer elabora i messaggi di Windows fra un passo e l'altro: col menu
+  // attivo si poteva riaprire Inserimento Incarico a meta' invio (violazione di accesso
+  // e procedura che non si apriva piu'). Le finestre restano disattivate fino alla fine,
+  // e un errore di posta si spiega dicendo che l'incarico e' comunque salvato.
+  ErroreInvio := '';
+  FinestreDisattivate := DisableTaskWindows(0);
   try
-    zViewerMailWriter.SendMail(Mail, SMTPServerParams);
+    zViewerMailWriter := TzOfficeMailWriter.Create(Self);
+    try
+      try
+        zViewerMailWriter.SendMail(Mail, SMTPServerParams);
+      except
+        on Errore: Exception do
+          ErroreInvio := Errore.Message;
+      end;
+    finally
+      FreeAndNil(zViewerMailWriter);
+    end;
   finally
-    FreeAndNil(zViewerMailWriter);
+    EnableTaskWindows(FinestreDisattivate);
   end;
+
+  if ErroreInvio <> '' then
+    ConfirmOk('L''incarico è stato salvato, ma la mail per il collaboratore occasionale non è stata inviata.' + sLineBreak + ErroreInvio);
 end;
 
 procedure TWizInserimentoIncarico.CorsiNewRecord(DataSet: TDataSet);
