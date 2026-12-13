@@ -1,8 +1,8 @@
 ---
 area: Tirocini
 progetto: Gesty
-aggiornato: 2026-11-27
-rilascio: Ticket_Gesty/369 - [Gesty.exe - irenemolesti@codebri.mb.it] Violazione del vinc/001
+aggiornato: 2026-12-13
+rilascio: OUT/20261213-decisioni-d1-d11-gesty/002
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -110,7 +110,7 @@ Ogni periodo ha un tipo (proroga `P`, sospensione `S`, interruzione `I`) e una d
 ### Scenario: proroga cancellata
 - **Dato** lo stesso tirocinio, prorogato al 31/07, senza altri periodi
 - **Quando** si cancella la proroga
-- **Allora** la data di fine resta 31/07 (punto da confermare sul banco: vedi i punti dubbi)
+- **Allora** la data di fine resta 31/07
 
 ## GESTY-TIR-006 Iscrizione al progetto collegata al tirocinio
 Il tirocinio si collega a una precisa iscrizione dello studente al progetto (`ID_STUDENTE_PROGETTO`). Se nessuno la indica, o se quella indicata non è più dello stesso studente e progetto, il programma sceglie da solo: prima un'iscrizione con il settore aziendale valorizzato, poi la più vecchia. Se lo studente non è iscritto al progetto, il tirocinio si salva senza iscrizione. Un'iscrizione creata dopo collega i tirocini dello stesso studente e progetto rimasti senza. Un'iscrizione con un tirocinio collegato non si cancella. Grazie al collegamento, l'elenco dei tirocini ha una sola riga per tirocinio anche quando lo studente ha più iscrizioni allo stesso progetto (ticket 229).
