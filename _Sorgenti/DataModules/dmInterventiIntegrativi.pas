@@ -263,6 +263,14 @@ begin
                   begin
                     sp := TSP_incarichi_Get_X_Int_Integrativo.Create(WriteTrans);
                     try
+                      // Correzione 2026-12-13: senza progetto e corso la procedura non proponeva mai l'incarico
+                      sp.ID_PROGETTO := FieldProgetto.Value;
+
+                      if FieldCorso.IsNull then
+                        sp.ID_CORSO.Clear
+                      else
+                        sp.ID_CORSO := FieldCorso.Value;
+
                       sp.ID_RISORSA := FieldDocente.Value;
                       sp.DATA_LEZIONE := FieldDataLezione.Value;
 
