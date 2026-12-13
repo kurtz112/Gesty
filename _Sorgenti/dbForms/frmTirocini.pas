@@ -152,7 +152,8 @@ begin
   layoutPagamentiMese.Visible := False;
   layoutPagamentiMese.Parent := Self;
   dx.InitLayoutControl(layoutPagamentiMese);
-  layoutPagamentiMese.Height := 50;
+  // 13.12.2026: nessuna altezza forzata. L'altezza viene dal DFM, gia' scalata sui DPI dello schermo;
+  // 50 pixel fissi tagliavano la riga con mese, anno e pulsanti.
 
   edMese.Properties.Items.Clear;
 
