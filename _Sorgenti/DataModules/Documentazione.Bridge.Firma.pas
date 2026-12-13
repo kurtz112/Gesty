@@ -89,6 +89,11 @@ type
     procedure InviaRegistrazione(IdFirmaRegistrazione: Int64);
     procedure InviaRegistrazioneConFirmatari(IdFirmaRegistrazione: Int64; const Firmatari: TArray<TzFirmaFirmatario>);
 
+    // Difetto guide lotto 7 (2026-12-13): i firmatari calcolati all'invio (contratti)
+    // non venivano scritti e il pannello Firmatari restava vuoto. Si salvano a invio
+    // riuscito, solo se la pratica non ne ha gia' (nome, ruolo, e-mail, telefono).
+    procedure SalvaFirmatariSeMancanti(IdFirmaRegistrazione: Int64; const Firmatari: TArray<TzFirmaFirmatario>);
+
     // polling dello stato: aggiorna la registrazione e, a busta completata,
     // fa creare al provider le versioni FIR/RIC nella catena
     procedure AggiornaStatoRegistrazione(IdFirmaRegistrazione: Int64);
@@ -139,6 +144,9 @@ var
   DocumentazioneBridgeFirma: TDocumentazioneBridgeFirma;
 
 implementation
+
+uses
+  SmartInspect.Vcl.SiAuto;
 
 {%CLASSGROUP 'Vcl.Controls.TControl'}
 {$R *.dfm}
@@ -603,6 +611,57 @@ begin
     spInviata.ExecuteAndCommit;
   finally
     FreeAndNil(spInviata);
+  end;
+
+  SalvaFirmatariSeMancanti(IdFirmaRegistrazione, Firmatari);
+end;
+
+procedure TDocumentazioneBridgeFirma.SalvaFirmatariSeMancanti(IdFirmaRegistrazione: Int64; const Firmatari: TArray<TzFirmaFirmatario>);
+var
+  spElenco: TSP_OBJ_FILES_FIRMA_FIRMATARI;
+  spFirmatario: TSP_OBJ_FILES_FIRMA_FIRMATARIO_ADD;
+  firmatario: TzFirmaFirmatario;
+  GiaPresenti: Boolean;
+begin
+  // Difetto guide lotto 7 (2026-12-13): i contratti ricalcolano i firmatari a ogni invio
+  // e non li scrivevano: il pannello Firmatari del Registro Firma restava vuoto.
+  if Length(Firmatari) = 0 then
+    exit;
+
+  // la busta e' gia' partita e lo stato e' gia' salvato: un errore qui non deve
+  // far apparire come fallito un invio riuscito, e al massimo il pannello resta vuoto
+  try
+    spElenco := GetSP<TSP_OBJ_FILES_FIRMA_FIRMATARI>();
+    try
+      spElenco.Id_Firma_Registrazione := IdFirmaRegistrazione;
+      spElenco.Open;
+      GiaPresenti := not spElenco.EOF;
+      spElenco.Close;
+    finally
+      FreeAndNil(spElenco);
+    end;
+
+    if GiaPresenti then
+      exit;
+
+    for firmatario in Firmatari do
+    begin
+      spFirmatario := GetSP<TSP_OBJ_FILES_FIRMA_FIRMATARIO_ADD>();
+      try
+        spFirmatario.Id_Firma_Registrazione := IdFirmaRegistrazione;
+        spFirmatario.Ruolo := firmatario.Ruolo;
+        spFirmatario.Cognome := firmatario.Cognome;
+        spFirmatario.Nome := firmatario.Nome;
+        spFirmatario.Email := firmatario.Email;
+        spFirmatario.Telefono := firmatario.Telefono;
+        spFirmatario.ExecuteAndCommit;
+      finally
+        FreeAndNil(spFirmatario);
+      end;
+    end;
+  except
+    on E: Exception do
+      SiMain.LogException(E);
   end;
 end;
 
