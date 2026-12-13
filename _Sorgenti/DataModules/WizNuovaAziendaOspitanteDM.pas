@@ -319,14 +319,37 @@ begin
 end;
 
 procedure TWizNuovaAziendaOspitante.ConvenzioniNewRecord(DataSet: TDataSet);
+var
+  sp: TSP_AZIENDE_GET_LEGALE_RAPPRESENT;
+  IdLegaleRappresentante: integer;
 begin
   inherited;
   DataSet.FieldByName('ID_ENTE').Value := Common.EnteDefault;
 
-  DataSet.FieldByName('ID_DELEGATO_FIRMA').Value := Aziende.FieldByName('ID_LEGALE_RAPPRESENTANTE').Value;
+  // Decisione D12c - 2026-12-13: il legale rappresentante si legge dal database e non dal record
+  // dell'azienda in memoria. Il record era stato letto prima di inserire i contatti, quindi il
+  // legale rappresentante appena inserito non c'era e il delegato restava vuoto. La procedura
+  // gira sulla stessa transazione della procedura guidata e vede anche i contatti non ancora
+  // confermati; -1 vuol dire nessun legale rappresentante.
+  IdLegaleRappresentante := -1;
 
-  if not DataSet.FieldByName('ID_DELEGATO_FIRMA').IsNull then
+  if not Aziende.FieldByName('ID_AZIENDA').IsNull then
+  begin
+    sp := TSP_AZIENDE_GET_LEGALE_RAPPRESENT.Create(WriteTrans);
+    try
+      sp.id_Azienda := Aziende.FieldByName('ID_AZIENDA').AsInteger;
+      sp.ExecuteWithoutCommit;
+      IdLegaleRappresentante := sp.id_Legale_Rappresentante;
+    finally
+      FreeAndNil(sp);
+    end;
+  end;
+
+  if IdLegaleRappresentante <> -1 then
+  begin
+    DataSet.FieldByName('ID_DELEGATO_FIRMA').AsInteger := IdLegaleRappresentante;
     DataSet.FieldByName('DELEGATO_FIRMA_QUALIFICA').Value := 'Titolare';
+  end;
 end;
 
 end.
