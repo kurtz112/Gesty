@@ -22675,25 +22675,6 @@ TSP_progetti_Figure_Profession_Fill = class (TzStoredProc)
     property Figure_Professionali: TNullableString read fFigure_Professionali write fFigure_Professionali;
 end;
 
-[TStoredProcedure('PROGETTI_FORMATIVI_ADD_STUDENTE')]
-{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
-TSP_progetti_Formativi_Add_Studente = class (TzStoredProc)
-  private
-    fId_Progetto_Formativo: TNullableInt64;
-    fId_Azienda_Ospitante: TNullableInt64;
-    fId_Studente: TNullableInt64;
-  public
-    //
-    [TParamAttribute('ID_PROGETTO_FORMATIVO', ptInput, False)]
-    property Id_Progetto_Formativo: TNullableInt64 read fId_Progetto_Formativo write fId_Progetto_Formativo;
-    //
-    [TParamAttribute('ID_AZIENDA_OSPITANTE', ptInput, False)]
-    property Id_Azienda_Ospitante: TNullableInt64 read fId_Azienda_Ospitante write fId_Azienda_Ospitante;
-    //
-    [TParamAttribute('ID_STUDENTE', ptInput, False)]
-    property Id_Studente: TNullableInt64 read fId_Studente write fId_Studente;
-end;
-
 [TStoredProcedure('PROGETTI_GET_CANALE_SIUF')]
 {$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
 TSP_progetti_Get_Canale_Siuf = class (TzStoredProc)
