@@ -1,7 +1,7 @@
 ---
 area: Rilevamento ore
 progetto: Gesty
-aggiornato: 2026-12-01
+aggiornato: 2026-12-13
 rilascio: Ticket_Gesty/375 - elenco ore non validate/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
@@ -246,7 +246,7 @@ Segnare "fatturata" su ore già validate non rifà i controlli dell'inserimento 
 - **Dato** un rilevamento validato del 27/02/2026 su un incarico che oggi inizia il 06/03/2026
 - **Quando** un utente con `Risorse.OreRilevateFatturate` imposta "fatturata"
 - **Allora** il flag si salva, senza l'errore "Incarico non valido per questo rilevamento ore"
-- **Provato** il 2026-12-13 su una copia di Codebri (rilevamenti 19758-19761): prima della correzione l'errore compariva, dopo il flag si salva. Non ancora scritto come caso di `collaudo_specifiche`.
+- **Provato** il 2026-12-13 su una copia di Codebri (rilevamenti 19758-19761): prima della correzione l'errore compariva, dopo il flag si salva. Caso in `04-rilevamento-ore-terza-parte.sql` (GESTY-RIL-017).
 
 ## GESTY-RIL-018 Cancellazione e collegamenti
 Cancellare un rilevamento lo scollega da tutte le righe che lo citano: righe elaborate dei file GRS, ore di sostegno, interventi integrativi, orario delle lezioni. Quelle righe restano, senza rilevamento.
