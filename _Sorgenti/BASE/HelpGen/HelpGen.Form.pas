@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-12-11
+// Ultima modifica: 2026-12-14
 // ---------------------------------------------------------------------------
 
 unit HelpGen.Form;
@@ -146,6 +146,10 @@ uses
 const
   // Messaggio che la form manda a se stessa quando cambia lo skin: la guida si ricarica fuori dalla notifica
   HelpFormSkinChangedMessage = WM_APP + 321;
+  // Messaggio con cui l'elenco sposta il fuoco fuori da un separatore
+  HelpFormSkipSeparatorMessage = WM_APP + 322;
+  // Dato dei nodi separatori dell'elenco: non e' mai una posizione valida di FTreeFiles
+  TreeSeparatorData = Pointer(MaxInt);
 
 type
   THelpForm = class(TForm, IcxLookAndFeelNotificationListener)
@@ -184,6 +188,8 @@ type
     FHistory: TStringList;
     FHistoryPosition: Integer;
     FSyncing: Boolean;
+    // riga da cui si arrivava sul separatore (solo confronto di puntatori): dice il verso del salto
+    FSeparatorFrom: TcxTreeListNode;
     FLastQuery: string;
     // Finestra che ha chiamato la guida: si tengono i nomi, perche' la finestra puo' chiudersi
     FSubjectComponent: TComponent;
@@ -195,8 +201,9 @@ type
     FShownOnce: Boolean;
     // larghezza dell'elenco calcolata una sola volta, all'avvio: dopo resta quella scelta con il divisore
     FPaneSized: Boolean;
-    // Guide della finestra chiamante (principale e aggiuntive, solo file esistenti): gruppo in cima all'elenco
+    // Guide della finestra chiamante (principale e aggiuntive, solo file esistenti)
     FGroupGuides: TStringList;
+    // cartella (form) per cui e' stato costruito l'elenco: se cambia, l'elenco si rifa
     FGroupShown: string;
     // Colori dello skin sulla guida: scelta dell'utente (vale finche' la form vive) e stato del testo mostrato
     FUseSkinColors: Boolean;
@@ -214,6 +221,7 @@ type
     procedure EndLightOutput(RestoreSkinColors: Boolean);
     procedure ButtonSkinColorsClick(Sender: TObject);
     procedure SkinChangedMessage(var Message: TMessage); message HelpFormSkinChangedMessage;
+    procedure SkipSeparatorMessage(var Message: TMessage); message HelpFormSkipSeparatorMessage;
     // IcxLookAndFeelNotificationListener
     function GetObject: TObject;
     procedure MasterLookAndFeelChanged(Sender: TcxLookAndFeel; AChangedValues: TcxLookAndFeelValues);
@@ -228,6 +236,7 @@ type
     procedure LayoutToolbar;
     procedure UpdateToolbar;
     procedure LoadTree;
+    procedure TreeCustomDrawDataCell(Sender: TcxCustomTreeList; ACanvas: TcxCanvas; AViewInfo: TcxTreeListEditCellViewInfo; var ADone: Boolean);
     procedure FitLeftPaneWidth;
     procedure SelectGuideInTree(const FileName: string);
     function TreeNodeFileName(Node: TcxTreeListNode): string;
@@ -1117,13 +1126,16 @@ begin
   FTree.Align := alClient;
   FTree.OptionsView.Headers := false;
   FTree.OptionsView.ColumnAutoWidth := true;
-  FTree.OptionsView.ShowRoot := false;
+  // con ShowRoot spento i nodi della prima fila non mostrano il segno per aprirli
+  FTree.OptionsView.ShowRoot := true;
+  FTree.OptionsView.Buttons := true;
   FTree.OptionsData.Editing := false;
   FTree.OptionsData.Deleting := false;
   FTree.OptionsSelection.CellSelect := false;
   Column := FTree.CreateColumn;
   Column.Caption.Text := 'Guida';
   FTree.OnFocusedNodeChanged := TreeFocusedNodeChanged;
+  FTree.OnCustomDrawDataCell := TreeCustomDrawDataCell;
 
   FResults := TcxTreeList.Create(Self);
   FResults.Parent := FLeftPane;
@@ -1188,70 +1200,265 @@ begin
   LayoutToolbar;
 end;
 
-// Guide ufficiali in ordine alfabetico: i titoli si leggono dai file in pochi millisecondi
+// Guide raggruppate per form: ogni cartella di Documentazione e' una form. La form della finestra chiamante sta in
+// cima (aperta se ha piu' guide), poi le altre in ordine alfabetico, infine il contenitore "Varie" con le guide
+// comuni; un separatore sotto la form corrente e uno prima di "Varie". Una form con una sola guida e' una riga
+// semplice; con piu' guide e' un nodo che apre la guida principale e contiene le altre.
+// I titoli si leggono dai file in pochi millisecondi
 procedure THelpForm.LoadTree;
+type
+  TFormGuides = TList<TPair<string, string>>;
 var
   Titles: TArray<TPair<string, string>>;
   Pair: TPair<string, string>;
-  Node: TcxTreeListNode;
-  GroupNode: TcxTreeListNode;
-  GroupFile: string;
+  Forms: TObjectDictionary<string, TFormGuides>;
+  Varie: TFormGuides;
+  Guides: TFormGuides;
+  FormKeys: TList<string>;
+  FormTitles: TDictionary<string, string>;
+  GuideComparer: IComparer<TPair<string, string>>;
+  CurrentKey: string;
+  Key: string;
+  Folder: string;
+  RootName: string;
+  OthersCount: Integer;
+  VarieNode: TcxTreeListNode;
+
+  // nome della cartella che contiene la guida; vuoto se sta nella radice di Documentazione
+  function FolderOf(const FileName: string): string;
+  begin
+    Result := ExtractFileName(ExcludeTrailingPathDelimiter(ExtractFilePath(FileName)));
+
+    if SameText(Result, RootName) then
+      Result := '';
+  end;
+
+  // posizione della guida principale della form (stesso nome della cartella), -1 se manca
+  function MainIndex(FormGuides: TFormGuides; const FormKey: string): Integer;
+  var
+    Index: Integer;
+  begin
+    Result := -1;
+
+    for Index := 0 to FormGuides.Count - 1 do
+      if SameText(TPath.GetFileNameWithoutExtension(FormGuides[Index].Value), FormKey) then
+        Exit(Index);
+  end;
+
+  function FormTitle(FormGuides: TFormGuides; const FormKey: string): string;
+  var
+    Main: Integer;
+  begin
+    Main := MainIndex(FormGuides, FormKey);
+
+    if Main >= 0 then
+      Result := FormGuides[Main].Key
+    else
+      Result := FormKey;
+  end;
+
+  procedure AddGuideNode(Parent: TcxTreeListNode; const Title, FileName: string);
+  var
+    GuideNode: TcxTreeListNode;
+  begin
+    if Assigned(Parent) then
+      GuideNode := Parent.AddChild
+    else
+      GuideNode := FTree.Add;
+
+    GuideNode.Texts[0] := Title;
+    GuideNode.Data := Pointer(FTreeFiles.Add(FileName) + 1);
+  end;
+
+  procedure AddSeparator;
+  var
+    SeparatorNode: TcxTreeListNode;
+  begin
+    SeparatorNode := FTree.Add;
+    SeparatorNode.Texts[0] := '';
+    SeparatorNode.Data := TreeSeparatorData;
+    SeparatorNode.Enabled := false;
+  end;
+
+  procedure AddForm(const FormKey: string; FormGuides: TFormGuides; Expanded: Boolean);
+  var
+    Main: Integer;
+    Index: Integer;
+    FormNode: TcxTreeListNode;
+  begin
+    if FormGuides.Count = 1 then
+    begin
+      AddGuideNode(nil, FormGuides[0].Key, FormGuides[0].Value);
+      Exit;
+    end;
+
+    Main := MainIndex(FormGuides, FormKey);
+    FormNode := FTree.Add;
+    FormNode.Texts[0] := FormTitle(FormGuides, FormKey);
+
+    // il nodo della form apre la guida principale; i figli sono le altre guide
+    if Main >= 0 then
+      FormNode.Data := Pointer(FTreeFiles.Add(FormGuides[Main].Value) + 1);
+
+    for Index := 0 to FormGuides.Count - 1 do
+      if Index <> Main then
+        AddGuideNode(FormNode, FormGuides[Index].Key, FormGuides[Index].Value);
+
+    if Expanded then
+      FormNode.Expand(false);
+  end;
+
 begin
   if not Assigned(FIndex) then
     FIndex := TGuideIndex.Create(zHelpConfig.HelpFolder);
 
   FIndex.RefreshTitles;
-  FGroupShown := FGroupGuides.Text;
+  FGroupShown := FSubjectFolder;
   Titles := FIndex.GuideTitles;
+  RootName := ExtractFileName(ExcludeTrailingPathDelimiter(zHelpConfig.HelpFolder));
 
-  TArray.Sort<TPair<string, string>>(Titles, TComparer<TPair<string, string>>.Construct(
+  GuideComparer := TComparer<TPair<string, string>>.Construct(
     function(const Left, Right: TPair<string, string>): Integer
     begin
       Result := CompareText(Left.Key, Right.Key);
-    end));
+    end);
 
-  FSyncing := true;
+  Forms := TObjectDictionary<string, TFormGuides>.Create([doOwnsValues], TIStringComparer.Ordinal);
+  Varie := TFormGuides.Create;
+  FormKeys := TList<string>.Create;
+  FormTitles := TDictionary<string, string>.Create(TIStringComparer.Ordinal);
   try
-    FTree.BeginUpdate;
-    try
-      FTree.Clear;
-      FTreeFiles.Clear;
+    // le cartelle che cominciano con un trattino basso (guide comuni) e i file nella radice vanno in "Varie"
+    for Pair in Titles do
+    begin
+      Folder := FolderOf(Pair.Value);
 
-      // gruppo delle guide della finestra chiamante, in cima: il nodo del gruppo non apre niente
-      if FGroupGuides.Count > 0 then
+      if Folder.IsEmpty or Folder.StartsWith('_') then
+        Varie.Add(Pair)
+      else
       begin
-        GroupNode := FTree.Add;
-        GroupNode.Texts[0] := 'Guide di questa finestra';
-
-        for GroupFile in FGroupGuides do
+        if not Forms.TryGetValue(Folder, Guides) then
         begin
-          Node := GroupNode.AddChild;
-
-          if FIndex.TitleOf(GroupFile).IsEmpty then
-            Node.Texts[0] := TPath.GetFileNameWithoutExtension(GroupFile)
-          else
-            Node.Texts[0] := FIndex.TitleOf(GroupFile);
-
-          Node.Data := Pointer(FTreeFiles.Add(GroupFile) + 1);
+          Guides := TFormGuides.Create;
+          Forms.Add(Folder, Guides);
         end;
 
-        GroupNode.Expand(false);
+        Guides.Add(Pair);
       end;
+    end;
 
-      for Pair in Titles do
+    Varie.Sort(GuideComparer);
+
+    for Key in Forms.Keys do
+    begin
+      Forms[Key].Sort(GuideComparer);
+      FormKeys.Add(Key);
+      FormTitles.Add(Key, FormTitle(Forms[Key], Key));
+    end;
+
+    FormKeys.Sort(TComparer<string>.Construct(
+      function(const Left, Right: string): Integer
       begin
-        Node := FTree.Add;
-        Node.Texts[0] := Pair.Key;
-        Node.Data := Pointer(FTreeFiles.Add(Pair.Value) + 1);
+        Result := CompareText(FormTitles[Left], FormTitles[Right]);
+      end));
+
+    CurrentKey := '';
+
+    if not FSubjectFolder.IsEmpty then
+      for Key in FormKeys do
+        if SameText(Key, FSubjectFolder) then
+          CurrentKey := Key;
+
+    OthersCount := FormKeys.Count;
+
+    if not CurrentKey.IsEmpty then
+      Dec(OthersCount);
+
+    FSyncing := true;
+    try
+      FTree.BeginUpdate;
+      try
+        FTree.Clear;
+        FTreeFiles.Clear;
+
+        if not CurrentKey.IsEmpty then
+        begin
+          AddForm(CurrentKey, Forms[CurrentKey], true);
+
+          if (OthersCount > 0) or (Varie.Count > 0) then
+            AddSeparator;
+        end;
+
+        for Key in FormKeys do
+          if not SameText(Key, CurrentKey) then
+            AddForm(Key, Forms[Key], false);
+
+        if Varie.Count > 0 then
+        begin
+          // il secondo separatore solo se non c'e' gia' quello sotto la form corrente
+          if (OthersCount > 0) then
+            AddSeparator;
+
+          VarieNode := FTree.Add;
+          VarieNode.Texts[0] := 'Varie';
+
+          for Pair in Varie do
+            AddGuideNode(VarieNode, Pair.Key, Pair.Value);
+        end;
+      finally
+        FTree.EndUpdate;
       end;
     finally
-      FTree.EndUpdate;
+      FSyncing := false;
     end;
   finally
-    FSyncing := false;
+    FreeAndNil(FormTitles);
+    FreeAndNil(FormKeys);
+    FreeAndNil(Varie);
+    FreeAndNil(Forms);
   end;
 
   FitLeftPaneWidth;
+end;
+
+// Sposta il fuoco dell'elenco fuori da un separatore, nel verso in cui ci si muoveva
+procedure THelpForm.SkipSeparatorMessage(var Message: TMessage);
+var
+  Node: TcxTreeListNode;
+  Target: TcxTreeListNode;
+begin
+  Node := FTree.FocusedNode;
+
+  if Assigned(Node) and (Node.Data = TreeSeparatorData) then
+  begin
+    Target := Node.GetNextVisible;
+
+    // si arrivava dalla riga sotto il separatore: il fuoco va sopra
+    if Assigned(FSeparatorFrom) and (FSeparatorFrom = Target) then
+      Target := Node.GetPrevVisible;
+
+    if Assigned(Target) then
+      Target.Focused := true;
+  end;
+
+  FSeparatorFrom := nil;
+end;
+
+// Disegna i separatori dell'elenco: riga vuota con una linea sottile al centro
+procedure THelpForm.TreeCustomDrawDataCell(Sender: TcxCustomTreeList; ACanvas: TcxCanvas;
+  AViewInfo: TcxTreeListEditCellViewInfo; var ADone: Boolean);
+var
+  Bounds: TRect;
+  LineTop: Integer;
+begin
+  if AViewInfo.Node.Data <> TreeSeparatorData then
+    exit;
+
+  Bounds := AViewInfo.BoundsRect;
+  ACanvas.FillRect(Bounds);
+  LineTop := Bounds.Top + (Bounds.Bottom - Bounds.Top) div 2;
+  ACanvas.FillRect(Rect(Bounds.Left + 8, LineTop, Bounds.Right - 8, LineTop + 1), clGray);
+  ADone := true;
 end;
 
 // Larghezza dell'elenco = titolo piu' lungo (con rientro dei figli, barra di scorrimento e margini), calcolata
@@ -1344,6 +1551,19 @@ begin
   if FSyncing then
     exit;
 
+  // un separatore non resta a fuoco: il fuoco passa alla riga successiva (o precedente, se si veniva dal basso).
+  // Lo spostamento si fa fuori dalla notifica con un messaggio: cambiare il fuoco qui dentro e' un rientro nel controllo
+  if Assigned(AFocusedNode) and (AFocusedNode.Data = TreeSeparatorData) then
+  begin
+    // si tiene solo il puntatore della riga di partenza, senza leggerne i dati dentro la notifica
+    FSeparatorFrom := APrevFocusedNode;
+
+    if HandleAllocated then
+      PostMessage(Handle, HelpFormSkipSeparatorMessage, 0, 0);
+
+    exit;
+  end;
+
   FileName := TreeNodeFileName(AFocusedNode);
 
   if not FileName.IsEmpty then
@@ -1381,8 +1601,8 @@ begin
   if Visible and CallerModal and not (fsModal in FormState) then
     Hide;
 
-  // l'elenco si rifa quando cambia il gruppo delle guide della finestra chiamante
-  if (FTreeFiles.Count = 0) or (FGroupShown <> FGroupGuides.Text) then
+  // l'elenco si rifa quando cambia la form della finestra chiamante
+  if (FTreeFiles.Count = 0) or (FGroupShown <> FSubjectFolder) then
     LoadTree;
 
   if not FShownOnce then
