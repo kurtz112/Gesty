@@ -354,6 +354,8 @@ var
   sp: TSP_richieste_Attiv_Check_Cod_Fisc;
   CodiceFiscale, PartitaIVA: string;
   spBelfiore: TSP_zz_Comuni_Get;
+  Sesso: string;
+  DataNascita: TDateTime;
 begin
   CodiceFiscale := Coalesce(aCodiceFiscale, aPartitaIVA);
 
@@ -415,20 +417,36 @@ begin
     if TipoRisorsa = trPersonale then
       if CodiceFiscaleValido(CodiceFiscale) then
       begin
-        RichiestaAttivazione.FieldByName('SESSO').asString := EstraiSessoDaCodiceFiscale(CodiceFiscale);
-        RichiestaAttivazione.FieldByName('DATA_NASCITA').AsDateTime := EstraiDataNascitaDaCodiceFiscale(CodiceFiscale);
+        // si scrive solo quello che il codice permette di ricavare: un codice valido
+        // ma senza struttura di persona lascia vuoti i campi da compilare a mano
+        Sesso := EstraiSessoDaCodiceFiscale(CodiceFiscale);
+        if Sesso <> '' then
+          RichiestaAttivazione.FieldByName('SESSO').asString := Sesso;
+
+        DataNascita := EstraiDataNascitaDaCodiceFiscale(CodiceFiscale);
+        if DataNascita <> 0 then
+          RichiestaAttivazione.FieldByName('DATA_NASCITA').AsDateTime := DataNascita;
 
         Belfiore := EstraiBelfioreNascitaDaCodiceFiscale(CodiceFiscale);
 
-        spBelfiore := TSP_zz_Comuni_Get.Create(WriteTrans);
-        try
-          spBelfiore.Belfiore := Belfiore;
-          spBelfiore.ExecuteWithoutCommit;
-          RichiestaAttivazione.FieldByName('LUOGO_NASCITA').asString := spBelfiore.Comune;
-          RichiestaAttivazione.FieldByName('SIGLA_STATO_NASCITA').asString := spBelfiore.Sigla_Stato;
-          RichiestaAttivazione.FieldByName('CITTADINANZA').asString := spBelfiore.Nazionalita;
-        finally
-          FreeAndNil(spBelfiore);
+        if Belfiore <> '' then
+        begin
+          spBelfiore := TSP_zz_Comuni_Get.Create(WriteTrans);
+          try
+            spBelfiore.Belfiore := Belfiore;
+            spBelfiore.ExecuteWithoutCommit;
+
+            if spBelfiore.Comune.GetValueOrDefault <> '' then
+              RichiestaAttivazione.FieldByName('LUOGO_NASCITA').asString := spBelfiore.Comune;
+
+            if spBelfiore.Sigla_Stato.GetValueOrDefault <> '' then
+              RichiestaAttivazione.FieldByName('SIGLA_STATO_NASCITA').asString := spBelfiore.Sigla_Stato;
+
+            if spBelfiore.Nazionalita.GetValueOrDefault <> '' then
+              RichiestaAttivazione.FieldByName('CITTADINANZA').asString := spBelfiore.Nazionalita;
+          finally
+            FreeAndNil(spBelfiore);
+          end;
         end;
       end;
   end

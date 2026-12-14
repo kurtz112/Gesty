@@ -1,8 +1,8 @@
 ---
 area: Richieste di attivazione
 progetto: Gesty
-aggiornato: 2026-12-08
-rilascio: OUT/20261208-attivita-rinviate-gesty-278-263/004
+aggiornato: 2026-12-14
+rilascio: OUT/20261214-correzione-codice-fiscale-sesso-data-nascita-gesty/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -119,12 +119,17 @@ Se esiste già una richiesta con lo stesso codice fiscale, la procedura non ne c
 - **Allora** si riapre la richiesta esistente, che torna nello stato Inserita con la data di oggi
 
 ## GESTY-ATT-007 Dati obbligatori e valori proposti
-I dati obbligatori dipendono dal tipo (`RICHIESTE_ATTIV_CAMPI_NOT_NULL`): per tutti esigenza, codice fiscale, tipo di inquadramento e tipologia di fornitore; per una persona anche cognome, nome, dipendente pubblico, indirizzo completo di residenza, sesso, data e luogo di nascita, stato di nascita e titolo di studio; per un'azienda anche partita IVA, ragione sociale, sede legale e sede operativa complete, cognome, nome, codice fiscale, luogo e data di nascita del legale rappresentante. Su una richiesta nuova la procedura propone il tipo di inquadramento predefinito per il tipo di risorsa (`GET_INQUADRAMENTO_DEFAULT`) e, per una persona con codice fiscale valido, ricava sesso, data, luogo e stato di nascita e cittadinanza.
+I dati obbligatori dipendono dal tipo (`RICHIESTE_ATTIV_CAMPI_NOT_NULL`): per tutti esigenza, codice fiscale, tipo di inquadramento e tipologia di fornitore; per una persona anche cognome, nome, dipendente pubblico, indirizzo completo di residenza, sesso, data e luogo di nascita, stato di nascita e titolo di studio; per un'azienda anche partita IVA, ragione sociale, sede legale e sede operativa complete, cognome, nome, codice fiscale, luogo e data di nascita del legale rappresentante. Su una richiesta nuova la procedura propone il tipo di inquadramento predefinito per il tipo di risorsa (`GET_INQUADRAMENTO_DEFAULT`) e, per una persona con codice fiscale valido, ricava sesso, data, luogo e stato di nascita e cittadinanza. Si scrive solo ciò che il codice permette di ricavare: se è valido ma non ha la struttura del codice di una persona, i dati che non si leggono restano come sono. La stessa regola vale quando si scrive il codice fiscale nelle altre schede che ne ricavano questi dati.
 
 ### Scenario: dati ricavati dal codice fiscale
-- **Dato** una richiesta nuova di tipo persona con codice fiscale valido
+- **Dato** una richiesta nuova di tipo persona con codice fiscale PRVGDA80A01F205I
 - **Quando** si passa alla pagina dei dati anagrafici
 - **Allora** sesso, data di nascita, comune, stato di nascita e cittadinanza sono già compilati
+
+### Scenario: codice valido senza struttura di persona
+- **Dato** una scheda con sesso e data di nascita già indicati
+- **Quando** si scrive il codice fiscale PRVGDUAAAAAAAAAQ
+- **Allora** sesso e data di nascita restano quelli indicati e la scheda si salva
 
 ## GESTY-ATT-008 Allegati obbligatori
 La procedura guidata non si chiude con Fine finché mancano gli allegati richiesti (`RICHIESTE_ATTIV_VERIFICA_ALLEG`), e li elenca ("Mancano i seguenti allegati: ..."). Ogni allegato deve avere il tipo. Quali tipi servono lo dice la tabella dei tipi di allegato (`ZZ_TIPO_ALLEGATI`): quelli per le persone, quelli in più per le persone che hanno bisogno del permesso di soggiorno, quelli per le aziende, quelli per il casellario giudiziario quando è stato fornito un certificato o una dichiarazione. I tipi per il casellario si aggiungono agli altri, non li sostituiscono: con casellario `C` o `D` servono gli allegati normali più quelli del casellario, con `O`, `N` o vuoto solo quelli normali. Per chi ha bisogno del permesso di soggiorno ("Permesso di soggiorno richiesto", `PERMESSO_DI_SOGGIORNO_RICHIESTO`) il valore si salva come lo indica l'utente, e se non è indicato vale "no". Gli allegati di una richiesta annullata con Annulla non restano, perché la procedura lavora in una transazione sola che si conferma solo con Fine.

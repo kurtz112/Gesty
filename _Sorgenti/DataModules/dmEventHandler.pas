@@ -1,4 +1,4 @@
-﻿unit dmEventHandler;
+unit dmEventHandler;
 
 interface
 
@@ -75,6 +75,8 @@ var
   DataSet: TDataSet;
   Estero: Boolean;
   Azienda: Boolean;
+  Sesso: string;
+  DataNascita: TDateTime;
 begin
   if Sender.IsNull then
     exit;
@@ -121,29 +123,45 @@ begin
     else
     begin
 
+      // si scrive solo quello che il codice permette di ricavare: un codice valido
+      // ma senza struttura di persona (o di un residente estero) non deve
+      // sostituire i dati gia' digitati con valori vuoti
       if assigned(DataSet.FindField('SESSO')) then
-        DataSet.FieldByName('SESSO').asString := EstraiSessoDaCodiceFiscale(s);
+      begin
+        Sesso := EstraiSessoDaCodiceFiscale(s);
+
+        if Sesso <> '' then
+          DataSet.FieldByName('SESSO').asString := Sesso;
+      end;
 
       if assigned(DataSet.FindField('DATA_NASCITA')) then
-        DataSet.FieldByName('DATA_NASCITA').AsDateTime := EstraiDataNascitaDaCodiceFiscale(s);
+      begin
+        DataNascita := EstraiDataNascitaDaCodiceFiscale(s);
+
+        if DataNascita <> 0 then
+          DataSet.FieldByName('DATA_NASCITA').AsDateTime := DataNascita;
+      end;
 
       Belfiore := EstraiBelfioreNascitaDaCodiceFiscale(s);
 
-      sp := TSP_zz_Comuni_Get.Create(WriteTrans);
-      try
-        sp.Belfiore := Belfiore;
-        sp.ExecuteWithoutCommit;
+      if Belfiore <> '' then
+      begin
+        sp := TSP_zz_Comuni_Get.Create(WriteTrans);
+        try
+          sp.Belfiore := Belfiore;
+          sp.ExecuteWithoutCommit;
 
-        if assigned(DataSet.FindField('LUOGO_NASCITA')) then
-          DataSet.FieldByName('LUOGO_NASCITA').asString := sp.Comune;
+          if assigned(DataSet.FindField('LUOGO_NASCITA')) and (sp.Comune.GetValueOrDefault <> '') then
+            DataSet.FieldByName('LUOGO_NASCITA').asString := sp.Comune;
 
-        if assigned(DataSet.FindField('SIGLA_STATO_NASCITA')) then
-          DataSet.FieldByName('SIGLA_STATO_NASCITA').asString := sp.Sigla_Stato;
+          if assigned(DataSet.FindField('SIGLA_STATO_NASCITA')) and (sp.Sigla_Stato.GetValueOrDefault <> '') then
+            DataSet.FieldByName('SIGLA_STATO_NASCITA').asString := sp.Sigla_Stato;
 
-        if assigned(DataSet.FindField('CITTADINANZA')) then
-          DataSet.FieldByName('CITTADINANZA').asString := sp.Nazionalita;
-      finally
-        FreeAndNil(sp);
+          if assigned(DataSet.FindField('CITTADINANZA')) and (sp.Nazionalita.GetValueOrDefault <> '') then
+            DataSet.FieldByName('CITTADINANZA').asString := sp.Nazionalita;
+        finally
+          FreeAndNil(sp);
+        end;
       end;
     end;
 end;
