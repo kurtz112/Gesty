@@ -139,7 +139,7 @@ Il rilevamento generato si scollega da tutte le righe che lo citano quando viene
 - **Allora** si riusa il rilevamento esistente, senza crearne un secondo
 
 ## GESTY-RIL-008 Validazione
-Validare un rilevamento significa confermarlo per compensi e rendicontazione. Serve l'autorizzazione `Risorse.ValidazioneOreRilevate`; per togliere la validazione servono questa e `Risorse.SbloccoOreValidate`. Si validano solo rilevamenti con incarico. Chi valida, quando, e ogni validazione o sblocco restano registrati (`ID_VALIDATORE`, `DATA_ORA_VALIDAZIONE`, `ORE_RILEVATE_VALIDAZIONI`).
+Validare un rilevamento significa confermarlo per compensi e rendicontazione. Serve l'autorizzazione `Risorse.ValidazioneOreRilevate`; per togliere la validazione servono questa e `Risorse.SbloccoOreValidate`. Si validano solo rilevamenti con incarico. Chi valida, quando, e ogni validazione o sblocco restano registrati (`ID_VALIDATORE`, `DATA_ORA_VALIDAZIONE`, `ORE_RILEVATE_VALIDAZIONI`). Se il settore aziendale del progetto ha validatori elencati (`ZZ_SETTORI_AZIENDALI_VALIDATORI_ORE`), valida solo chi è in elenco o è il responsabile in carica di quel settore (`CAN_SEE_CP1`); senza validatori elencati, o su un progetto senza settore, basta l'autorizzazione. Lo sblocco non è limitato per settore.
 
 ### Scenario: validazione senza autorizzazione
 - **Dato** un utente senza `Risorse.ValidazioneOreRilevate`
@@ -150,6 +150,21 @@ Validare un rilevamento significa confermarlo per compensi e rendicontazione. Se
 - **Dato** un utente che ha `Risorse.ValidazioneOreRilevate` ma non `Risorse.SbloccoOreValidate`
 - **Quando** toglie la validazione
 - **Allora** l'operazione si ferma con l'errore di autorizzazione
+
+### Scenario: validazione di un progetto di un altro settore
+- **Dato** un utente con `Risorse.ValidazioneOreRilevate` non elencato fra i validatori del settore S02, e un rilevamento di un progetto del settore S02
+- **Quando** valida il rilevamento
+- **Allora** l'operazione si ferma con "Autorizzazione mancante per la validazione ore nel settore S02"
+
+### Scenario: validazione del validatore del settore
+- **Dato** un utente con `Risorse.ValidazioneOreRilevate` elencato fra i validatori del settore S02, e un rilevamento di un progetto del settore S02
+- **Quando** valida il rilevamento
+- **Allora** il rilevamento risulta validato
+
+### Scenario: validazione del responsabile del settore
+- **Dato** un utente con `Risorse.ValidazioneOreRilevate`, responsabile in carica del settore S02 ma non elencato fra i validatori, e un rilevamento di un progetto di S02
+- **Quando** valida il rilevamento
+- **Allora** il rilevamento risulta validato
 
 ## GESTY-RIL-009 Un rilevamento validato non si modifica
 Su un rilevamento validato non si cambiano risorsa, data, ore di inizio e fine, progetto, tipo incarico, piano personalizzato, servizio erogato, descrizione dell'attività e incarico: prima va tolta la validazione (GESTY-RIL-008). Materia, note e gli altri campi restano modificabili.
