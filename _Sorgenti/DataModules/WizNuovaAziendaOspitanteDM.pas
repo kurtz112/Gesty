@@ -51,6 +51,13 @@ type
     FEstero: boolean;
     function GetIdAzienda: integer;
     procedure VerificaDuplicati;
+    // Decisione D12d - 2026-12-14
+    procedure ContattiAfterOpen(DataSet: TDataSet);
+  private
+    // Decisione D12c - 2026-12-14: legale rappresentante proposto come delegato, -1 se nessuno
+    FIdDelegatoProposto: integer;
+    procedure ConvenzioniAfterOpen(DataSet: TDataSet);
+    procedure ConvenzioniQualificaChange(Sender: TField);
   public
     function ConfermaAnnulla: boolean;
     function ConfermaChiusura: boolean;
@@ -83,6 +90,35 @@ begin
   FIdAzienda := -1;
   FEstero := false;
   SetAutoCommit(false);
+
+  Contatti.AfterOpen := ContattiAfterOpen;
+  FIdDelegatoProposto := -1;
+  Convenzioni.AfterOpen := ConvenzioniAfterOpen;
+end;
+
+// Decisione D12c - 2026-12-14: da quando la casella del delegato trova il contatto, ne ricopia la
+// mansione aziendale nella qualifica; sul legale rappresentante appena inserito la mansione e' vuota
+// e cancellava la qualifica proposta
+procedure TWizNuovaAziendaOspitante.ConvenzioniAfterOpen(DataSet: TDataSet);
+begin
+  inherited;
+  DataSet.FieldByName('DELEGATO_FIRMA_QUALIFICA').OnChange := ConvenzioniQualificaChange;
+end;
+
+procedure TWizNuovaAziendaOspitante.ConvenzioniQualificaChange(Sender: TField);
+begin
+  if (Trim(Sender.AsString) = '') and (FIdDelegatoProposto <> -1) and
+    (Sender.DataSet.FieldByName('ID_DELEGATO_FIRMA').AsInteger = FIdDelegatoProposto) then
+    Sender.AsString := 'Titolare';
+end;
+
+// Decisione D12d - 2026-12-14: l'asterisco della card e' solo grafico, il pulsante Ok e il salvataggio
+// guardano l'obbligatorieta' del campo del dataset, che qui il dizionario non imposta
+procedure TWizNuovaAziendaOspitante.ContattiAfterOpen(DataSet: TDataSet);
+begin
+  inherited;
+  DataSet.FieldByName('CODICE_FISCALE').Required := True;
+  DataSet.FieldByName('TELEFONO_1').Required := True;
 end;
 
 function TWizNuovaAziendaOspitante.ConfermaAnnulla: boolean;
@@ -344,6 +380,8 @@ begin
       FreeAndNil(sp);
     end;
   end;
+
+  FIdDelegatoProposto := IdLegaleRappresentante;
 
   if IdLegaleRappresentante <> -1 then
   begin

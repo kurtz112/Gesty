@@ -95,6 +95,7 @@ type
     dxLayoutItemEstero: TdxLayoutItem;
     procedure CercaExecute(Sender: TObject);
     procedure FormCreate(Sender: TObject);
+    procedure ConvenzioniCardAfterCreateControls(Sender: TObject);
     procedure WizardPageChanging(Sender: TObject; ANewPage: TdxWizardControlCustomPage; var AAllow: Boolean);
   private
   protected
@@ -170,10 +171,21 @@ begin
   cardAzienda.zDataSet := WizNuovaAziendaOspitante.Aziende;
   cardAziendaDetail.zDataSet := WizNuovaAziendaOspitante.Aziende;
   viewContatti.zDataSet := WizNuovaAziendaOspitante.Contatti;
+  viewConvenzioni.OnCardAfterCreateControls := ConvenzioniCardAfterCreateControls;
   viewConvenzioni.zDataSet := WizNuovaAziendaOspitante.Convenzioni;
   viewSediOperative.zDataSet := WizNuovaAziendaOspitante.SediOperative;
   viewAmbiti.zDataSet := WizNuovaAziendaOspitante.Ambiti;
   viewMansioni.zDataSet := WizNuovaAziendaOspitante.Mansioni;
+end;
+
+// Decisione D12c - 2026-12-14: l'elenco dei delegati legge i contatti con una transazione propria e
+// non vede quelli inseriti nella procedura, non ancora confermati: la casella restava vuota anche con
+// il delegato assegnato. L'elenco legge con la transazione della procedura.
+procedure TWizNuovaAziendaOspitanteForm.ConvenzioniCardAfterCreateControls(Sender: TObject);
+begin
+  if Sender is TzDbCard then
+    TzDbCard(Sender).SetLookupTransactions('ID_DELEGATO_FIRMA', WizNuovaAziendaOspitante.WriteTrans,
+      WizNuovaAziendaOspitante.WriteTrans);
 end;
 
 procedure TWizNuovaAziendaOspitanteForm.WizardPageChanging(Sender: TObject; ANewPage: TdxWizardControlCustomPage; var AAllow: Boolean);
