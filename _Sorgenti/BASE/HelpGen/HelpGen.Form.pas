@@ -20,6 +20,7 @@ uses
   System.Generics.Collections,
   System.Generics.Defaults,
   System.StrUtils,
+  System.Character,
   Vcl.Graphics,
   Vcl.Controls,
   Vcl.Forms,
@@ -198,6 +199,8 @@ type
     FSubjectCaption: string;
     FTreeFiles: TStringList;
     FResultFiles: TStringList;
+    // per ogni voce di FResultFiles il tratto di testo su cui portare la guida
+    FResultExcerpts: TStringList;
     FShownOnce: Boolean;
     // larghezza dell'elenco calcolata una sola volta, all'avvio: dopo resta quella scelta con il divisore
     FPaneSized: Boolean;
@@ -243,11 +246,12 @@ type
     function SubjectGuideFileName: string;
     procedure SetSubject(const ASubject: IHelpSubject);
     procedure ClearSubject;
-    procedure OpenGuide(const FileName: string; AddToHistory: Boolean = True; const Highlight: string = '');
+    procedure OpenGuide(const FileName: string; AddToHistory: Boolean = True; const Highlight: string = '';
+      const Excerpt: string = '');
     procedure ShowGuideView(const FileName: string);
     procedure ShowMissingGuide;
     procedure ApplyGuideLinks(const FileName: string);
-    procedure HighlightTerms(const Query: string);
+    procedure HighlightTerms(const Query, Excerpt: string);
     procedure BeginEdit(Notes: Boolean);
     procedure EditorFileSaved(Sender: TObject; const FileName: string);
     procedure DoSearch;
@@ -321,12 +325,10 @@ uses
   dxRichEdit.DocumentModel.Simple,
   dxRichEdit.DocumentModel.CharacterFormatting,
   dxRichEdit.DocumentModel.PieceTable,
+  dxRichEdit.InnerControl,
   System.Types;
 
 {$R *.dfm}
-
-type
-  TdxRichEditControlAccess = class(TdxRichEditControl);
 
 procedure Novita;
 begin
@@ -821,6 +823,7 @@ begin
   FHistoryPosition := -1;
   FTreeFiles := TStringList.Create;
   FResultFiles := TStringList.Create;
+  FResultExcerpts := TStringList.Create;
   FGroupGuides := TStringList.Create;
   // i colori dello skin sono accesi finche' l'utente non li spegne: la scelta non si salva
   FUseSkinColors := true;
@@ -840,6 +843,7 @@ begin
   FreeAndNil(FHistory);
   FreeAndNil(FTreeFiles);
   FreeAndNil(FResultFiles);
+  FreeAndNil(FResultExcerpts);
   FreeAndNil(FGroupGuides);
   inherited;
 end;
@@ -1585,7 +1589,7 @@ begin
   Position := Integer(AFocusedNode.Data) - 1;
 
   if (Position >= 0) and (Position < FResultFiles.Count) then
-    OpenGuide(FResultFiles[Position], true, FLastQuery);
+    OpenGuide(FResultFiles[Position], true, FLastQuery, FResultExcerpts[Position]);
 end;
 
 procedure THelpForm.ShowGuide(HelpSubject: IHelpSubject; FocusDocument: Boolean; const FolderWithoutSubject: string;
@@ -1810,7 +1814,8 @@ begin
   SelectGuideInTree(FileName);
 end;
 
-procedure THelpForm.OpenGuide(const FileName: string; AddToHistory: Boolean; const Highlight: string);
+procedure THelpForm.OpenGuide(const FileName: string; AddToHistory: Boolean; const Highlight: string;
+  const Excerpt: string);
 begin
   if FileName.IsEmpty or not FileExists(FileName) then
   begin
@@ -1830,44 +1835,128 @@ begin
   end;
 
   if not Highlight.IsEmpty then
-    HighlightTerms(Highlight);
+    HighlightTerms(Highlight, Excerpt);
 
   UpdateToolbar;
 end;
 
-// Collegamenti automatici fra guide, in memoria: il titolo di un'altra guida, parola intera,
-// nei soli paragrafi di stile Normal e fuori dal testo gia' collegato, porta a quella guida
+// Vero se la parola nell'intervallo dato fa parte di un nome piu' lungo, e quindi non nomina la guida: e' seguita da
+// una parola con la maiuscola ("Allegati Intervento"), preceduta da una parola con la maiuscola che non apre la frase
+// ("Elenco Allegati") oppure unita con una barra a un'altra parola ("Incassi/Pagamenti")
+function IsPartOfLongerName(const Document: IdxRichEditDocument; const Range: IdxRichEditDocumentRange): Boolean;
+const
+  ContextLength = 40;
+var
+  ParagraphRange: IdxRichEditDocumentRange;
+  Before, After, PreviousText: string;
+  BeforeStart, Position: Integer;
+begin
+  ParagraphRange := Document.Paragraphs.Get(Range.Start).Range;
+
+  After := '';
+
+  if ParagraphRange.&End.ToInt - Range.&End.ToInt >= 2 then
+    After := Document.GetText(Document.CreateRange(Range.&End.ToInt, 2));
+
+  if After.StartsWith('/') or ((Length(After) = 2) and (After[1] = ' ') and After[2].IsUpper) then
+    exit(true);
+
+  BeforeStart := Max(ParagraphRange.Start.ToInt, Range.Start.ToInt - ContextLength);
+  Before := '';
+
+  if Range.Start.ToInt > BeforeStart then
+    Before := Document.GetText(Document.CreateRange(BeforeStart, Range.Start.ToInt - BeforeStart));
+
+  if Before.EndsWith('/') then
+    exit(true);
+
+  if not Before.EndsWith(' ') then
+    exit(false);
+
+  // la parola che precede, e quello che c'e' prima di lei
+  PreviousText := Before.TrimRight;
+  Position := Length(PreviousText);
+
+  while (Position > 0) and PreviousText[Position].IsLetter do
+    Dec(Position);
+
+  if (Position = Length(PreviousText)) or (not PreviousText[Position + 1].IsUpper) then
+    exit(false);
+
+  PreviousText := Copy(PreviousText, 1, Position).TrimRight;
+
+  // in testa al paragrafo o dopo un punto la maiuscola e' solo l'inizio della frase ("Aprite Allegati")
+  Result := (not PreviousText.IsEmpty) and not CharInSet(PreviousText[Length(PreviousText)], ['.', ':', ';', '!', '?', '(']);
+end;
+
+// Vero se l'intervallo tocca un collegamento gia' presente. Hyperlinks.Get non basta: non vede il collegamento che
+// contiene l'intervallo, e collegare "Sostegno" dentro "Abitare - Sostegno" lascia nel testo il codice del campo
+function IsInsideHyperlink(const Document: IdxRichEditDocument; const Range: IdxRichEditDocumentRange): Boolean;
+var
+  Index: Integer;
+  LinkRange: IdxRichEditDocumentRange;
+begin
+  for Index := 0 to Document.Hyperlinks.Count - 1 do
+  begin
+    LinkRange := Document.Hyperlinks[Index].Range;
+
+    if (LinkRange.Start.ToInt < Range.&End.ToInt) and (LinkRange.&End.ToInt > Range.Start.ToInt) then
+      exit(true);
+  end;
+
+  Result := false;
+end;
+
+// Collegamenti automatici fra guide, in memoria. Il titolo di un'altra guida porta a quella guida nei soli paragrafi
+// di stile Normal, fuori dal testo gia' collegato e solo quando e' scritto come il titolo (maiuscole comprese):
+// "sostegno" minuscolo e' una parola comune. I titoli lunghi si collegano per primi, cosi' quello breve che
+// contengono non li spezza. Un titolo di una sola parola non si collega se fa parte di un nome piu' lungo.
+// La guida della finestra principale ha per titolo il nome del programma: non si collega
 procedure THelpForm.ApplyGuideLinks(const FileName: string);
 var
   Document: IdxRichEditDocument;
+  Titles: TArray<TPair<string, string>>;
   Pair: TPair<string, string>;
   Found: TArray<IdxRichEditDocumentRange>;
   Range: IdxRichEditDocumentRange;
   Link: IdxRichEditHyperlink;
+  Relative: string;
 begin
   if not Assigned(FIndex) then
     exit;
 
+  Titles := FIndex.GuideTitles;
+  TArray.Sort<TPair<string, string>>(Titles, TComparer<TPair<string, string>>.Construct(
+    function(const Left, Right: TPair<string, string>): Integer
+    begin
+      Result := Length(Right.Key) - Length(Left.Key);
+    end));
+
   Document := dxRichEditControl.Document;
   Document.BeginUpdate;
   try
-    for Pair in FIndex.GuideTitles do
+    for Pair in Titles do
     begin
-      if Pair.Key.IsEmpty or SameText(Pair.Value, FileName) then
+      Relative := ExtractRelativePath(IncludeTrailingPathDelimiter(zHelpConfig.HelpFolder), Pair.Value);
+
+      if Pair.Key.IsEmpty or SameText(Pair.Value, FileName) or StartsText('Main' + PathDelim, Relative) then
         continue;
 
-      Found := Document.FindAll(Pair.Key, [TdxRichEditSearchOption.WholeWord], nil);
+      Found := Document.FindAll(Pair.Key, [TdxRichEditSearchOption.CaseSensitive, TdxRichEditSearchOption.WholeWord], nil);
 
       for Range in Found do
       begin
         if not IsNormalStyle(Document.Paragraphs.Get(Range.Start)) then
           continue;
 
-        if Document.Hyperlinks.Get(Range).Count <> 0 then
+        if IsInsideHyperlink(Document, Range) then
+          continue;
+
+        if (Pos(' ', Pair.Key) = 0) and IsPartOfLongerName(Document, Range) then
           continue;
 
         Link := Document.Hyperlinks.CreateHyperlink(Range);
-        Link.NavigateUri := GuideLinkScheme + ExtractRelativePath(IncludeTrailingPathDelimiter(zHelpConfig.HelpFolder), Pair.Value);
+        Link.NavigateUri := GuideLinkScheme + Relative;
         Link.ToolTip := 'Vai a: ' + Pair.Key;
       end;
     end;
@@ -1889,8 +1978,9 @@ begin
   end;
 end;
 
-// Colora nel testo mostrato i termini cercati e porta il testo sul primo
-procedure THelpForm.HighlightTerms(const Query: string);
+// Colora nel testo mostrato i termini cercati e porta il testo sul primo; con Excerpt (il frammento scelto fra i
+// risultati) sul primo del paragrafo che lo contiene
+procedure THelpForm.HighlightTerms(const Query, Excerpt: string);
 var
   Document: IdxRichEditDocument;
   Terms: TArray<string>;
@@ -1898,9 +1988,12 @@ var
   Text, Normalized: string;
   Term: string;
   Position, Count: Integer;
-  First: IdxRichEditDocumentRange;
   Range: IdxRichEditDocumentRange;
+  Ranges: TList<IdxRichEditDocumentRange>;
   Index: Integer;
+  Target: Integer;
+  TargetParagraph: Boolean;
+  TargetDone: Boolean;
   Found: string;
   Done: TStringList;
 begin
@@ -1910,55 +2003,70 @@ begin
     exit;
 
   Document := dxRichEditControl.Document;
-  First := nil;
-  Count := 0;
+  Target := -1;
+  TargetDone := false;
+  Ranges := TList<IdxRichEditDocumentRange>.Create;
   Done := TStringList.Create;
-
-  for Index := 0 to Document.Paragraphs.Count - 1 do
-  begin
-    Paragraph := Document.Paragraphs[Index];
-    Text := Document.GetText(Paragraph.Range);
-    Normalized := NormalizeGuideText(Text);
-    Done.Clear;
-
-    for Term in Terms do
+  try
+    for Index := 0 to Document.Paragraphs.Count - 1 do
     begin
-      Position := Pos(Term, Normalized);
+      Paragraph := Document.Paragraphs[Index];
+      Text := Document.GetText(Paragraph.Range);
+      Normalized := NormalizeGuideText(Text);
+      Done.Clear;
+      TargetParagraph := (not TargetDone) and (not Excerpt.IsEmpty) and (Pos(Excerpt, Normalized) > 0);
 
-      while Position > 0 do
+      for Term in Terms do
       begin
-        // i numeri degli elenchi e i campi dei collegamenti sfalsano le posizioni: la parola trovata
-        // nel testo normalizzato si ricerca nel paragrafo con la sua grafia originale
-        Found := Copy(Text, Position, Length(Term));
+        Position := Pos(Term, Normalized);
 
-        if Done.IndexOf(Found) < 0 then
+        while Position > 0 do
         begin
-          Done.Add(Found);
+          // i numeri degli elenchi e i campi dei collegamenti sfalsano le posizioni: la parola trovata
+          // nel testo normalizzato si ricerca nel paragrafo con la sua grafia originale
+          Found := Copy(Text, Position, Length(Term));
 
-          for Range in Document.FindAll(Found, [], Paragraph.Range) do
+          if Done.IndexOf(Found) < 0 then
           begin
-            if not Assigned(First) then
+            Done.Add(Found);
+
+            for Range in Document.FindAll(Found, [], Paragraph.Range) do
             begin
-              First := Range;
-              Document.Selection := Range;
-            end
-            else
-              if Count < 300 then
-                Document.Selections.Add(Range);
+              if TargetParagraph and (not TargetDone) then
+              begin
+                Target := Ranges.Count;
+                TargetDone := true;
+              end;
 
-            Inc(Count);
+              Ranges.Add(Range);
+            end;
           end;
-        end;
 
-        Position := Pos(Term, Normalized, Position + Length(Term));
+          Position := Pos(Term, Normalized, Position + Length(Term));
+        end;
       end;
     end;
+
+    if Ranges.Count = 0 then
+      exit;
+
+    if Target < 0 then
+      Target := 0;
+
+    // il punto da mostrare si seleziona per ultimo: il cursore resta sull'ultima selezione aggiunta
+    Ranges.Move(Target, Ranges.Count - 1);
+    Count := Min(Ranges.Count, 300);
+    Document.Selection := Ranges[Ranges.Count - Count];
+
+    for Index := Ranges.Count - Count + 1 to Ranges.Count - 1 do
+      Document.Selections.Add(Ranges[Index]);
+
+    // EnsureCaretVisible non scorre quando c'e' del testo selezionato: serve ScrollToCaret
+    dxRichEditControl.InnerControl.ScrollToCaret(0.25);
+  finally
+    FreeAndNil(Done);
+    FreeAndNil(Ranges);
   end;
-
-  FreeAndNil(Done);
-
-  if Assigned(First) then
-    TdxRichEditControlAccess(dxRichEditControl).EnsureCaretVisible;
 end;
 
 procedure THelpForm.ShowResults(Visible: Boolean);
@@ -1999,6 +2107,7 @@ begin
       try
         FResults.Clear;
         FResultFiles.Clear;
+        FResultExcerpts.Clear;
 
         if Results.Count = 0 then
         begin
@@ -2012,11 +2121,18 @@ begin
           Node.Texts[0] := Format('%s (%d)', [GuideResult.Title, GuideResult.HitCount]);
           Node.Data := Pointer(FResultFiles.Add(GuideResult.GuideFileName) + 1);
 
+          // la riga della guida porta al primo frammento
+          if Length(GuideResult.Hits) > 0 then
+            FResultExcerpts.Add(GuideResult.Hits[0].Excerpt)
+          else
+            FResultExcerpts.Add('');
+
           for Hit in GuideResult.Hits do
           begin
             Child := Node.AddChild;
             Child.Texts[0] := IfThen(Hit.IsNotes, 'Note: ', '') + IfThen(Hit.Section.IsEmpty, '', Hit.Section + ' - ') + Hit.Snippet;
             Child.Data := Pointer(FResultFiles.Add(GuideResult.GuideFileName) + 1);
+            FResultExcerpts.Add(Hit.Excerpt);
           end;
         end;
 

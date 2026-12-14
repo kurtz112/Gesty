@@ -349,11 +349,6 @@ object Main: TMain
       ImageIndex = 521
       OnExecute = LoadZipExecute
     end
-    object SaveZip: TAction
-      Caption = 'Salva Impostazioni'
-      ImageIndex = 524
-      OnExecute = SaveZipExecute
-    end
     object actRicaricaPolitiche: TAction
       Caption = 'Ricarica Permessi'
       ImageIndex = 510
@@ -1809,10 +1804,6 @@ object Main: TMain
       Action = LoadZip
       Category = 0
     end
-    object dxBarButtonSaveZip: TdxBarButton
-      Action = SaveZip
-      Category = 0
-    end
     object dxBarButtonEsci: TdxBarButton
       Action = Esci
       Category = 0
@@ -1909,12 +1900,6 @@ object Main: TMain
       Action = Valutazioni
       Category = 0
     end
-    object dxBarLargeButton10: TdxBarLargeButton
-      Caption = 'New Button'
-      Category = 0
-      Hint = 'New Button'
-      Visible = ivAlways
-    end
     object dxBarLargeButton11: TdxBarLargeButton
       Action = Questionari
       Category = 0
@@ -1931,23 +1916,6 @@ object Main: TMain
     object dxBarLargeButton14: TdxBarLargeButton
       Action = Tirocini
       Category = 0
-    end
-    object cxBarEditItem1: TcxBarEditItem
-      Caption = 'New Item'
-      Category = 0
-      Hint = 'New Item'
-      Visible = ivAlways
-      PropertiesClassName = 'TcxCheckGroupProperties'
-      Properties.Items = <
-        item
-          Caption = 'aaaa'
-        end
-        item
-          Caption = 'nbbbbbb'
-        end
-        item
-          Caption = 'ccccc'
-        end>
     end
     object dxBarLargeButton16: TdxBarLargeButton
       Action = Agenda
@@ -2091,12 +2059,6 @@ object Main: TMain
     object dxBarLargeButton38: TdxBarLargeButton
       Action = InterventiIntegrativi
       Category = 0
-    end
-    object dxBarLargeButton39: TdxBarLargeButton
-      Caption = 'New Button'
-      Category = 0
-      Hint = 'New Button'
-      Visible = ivAlways
     end
     object dxBarLargeButton40: TdxBarLargeButton
       Action = AssistenzaScolastica
@@ -2455,10 +2417,6 @@ object Main: TMain
         BeginGroup = True
         Visible = True
         ItemName = 'dxBarButtonLoadZip'
-      end
-      item
-        Visible = True
-        ItemName = 'dxBarButtonSaveZip'
       end>
   end
   object Finestre1: TdxBarSubItem

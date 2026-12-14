@@ -117,7 +117,6 @@ type
     WindowCloseAll: TAction;
     Login: TAction;
     LoadZip: TAction;
-    SaveZip: TAction;
     dxBarManager: TdxBarManager;
     dxBarButtonAggiornaProgressivi: TdxBarButton;
     dxBarButtonEsci: TdxBarButton;
@@ -125,7 +124,6 @@ type
     dxBarButtonChiudiTutto: TdxBarButton;
     dxBarButtonLogin: TdxBarButton;
     dxBarButtonLoadZip: TdxBarButton;
-    dxBarButtonSaveZip: TdxBarButton;
     File1: TdxBarSubItem;
     Quantita1: TdxBarSubItem;
     Tariffa1: TdxBarSubItem;
@@ -199,7 +197,6 @@ type
     dxBarLargeButton9: TdxBarLargeButton;
     Valutazioni: TAction;
     Questionari: TAction;
-    dxBarLargeButton10: TdxBarLargeButton;
     dxBarManagerBarEsiti: TdxBar;
     dxBarLargeButton11: TdxBarLargeButton;
     cxImage: TcxImage;
@@ -209,7 +206,6 @@ type
     dxBarLargeButton12: TdxBarLargeButton;
     dxBarLargeButton13: TdxBarLargeButton;
     dxBarLargeButton14: TdxBarLargeButton;
-    cxBarEditItem1: TcxBarEditItem;
     Allegati: TAction;
     dxBarLargeButton16: TdxBarLargeButton;
     GRS: TAction;
@@ -287,7 +283,6 @@ type
     dxBarLargeButton37: TdxBarLargeButton;
     dxBarLargeButton38: TdxBarLargeButton;
     AssistenzaScolastica: TAction;
-    dxBarLargeButton39: TdxBarLargeButton;
     dxBarLargeButton40: TdxBarLargeButton;
     AS_Rendicontazione: TAction;
     AbitareEmergenza: TAction;
@@ -514,7 +509,6 @@ type
     procedure RilevamentoOreExecute(Sender: TObject);
     procedure RisorseExecute(Sender: TObject);
     procedure RiunioniExecute(Sender: TObject);
-    procedure SaveZipExecute(Sender: TObject);
     procedure ScadenzeExecute(Sender: TObject);
     procedure ServiziAlLavoroExecute(Sender: TObject);
     procedure ServizioInclusioneAdultiExecute(Sender: TObject);
@@ -855,7 +849,6 @@ begin
   RestrictionManager.AddDefaultLevel(MonitorFB, 'Base', TAccessLevel.alNone);
   RestrictionManager.AddDefaultLevel(ProfilerFB, 'Base', TAccessLevel.alNone);
   RestrictionManager.AddDefaultLevel(LoadZip, 'Base', TAccessLevel.alNone);
-  RestrictionManager.AddDefaultLevel(SaveZip, 'Base', TAccessLevel.alNone);
   RestrictionManager.AddDefaultLevel(actPatchLzDaFile, 'Base', TAccessLevel.alNone);
   RestrictionManager.AddDefaultLevel(actPatchLzDagliAppunti, 'Base', TAccessLevel.alNone);
   RestrictionManager.AddDefaultLevel(ConfigurazioneLog, 'Base', TAccessLevel.alNone);
@@ -1106,17 +1099,6 @@ begin
   finally
     LoadZip.Enabled := true;
   end;
-end;
-
-procedure TMain.SaveZipExecute(Sender: TObject);
-begin
-  // SaveZip.Enabled := False;
-  // try
-  // Config.zSystem.BackupZip;
-  // Config.zSystem.SaveZip(csAll, 'main');
-  // finally
-  // SaveZip.Enabled := true;
-  // end;
 end;
 
 procedure TMain.ActionUpdateAdmin(Sender: TObject);

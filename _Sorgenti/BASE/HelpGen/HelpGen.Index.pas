@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-12-09
+// Ultima modifica: 2026-12-14
 // ---------------------------------------------------------------------------
 
 unit HelpGen.Index;
@@ -65,6 +65,8 @@ type
     IsNotes: Boolean;
     Section: string;
     Snippet: string;
+    // tratto del paragrafo trovato, normalizzato e senza puntini: serve a portare il testo sul punto
+    Excerpt: string;
   end;
 
   TGuideResult = class
@@ -646,6 +648,7 @@ begin
 
     Hit.IsNotes := Entry.IsNotes;
     Hit.Section := Entry.Sections[Entry.SectionIndex[I]];
+    Hit.Excerpt := Entry.Normalized[I].Substring(Inizio, Lunghezza).Trim;
     Hit.Snippet := Text.Substring(Inizio, Lunghezza).Replace(#13, ' ').Replace(#10, ' ').Replace(#7, ' ');
 
     if Inizio > 0 then
