@@ -280,7 +280,9 @@ type
     destructor Destroy; override;
   public
     // Apre la guida della finestra chiamante, con il fuoco sul testo. FocusDocument resta per i chiamanti ma non conta piu'
-    procedure ShowGuide(HelpSubject: IHelpSubject; FocusDocument: Boolean);
+    // Senza finestra chiamante (HelpSubject nil) si puo' indicare la guida da mostrare: cartella e nome del file senza estensione
+    procedure ShowGuide(HelpSubject: IHelpSubject; FocusDocument: Boolean; const FolderWithoutSubject: string = '';
+      const FileWithoutSubject: string = '');
 
     property HelpFileName: String read FHelpFileName;
     property HelpSubject: IHelpSubject read FHelpSubject;
@@ -289,8 +291,10 @@ type
 var
   HelpForm: THelpForm;
 
-// Apre la form delle guide sulla guida della finestra data (F1, pulsante Guide)
-procedure ShowHelpForm(HelpSubject: IHelpSubject; FocusDocument: Boolean = True);
+// Apre la form delle guide sulla guida della finestra data (F1, pulsante Guide). Senza finestra (nil) si puo' indicare
+// la guida da mostrare con cartella e nome del file senza estensione (la finestra principale: 'Main', 'Main')
+procedure ShowHelpForm(HelpSubject: IHelpSubject; FocusDocument: Boolean = True; const FolderWithoutSubject: string = '';
+  const FileWithoutSubject: string = '');
 // Apre l'editor sul file delle novita' (solo amministratore)
 procedure Novita();
 
@@ -329,7 +333,8 @@ begin
   HelpEditor.Novita;
 end;
 
-procedure ShowHelpForm(HelpSubject: IHelpSubject; FocusDocument: Boolean);
+procedure ShowHelpForm(HelpSubject: IHelpSubject; FocusDocument: Boolean; const FolderWithoutSubject: string;
+  const FileWithoutSubject: string);
 begin
   // la prima volta la form si costruisce (elenco, ricerca e controllo di testo, senza il nastro dell'editor)
   if not Assigned(HelpForm) then
@@ -342,7 +347,7 @@ begin
     end;
   end;
 
-  HelpForm.ShowGuide(HelpSubject, FocusDocument);
+  HelpForm.ShowGuide(HelpSubject, FocusDocument, FolderWithoutSubject, FileWithoutSubject);
 end;
 
 function IsNormalStyle(const Paragraph: IdxRichEditParagraph): Boolean;
@@ -1583,12 +1588,21 @@ begin
     OpenGuide(FResultFiles[Position], true, FLastQuery);
 end;
 
-procedure THelpForm.ShowGuide(HelpSubject: IHelpSubject; FocusDocument: Boolean);
+procedure THelpForm.ShowGuide(HelpSubject: IHelpSubject; FocusDocument: Boolean; const FolderWithoutSubject: string;
+  const FileWithoutSubject: string);
 var
   CallerForm: TCustomForm;
   CallerModal: Boolean;
 begin
   SetSubject(HelpSubject);
+
+  // senza finestra chiamante la guida da mostrare e' quella indicata (la finestra principale)
+  if (not Assigned(HelpSubject)) and (not FolderWithoutSubject.IsEmpty) then
+  begin
+    FSubjectFolder := FolderWithoutSubject;
+    FSubjectFileName := FileWithoutSubject;
+    BuildGroupGuides(nil);
+  end;
 
   CallerForm := nil;
 

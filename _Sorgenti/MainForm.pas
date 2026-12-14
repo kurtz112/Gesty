@@ -1191,8 +1191,8 @@ begin
     Finestra := ActiveMDIChild;
 
   if Finestra = nil then
-    // nessuna finestra aperta: la form delle guide si apre sull'elenco
-    ShowHelpForm(nil, False)
+    // nessuna finestra aperta: la form delle guide si apre sulla guida della finestra principale (cartella Main)
+    ShowHelpForm(nil, False, 'Main', 'Main')
   else if Supports(Finestra, IHelpSubject, Soggetto) then
     ShowHelpForm(Soggetto, True);
   // una finestra che non ha una guida (la form delle guide stessa, un dialogo) non fa nulla
