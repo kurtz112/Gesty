@@ -64,6 +64,12 @@ inherited FormGestioneUtenti: TFormGestioneUtenti
       ImageIndex = 955
       OnExecute = AzzeraAppAutenticazioneExecute
     end
+    object RegistraAppAutenticazione: TAction
+      Caption = 'Registra App di Autenticazione'
+      Hint = 'Per chi non ha ancora l'#39'app: mostra il codice QR e la attiva con il primo codice'
+      ImageIndex = 955
+      OnExecute = RegistraAppAutenticazioneExecute
+    end
     object InizializzaHyperLinks: TAction
       Caption = 'Inizializza HyperLinks'
       ImageIndex = 1272

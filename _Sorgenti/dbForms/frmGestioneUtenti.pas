@@ -57,9 +57,11 @@ type
     InizializzaNotifiche: TAction;
     CreaUtenteDominio: TAction;
     AzzeraAppAutenticazione: TAction;
+    RegistraAppAutenticazione: TAction;
     LogsApi_Inizializza: TAction;
     procedure AggiungiUtentiExecute(Sender: TObject);
     procedure AzzeraAppAutenticazioneExecute(Sender: TObject);
+    procedure RegistraAppAutenticazioneExecute(Sender: TObject);
     procedure BroadcastMessageExecute(Sender: TObject);
     procedure ClonaUtenteExecute(Sender: TObject);
     procedure CreaUtenteDominioExecute(Sender: TObject);
@@ -312,6 +314,12 @@ procedure TFormGestioneUtenti.AzzeraAppAutenticazioneExecute(Sender: TObject);
 begin
   inherited;
   GestioneUtenti.AzzeraAppAutenticazione;
+end;
+
+procedure TFormGestioneUtenti.RegistraAppAutenticazioneExecute(Sender: TObject);
+begin
+  inherited;
+  GestioneUtenti.RegistraAppAutenticazione;
 end;
 
 procedure TFormGestioneUtenti.BroadcastMessageExecute(Sender: TObject);
