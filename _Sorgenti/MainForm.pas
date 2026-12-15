@@ -600,6 +600,7 @@ type
   private
     procedure AbilitaTrascinamentoPatchLz;
     procedure AggiornaAppAutenticazione;
+    procedure AggiornaCambiaPassword;
   protected
     procedure CreateWnd; override;
     procedure WMDropFiles(var Msg: TWMDropFiles); message WM_DROPFILES;
@@ -767,7 +768,29 @@ procedure TMain.actCambiaPasswordExecute(Sender: TObject);
 begin
   if Assigned(Config) then
     if Config.zSystem.zSecurity.LoggedIn then
+    begin
+      // 2026-12-15: la voce e' nascosta (AggiornaCambiaPassword), ma l'azione
+      // puo' partire anche da una scorciatoia o da un'azione automatica
+      if not Config.zSystem.zSecurity.CambioPasswordConsentito then
+      begin
+        ConfirmOk(Config.zSystem.zSecurity.MotivoCambioPasswordNegato, mtInformation);
+        Exit;
+      end;
+
       Config.CambiaPassword;
+    end;
+end;
+
+procedure TMain.AggiornaCambiaPassword;
+begin
+  // 2026-12-15: la voce si nasconde con l'accesso da riga di comando (desktop
+  // remoto: la password sta scritta nel collegamento e, cambiata dal programma,
+  // al lancio successivo l'accesso non riuscirebbe) e con la password del
+  // dominio (si cambia da Windows). Il motivo lo decide
+  // TzSecurity.CambioPasswordConsentito. La rimette visibile
+  // RestrictionManager.ApplyRestrictions a un accesso successivo che lo consente.
+  if Assigned(Config) and Config.zSystem.zSecurity.LoggedIn and not Config.zSystem.zSecurity.CambioPasswordConsentito then
+    actCambiaPassword.Visible := False;
 end;
 
 procedure TMain.actCodiciRecuperoExecute(Sender: TObject);
@@ -1081,6 +1104,8 @@ end;
 procedure TMain.ApplyRestrictions;
 begin
   RestrictionManager.ApplyRestrictions;
+  // Dopo le restrizioni, che rimettono la visibilita' delle azioni registrate
+  AggiornaCambiaPassword;
   HideEmptyTabs;
 end;
 
