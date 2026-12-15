@@ -150,6 +150,7 @@ type
     procedure AggiungiPIP(const IdPianoPersonalizzato: integer; const Identificativo: string);
   public
     procedure VerificaIncarico(const VerificaCorsi: boolean);
+    procedure RileggiIncaricoSalvato;
     function VerificaCV: boolean;
 
     procedure InitLookupCorso(DataSet: TzFbDataSet);
@@ -474,6 +475,22 @@ begin
 
   DataSet.BeforeOpen := LookupCorsoBeforeOpen;
   SetAutoCommit(DataSet, false);
+end;
+
+// Mantis #398 - 2026-12-15: dopo il primo salvataggio il record in memoria conserva i valori
+// messi da IncaricoAfterInsert (ID_ESTENSORE_RICHIESTA = -1) mentre nel database il trigger
+// li ha sostituiti. Tornando indietro e modificando, l'aggiornamento mandava -1 come nuovo
+// estensore e il database chiedeva il permesso Incarichi.Attivazione. Rileggendo il record
+// salvato, un aggiornamento successivo parte dai valori veri.
+procedure TWizInserimentoIncarico.RileggiIncaricoSalvato;
+begin
+  if IdIncarico = -1 then
+    exit;
+
+  if Incarico.State <> dsBrowse then
+    exit;
+
+  Incarico.Reopen(true);
 end;
 
 procedure TWizInserimentoIncarico.InsertIncarico(const aIdPersonale: integer = -1; const IdProgetto: integer = -1; const DataInizio: TDateTime = 0; const DataFine: TDateTime = 0; const TipoIncarico: string = ''; const Materia: string = '';

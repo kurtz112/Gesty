@@ -353,6 +353,8 @@ begin
     if Wizard.ActivePage = pageWelcome then
     begin
       WizInserimentoIncarico.Incarico.CheckBrowseMode;
+      // Mantis #398 - 2026-12-15: dopo il salvataggio il record si rilegge, vedi RileggiIncaricoSalvato
+      WizInserimentoIncarico.RileggiIncaricoSalvato;
 
       pageCorsi.PageVisible := WizInserimentoIncarico.CorsiVisible;
       pagePIP.PageVisible := WizInserimentoIncarico.PipVisible or (Stato = InserimentoDaPIP);
