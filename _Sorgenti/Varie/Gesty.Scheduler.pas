@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-12-11
+// Ultima modifica: 2026-12-15
 // ---------------------------------------------------------------------------
 unit Gesty.Scheduler;
 
@@ -352,27 +352,29 @@ begin
       end;
   end;
 
-  // didascalie e icone delle azioni di inserimento del vecchio Frame_Scheduler; gli
-  // indici sono quelli della ImageList del componente
+  // didascalie e icone delle azioni di inserimento del vecchio Frame_Scheduler.
+  // Le icone si danno per nome e le risolve il componente quando costruisce le
+  // azioni: chiedere qui l'indice a dx creerebbe il modulo Tdx dentro la
+  // initialization, con 3-4 secondi di attesa prima della schermata di avvio
   Kind := TzSchedulerEvents.Find(teOrarioLezione.ToString);
   Kind.NewCaption := 'Nuova Lezione';
-  Kind.NewImageIndex := dx.IndiceIcona('bs_calendario__actions_add');
+  Kind.NewImageName := 'bs_calendario__actions_add';
 
   Kind := TzSchedulerEvents.Find(teOreRilevamento.ToString);
   Kind.NewCaption := 'Nuovo Rilevamento';
-  Kind.NewImageIndex := dx.IndiceIcona('timelineview__actions_add');
+  Kind.NewImageName := 'timelineview__actions_add';
 
   Kind := TzSchedulerEvents.Find(teAgendaPersonale.ToString);
   Kind.NewCaption := 'Nuovo Evento';
-  Kind.NewImageIndex := dx.IndiceIcona('bs_eventi__actions_add');
+  Kind.NewImageName := 'bs_eventi__actions_add';
 
   Kind := TzSchedulerEvents.Find(tePrenotazioneAule.ToString);
   Kind.NewCaption := 'Nuova Prenotazione Aula';
-  Kind.NewImageIndex := dx.IndiceIcona('opencalendar__actions_add');
+  Kind.NewImageName := 'opencalendar__actions_add';
 
   Kind := TzSchedulerEvents.Find(teAttivitaFuoriSede.ToString);
   Kind.NewCaption := 'Nuova Attivit' + #224 + ' Fuori Sede';
-  Kind.NewImageIndex := dx.IndiceIcona('car__actions_add');
+  Kind.NewImageName := 'car__actions_add';
 
   // esportazione di Gesty: Excel o CSV per Google Calendar e Outlook
   TzSchedulerEvents.ExportProc :=
