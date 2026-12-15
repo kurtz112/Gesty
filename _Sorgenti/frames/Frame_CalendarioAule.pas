@@ -802,24 +802,22 @@ begin
   tree.Styles.Content := PrintTreeStyle;
   tree.Styles.Footer := nil;
 
-  // l'aula prende circa il doppio di una mezz'ora: prima 700 contro 100 lasciava alle celle
-  // degli impegni lo spazio di un carattere
-  tree.Bands[0].Width := 250;
-  tree.Columns[0].Width := 250;
+  // Mantis #397 - 2026-12-15: stampa compatta, la giornata in una pagina. CAPAC la stampa con
+  // "Adatta a larghezza pagina" e con testo intero a 8 punti la riduzione rendeva le celle illeggibili:
+  // si torna al testo breve (6 caratteri) in carattere grande, che ridotto resta leggibile
+  tree.Bands[0].Width := 700;
+  tree.Columns[0].Width := 700;
 
   for i := 1 to tree.ColumnCount - 1 do
   begin
-    tree.Columns[i].Width := 120;
+    tree.Columns[i].Width := 100;
     tree.Columns[i].Caption.Text := StringReplace(tree.Columns[i].Caption.Text, ' - ', slinebreak, []);
   end;
 
-  // tre righe per cella: titolo su due righe e persona
   for i := 0 to tree.ColumnCount - 1 do
-    tree.Columns[i].Position.LineCount := 3;
+    tree.Columns[i].Position.LineCount := 1;
 
-  // larghezza vera delle colonne, su piu' pagine in orizzontale: comprimere 33 colonne in una
-  // pagina lasciava a ogni mezz'ora tre lettere
-  dxComponentPrinterLinkTree.OptionsSize.AutoWidth := False;
+  dxComponentPrinterLinkTree.OptionsSize.AutoWidth := true;
 end;
 
 procedure TFrameCalendarioAule.TreeAfterPrint;
@@ -850,15 +848,39 @@ begin
 end;
 
 procedure TFrameCalendarioAule.dxComponentPrinterLinkTreeInitializeCell(Sender: TcxTreeListCustomReportLink; ANode: TcxTreeListNode; AColumn: TcxTreeListColumn; AnItem: TAbstractdxReportCellData);
-begin
-  // prima il testo veniva tagliato a 4 o 6 caratteri (24 o 35 per l'aula) e, con il carattere
-  // di stampa grande, nelle celle restava un carattere solo. Ora il testo resta intero e va a
-  // capo dentro la cella; una parola piu' lunga della cella viene tagliata al bordo
-  if AnItem is TdxReportCellString then
+var
+  s: string;
+
+  function MaxLength(IsAula: boolean; Width: Integer): Integer;
   begin
-    TdxReportCellString(AnItem).Text := TdxReportCellString(AnItem).Text.Trim;
-    TdxReportCellString(AnItem).Multiline := True;
-    TdxReportCellString(AnItem).EndEllipsis := False;
+
+    if IsAula then
+    begin
+      if Width >= 150 then
+        result := 35
+      else
+        result := 24;
+    end
+    else
+    begin
+      if Width >= 40 then
+        result := 6
+      else
+        result := 4;
+    end;
+  end;
+
+begin
+
+  // Mantis #397 - 2026-12-15: testo tagliato a 6 caratteri (35 per l'aula) per la stampa compatta
+  // il wordWrap delle celle sbaglia con singole parole lunghe. Es. 'Apprendistato'
+
+  if AnItem is TdxReportCellText then
+  begin
+    s := TdxReportCellText(AnItem).Text.Trim;
+
+    s := s.Substring(0, MaxLength(AColumn.ItemIndex = 0, TdxReportCellText(AnItem).Width));
+    TdxReportCellText(AnItem).Text := s;
   end;
 end;
 
