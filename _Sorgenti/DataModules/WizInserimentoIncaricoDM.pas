@@ -75,6 +75,7 @@ type
   private
     // Correzione guide 2026-12-11
     function NominativoCollaboratore: string;
+    function NominativoProgetto: string;
     function MessaggioPulito(const Messaggio: string): string;
   private
     FDataFine: TDateTime;
@@ -284,6 +285,27 @@ begin
     exit;
 
   Valore := Config.Database.ExecSQLScalar('SELECT RISORSE_ELENCO.NOMINATIVO_O_RAGIONE_SOCIALE FROM RISORSE_ELENCO WHERE RISORSE_ELENCO.ID_RISORSA = :ID_RISORSA', [Incarico.FieldByName('ID_RISORSA').asLargeInt]);
+
+  if not (VarIsNull(Valore) or VarIsClear(Valore)) then
+    result := VarToStr(Valore);
+end;
+
+function TWizInserimentoIncarico.NominativoProgetto: string;
+var
+  Valore: Variant;
+begin
+  // Correzione guide 2026-12-15: come per il collaboratore, il campo DENOMINAZIONE_PROGETTO dell'incarico
+  // non e' valorizzato quando il progetto si sceglie dall'elenco (il dataset non si rilegge), quindi
+  // la denominazione si legge dalla tabella dei progetti
+  result := Incarico.FieldByName('DENOMINAZIONE_PROGETTO').AsString;
+
+  if result <> '' then
+    exit;
+
+  if Incarico.FieldByName('ID_PROGETTO').IsNull then
+    exit;
+
+  Valore := Config.Database.ExecSQLScalar('SELECT PROGETTI.DENOMINAZIONE_PROGETTO FROM PROGETTI WHERE PROGETTI.ID_PROGETTO = :ID_PROGETTO', [Incarico.FieldByName('ID_PROGETTO').asLargeInt]);
 
   if not (VarIsNull(Valore) or VarIsClear(Valore)) then
     result := VarToStr(Valore);
@@ -651,7 +673,7 @@ begin
     // Correzione guide 2026-12-11: il campo dell'incarico non e' ancora valorizzato (il dataset non
     // si rilegge dopo il salvataggio), quindi il nominativo si legge dall'elenco delle risorse
     StringList.Add('Collaboratore: ' + NominativoCollaboratore);
-    StringList.Add('Progetto: ' + Incarico.FieldByName('DENOMINAZIONE_PROGETTO').AsString);
+    StringList.Add('Progetto: ' + NominativoProgetto);
     StringList.Add('Tipo Incarico: ' + Incarico.FieldByName('TIPO_INCARICO').AsString);
     StringList.Add('Totale Ore: ' + Incarico.FieldByName('TOTALE_ORE_ATTRIBUITE').AsString);
     result := StringList.Text;
