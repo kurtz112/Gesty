@@ -30502,6 +30502,82 @@ TSP_usr_Crea_Password_Causale = class (TzStoredProc)
     property Nuova_Password: TNullableString read fNuova_Password;
 end;
 
+[TStoredProcedure('USR_DISPOSITIVI_FIDATI_REVOCA')]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_usr_Dispositivi_Fidati_Revoca = class (TzStoredProc)
+  private
+    fRevocati: TNullableInt64;
+  private
+    property Revocati_internal: TNullableInt64 read fRevocati write fRevocati;
+  public
+    //
+    [TParamAttribute('REVOCATI', ptOutput, False)]
+    property Revocati: TNullableInt64 read fRevocati;
+end;
+
+[TStoredProcedure('USR_DISPOSITIVO_FIDATO_CREA')]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_usr_Dispositivo_Fidato_Crea = class (TzStoredProc)
+  private
+    fCookie: TNullableString;
+    fEtichetta: TNullableString;
+    fIndirizzo: TNullableString;
+    fData_Ora_Scadenza: TNullableDateTime;
+  private
+    property Data_Ora_Scadenza_internal: TNullableDateTime read fData_Ora_Scadenza write fData_Ora_Scadenza;
+  public
+    //
+    [TParamAttribute('COOKIE', ptInput, False)]
+    property Cookie: TNullableString read fCookie write fCookie;
+    //
+    [TParamAttribute('ETICHETTA', ptInput, False)]
+    property Etichetta: TNullableString read fEtichetta write fEtichetta;
+    //
+    [TParamAttribute('INDIRIZZO', ptInput, False)]
+    property Indirizzo: TNullableString read fIndirizzo write fIndirizzo;
+    //
+    [TParamAttribute('DATA_ORA_SCADENZA', ptOutput, False)]
+    property Data_Ora_Scadenza: TNullableDateTime read fData_Ora_Scadenza;
+end;
+
+[TStoredProcedure('USR_DISPOSITIVO_FIDATO_USA')]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_usr_Dispositivo_Fidato_Usa = class (TzStoredProc)
+  private
+    fId_Sessione: TNullableInt64;
+    fCookie: TNullableString;
+    fOk: TNullableBoolean;
+  private
+    property Ok_internal: TNullableBoolean read fOk write fOk;
+  public
+    //
+    [TParamAttribute('ID_SESSIONE', ptInput, False)]
+    property Id_Sessione: TNullableInt64 read fId_Sessione write fId_Sessione;
+    //
+    [TParamAttribute('COOKIE', ptInput, False)]
+    property Cookie: TNullableString read fCookie write fCookie;
+    //
+    [TParamAttribute('OK', ptOutput, False)]
+    property Ok: TNullableBoolean read fOk;
+end;
+
+[TStoredProcedure('USR_DISPOSITIVO_FIDATO_VINCOLO')]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_usr_Dispositivo_Fidato_Vincolo = class (TzStoredProc)
+  private
+    fUser_Id: TNullableInt64;
+    fVincolo: TNullableString;
+  private
+    property Vincolo_internal: TNullableString read fVincolo write fVincolo;
+  public
+    //
+    [TParamAttribute('USER_ID', ptInput, False)]
+    property User_Id: TNullableInt64 read fUser_Id write fUser_Id;
+    //
+    [TParamAttribute('VINCOLO', ptOutput, False)]
+    property Vincolo: TNullableString read fVincolo;
+end;
+
 [TStoredProcedure('USR_EVENTO_SICUREZZA_ADD')]
 {$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
 TSP_usr_Evento_Sicurezza_Add = class (TzStoredProc)
@@ -47365,7 +47441,7 @@ end;
 
 procedure TSP_siuf_Cooperazione_Applicativa_Invii_Add.SetStudenti_Inviati(const Value: TStringList);
 begin
-  fStudenti_Inviati.Assign(Value);
+  FStudenti_Inviati.Assign(Value);
 end;
 
 
