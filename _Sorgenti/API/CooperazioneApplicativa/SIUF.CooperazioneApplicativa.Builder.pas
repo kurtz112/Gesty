@@ -102,6 +102,13 @@ type
     /// trasmesse non sanno se un invio conteneva anche lo stage. Stringa vuota
     /// se nessuna presenza ha il codice.
     class function TipologieInviate(APayload: TSiufPayload): string; static;
+
+    /// Mantis #401 - 2026-12-16: studenti, giorni e tipologie del payload, distinti,
+    /// nella forma "codice fiscale|aaaa-mm-gg|tipologia" separati da ';'. Va nel
+    /// registro degli invii: il blocco delle presenze trasmesse vale solo per questi.
+    /// Stringa vuota se una presenza non ha il codice fiscale: l'elenco sarebbe
+    /// incompleto e l'invio deve continuare a bloccare tutta la sezione.
+    class function StudentiInviati(APayload: TSiufPayload): string; static;
   end;
 
 implementation
@@ -857,6 +864,40 @@ begin
     end;
   finally
     Codici.Free;
+  end;
+end;
+
+// Mantis #401 - 2026-12-16 ---------------------------------------------------
+class function TSiufPayloadBuilder.StudentiInviati(APayload: TSiufPayload): string;
+var
+  Righe: TStringList;
+  Presenza: TSiufPresenza;
+  CodiceFiscale: string;
+  Riga: string;
+begin
+  Righe := TStringList.Create;
+  try
+    Righe.Sorted := True;
+    Righe.Duplicates := dupIgnore;
+
+    for Presenza in APayload.ListaStudenti do
+    begin
+      CodiceFiscale := UpperCase(Trim(Presenza.CodiceFiscale));
+      if CodiceFiscale.IsEmpty then
+        Exit('');
+
+      Righe.Add(CodiceFiscale + '|' + FormatDateTime('yyyy-mm-dd', Presenza.DataLezione) + '|' + UpperCase(Trim(Presenza.TipologiaGesty)));
+    end;
+
+    Result := '';
+    for Riga in Righe do
+    begin
+      if not Result.IsEmpty then
+        Result := Result + ';';
+      Result := Result + Riga;
+    end;
+  finally
+    Righe.Free;
   end;
 end;
 

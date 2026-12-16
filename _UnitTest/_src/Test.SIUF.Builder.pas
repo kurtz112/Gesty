@@ -193,6 +193,14 @@ type
     // --- dal dataset al validatore ---
     [Test]
     procedure PayloadCostruito_SuperaIlValidatore;
+
+    // --- Mantis #401 - 2026-12-16: elenco degli studenti dell'invio ---
+    [Test]
+    procedure StudentiInviati_SoloLeTerneEsistenti;
+    [Test]
+    procedure StudentiInviati_PiuOreStessoGiorno_UnaRigaSola;
+    [Test]
+    procedure StudentiInviati_CodiceFiscaleMancante_NessunElenco;
   end;
 
 implementation
@@ -770,6 +778,45 @@ begin
       Violazioni.Free;
     end;
   end;
+end;
+
+// Mantis #401 - 2026-12-16: il blocco delle presenze trasmesse vale per le terne
+// studente, giorno e tipologia dell'invio, non per tutte le combinazioni
+procedure TTestSiufBuilder.StudentiInviati_SoloLeTerneEsistenti;
+var
+  Riga: TRigaGrs;
+begin
+  Aggiungi(RigaBase(2));
+  Riga := RigaBase(3);
+  Riga.CodiceFiscale := 'RSSLCU02E15G888P';
+  Riga.Tipologia := '2';
+  Aggiungi(Riga);
+  Costruisci;
+
+  Assert.AreEqual('RSSLCU02E15G888P|2026-03-03|2;VRDGPP90B02F205X|2026-03-02|1', TSiufPayloadBuilder.StudentiInviati(FChunk[0]));
+end;
+
+procedure TTestSiufBuilder.StudentiInviati_PiuOreStessoGiorno_UnaRigaSola;
+begin
+  Aggiungi(RigaBase(3, '09:00', '10:00'));
+  Aggiungi(RigaBase(3, '14:00', '15:00'));
+  Costruisci;
+
+  Assert.AreEqual('VRDGPP90B02F205X|2026-03-03|1', TSiufPayloadBuilder.StudentiInviati(FChunk[0]));
+end;
+
+procedure TTestSiufBuilder.StudentiInviati_CodiceFiscaleMancante_NessunElenco;
+var
+  Riga: TRigaGrs;
+begin
+  // Un elenco a meta' sbloccherebbe presenze gia' trasmesse: meglio nessuno
+  Aggiungi(RigaBase(2));
+  Riga := RigaBase(3);
+  Riga.CodiceFiscale := '';
+  Aggiungi(Riga);
+  Costruisci;
+
+  Assert.AreEqual('', TSiufPayloadBuilder.StudentiInviati(FChunk[0]));
 end;
 
 initialization

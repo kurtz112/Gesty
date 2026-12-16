@@ -1,8 +1,8 @@
 ---
 area: Presenze degli allievi e registro
 progetto: Gesty
-aggiornato: 2026-12-08
-rilascio: OUT/20261208-attivita-rinviate-gesty-278-263/004
+aggiornato: 2026-12-16
+rilascio: Ticket_Gesty/401 - [Gesty.exe - slamanna] Le presenze di questo periodo sono gi/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -220,7 +220,7 @@ Le presenze collettive non generano rilevamenti per il docente: le ore del docen
 - **Allora** l'ora non c'è finché la giornata non viene firmata
 
 ## GESTY-PRE-017 Presenze di un periodo già trasmesso a SIUF (cenno)
-Creare, modificare o cancellare una presenza collettiva o individuale di una giornata già trasmessa a SIUF con esito positivo per la sezione del progetto richiede l'autorizzazione `SIUF.ModificaPresenzeTrasmesse`; senza, l'operazione si ferma con "Le presenze di questo periodo sono già state trasmesse a SIUF con successo: la modifica richiede l'autorizzazione specifica." Il controllo guarda sezione e data, non il tipo di presenza (ticket 251). Fanno eccezione le ore di lezioni non svolte, che non arrivano mai a SIUF (ticket 237), e l'iscrizione tardiva, che salta le giornate trasmesse (GESTY-PRE-008). Per lo stage vale GESTY-TIR-020. Il dettaglio appartiene alla specifica della trasmissione a SIUF.
+Creare, modificare o cancellare una presenza collettiva o individuale di un allievo, in una giornata in cui quell'allievo è già stato trasmesso a SIUF con esito positivo, richiede l'autorizzazione `SIUF.ModificaPresenzeTrasmesse`; senza, l'operazione si ferma con "Le presenze di questo periodo sono già state trasmesse a SIUF con successo: la modifica richiede l'autorizzazione specifica." Il controllo guarda studente e data, non il tipo di presenza (ticket 251 e 401); per gli invii senza elenco degli studenti vale ancora per tutta la sezione (GESTY-SIU-016). Fanno eccezione le ore di lezioni non svolte, che non arrivano mai a SIUF (ticket 237), e l'iscrizione tardiva, che salta le giornate trasmesse (GESTY-PRE-008). Per lo stage vale GESTY-TIR-020. Il dettaglio appartiene alla specifica della trasmissione a SIUF.
 
 ### Scenario: firma di una giornata già inviata con ore non svolte
 - **Dato** una giornata già trasmessa con tre ore di laboratorio non svolte e senza presenze, e un utente senza `SIUF.ModificaPresenzeTrasmesse`

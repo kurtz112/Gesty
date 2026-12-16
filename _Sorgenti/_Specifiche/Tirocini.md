@@ -1,8 +1,8 @@
 ---
 area: Tirocini
 progetto: Gesty
-aggiornato: 2026-12-13
-rilascio: OUT/20261213-decisioni-d1-d11-gesty/002
+aggiornato: 2026-12-16
+rilascio: Ticket_Gesty/401 - [Gesty.exe - slamanna] Le presenze di questo periodo sono gi/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -289,7 +289,7 @@ Una riga di indennità con data di pagamento non si cancella dalla maschera ("Im
 - **Allora** l'operazione si ferma per il legame con le presenze (`FK_STUDENTI_PRESENZE_TIR_ST_TIR`)
 
 ## GESTY-TIR-020 Presenze di stage già trasmesse a SIUF (cenno)
-Inserire una presenza di tirocinio è sempre libero. Modificarla o cancellarla richiede l'autorizzazione `SIUF.ModificaPresenzeTrasmesse` quando un invio a SIUF riuscito per la sezione del progetto copre quel giorno e conteneva la tipologia della presenza (ticket 251). Per questo la generazione di GESTY-TIR-012 non riscrive le fasce invariate. Il dettaglio appartiene alla specifica del blocco del registro e della trasmissione a SIUF.
+Inserire una presenza di tirocinio è sempre libero. Modificarla o cancellarla richiede l'autorizzazione `SIUF.ModificaPresenzeTrasmesse` quando un invio a SIUF riuscito per la sezione del progetto conteneva lo studente, quel giorno e la tipologia della presenza (ticket 251 e 401). Per gli invii senza elenco degli studenti bastano giorno e tipologia (GESTY-SIU-016). Per questo la generazione di GESTY-TIR-012 non riscrive le fasce invariate. Il dettaglio appartiene alla specifica del blocco del registro e della trasmissione a SIUF.
 
 ### Scenario: correzione di uno stage già inviato
 - **Dato** un invio riuscito del 15/10 che conteneva lo stage, e un utente senza `SIUF.ModificaPresenzeTrasmesse`

@@ -321,6 +321,7 @@ var
   sp: TSP_SIUF_COOPERAZIONE_APPLICATIVA_INVII_ADD;
   Det: TSiufDettaglioErrore;
   Tipologie: string;
+  StudentiInviati: string;
 begin
   Result := -1;
   ADestPayload := '';
@@ -341,6 +342,11 @@ begin
     Tipologie := TSiufPayloadBuilder.TipologieInviate(APayload);
     if not Tipologie.IsEmpty then
       sp.TIPOLOGIE_INVIATE := Tipologie;
+    // Mantis #401 - 2026-12-16: il blocco delle presenze trasmesse vale per gli
+    // studenti, i giorni e le tipologie di questo invio
+    StudentiInviati := TSiufPayloadBuilder.StudentiInviati(APayload);
+    if not StudentiInviati.IsEmpty then
+      sp.STUDENTI_INVIATI.Text := StudentiInviati;
     sp.ESITO_CARICAMENTO := AEsito.EsitoCaricamento;
     sp.HTTP_STATUS := AEsito.HttpStatus;
     sp.TIPO_ERRORE := AEsito.Tipo.ToString;

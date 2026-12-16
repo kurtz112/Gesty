@@ -26210,6 +26210,7 @@ TSP_siuf_Cooperazione_Applicativa_Invii_Add = class (TzStoredProc)
     fRequest_File_Name: TNullableString;
     fResponse_File_Name: TNullableString;
     fTipologie_Inviate: TNullableString;
+    fStudenti_Inviati: TStringList;
     fId_Siuf_Cooperazione_Applicativa_Invio: TNullableInt64;
     fRequest_Full_File_Name: TNullableString;
     fResponse_Full_File_Name: TNullableString;
@@ -26219,6 +26220,7 @@ TSP_siuf_Cooperazione_Applicativa_Invii_Add = class (TzStoredProc)
     property Response_Full_File_Name_internal: TNullableString read fResponse_Full_File_Name write fResponse_Full_File_Name;
   private
     procedure SetMessaggio(const Value: TStringList);
+    procedure SetStudenti_Inviati(const Value: TStringList);
   public
     constructor Create; override;
     destructor Destroy; override;
@@ -26280,6 +26282,9 @@ TSP_siuf_Cooperazione_Applicativa_Invii_Add = class (TzStoredProc)
     //
     [TParamAttribute('TIPOLOGIE_INVIATE', ptInput, False)]
     property Tipologie_Inviate: TNullableString read fTipologie_Inviate write fTipologie_Inviate;
+    //
+    [TParamAttribute('STUDENTI_INVIATI', ptInput, True)]
+    property Studenti_Inviati: TStringList read fStudenti_Inviati write SetStudenti_Inviati;
     //
     [TParamAttribute('ID_SIUF_COOPERAZIONE_APPLICATIVA_INVIO', ptOutput, False)]
     property Id_Siuf_Cooperazione_Applicativa_Invio: TNullableInt64 read fId_Siuf_Cooperazione_Applicativa_Invio;
@@ -47343,17 +47348,24 @@ constructor TSP_siuf_Cooperazione_Applicativa_Invii_Add.Create;
 begin
   inherited;
   fMessaggio := CreateStringList;
+  fStudenti_Inviati := CreateStringList;
 end;
 
 destructor TSP_siuf_Cooperazione_Applicativa_Invii_Add.Destroy;
 begin
   FreeAndNil(fMessaggio);
+  FreeAndNil(fStudenti_Inviati);
   inherited;
 end;
 
 procedure TSP_siuf_Cooperazione_Applicativa_Invii_Add.SetMessaggio(const Value: TStringList);
 begin
   FMessaggio.Assign(Value);
+end;
+
+procedure TSP_siuf_Cooperazione_Applicativa_Invii_Add.SetStudenti_Inviati(const Value: TStringList);
+begin
+  fStudenti_Inviati.Assign(Value);
 end;
 
 
