@@ -496,6 +496,60 @@ BEGIN
   EXECUTE PROCEDURE CARATT_REGISTRA('GESTY-RIL-008', 'validazione da responsabile del settore non elencato fra i validatori', 'riuscito', :MSG);
 END^
 
+-- Mantis #407 (GESTY-RIL-008): anche l'annullamento della validazione si limita ai validatori del settore.
+-- Il rilevamento viene validato dal responsabile 1158; poi 1158 non e' piu' responsabile e nel settore resta
+-- elencato solo un altro validatore: l'annullamento con le due autorizzazioni deve essere rifiutato.
+EXECUTE BLOCK AS
+DECLARE VARIABLE MSG CARATT_TESTO_1000;
+BEGIN
+  MSG = NULL;
+  EXECUTE PROCEDURE CARATT_IMPOSTA(1158, TRUE, TRUE, FALSE, FALSE, FALSE);
+  UPDATE ORE_RILEVATE
+  SET
+      ORE_RILEVATE.VALIDATA = TRUE
+  WHERE
+      ORE_RILEVATE.ID_RISORSA = 1158 AND
+      ORE_RILEVATE.DATA = CAST('2027-01-18' AS DATE) AND
+      ORE_RILEVATE.ORA_INIZIO = '09:00:00';
+  DELETE FROM ZZ_SETTORI_AZIENDALI_RESPONSAB WHERE ZZ_SETTORI_AZIENDALI_RESPONSAB.ID_RESPONSABILE_SETTORE = 1158;
+  BEGIN
+    UPDATE ORE_RILEVATE
+    SET
+        ORE_RILEVATE.VALIDATA = FALSE
+    WHERE
+        ORE_RILEVATE.ID_RISORSA = 1158 AND
+        ORE_RILEVATE.DATA = CAST('2027-01-18' AS DATE) AND
+        ORE_RILEVATE.ORA_INIZIO = '09:00:00';
+  WHEN ANY DO
+    MSG = SUBSTRING(RDB$ERROR(MESSAGE) FROM 1 FOR 1000);
+  END
+  EXECUTE PROCEDURE CARATT_RIPRISTINA;
+  EXECUTE PROCEDURE CARATT_REGISTRA('GESTY-RIL-008', 'annullamento con le due autorizzazioni ma fuori dai validatori del settore', 'errore', :MSG);
+END^
+
+-- Il validatore elencato annulla la validazione che il blocco precedente ha lasciato in piedi.
+EXECUTE BLOCK AS
+DECLARE VARIABLE MSG CARATT_TESTO_1000;
+BEGIN
+  MSG = NULL;
+  INSERT INTO ZZ_SETTORI_AZIENDALI_VALIDATORI_ORE (CODICE_SETTORE_AZIENDALE, ID_VALIDATORE_ORE)
+  VALUES ((SELECT PROGETTI.CODICE_SETTORE_AZIENDALE FROM PROGETTI WHERE PROGETTI.ID_PROGETTO = 478163), 1158);
+  EXECUTE PROCEDURE CARATT_IMPOSTA(1158, TRUE, TRUE, FALSE, FALSE, FALSE);
+  BEGIN
+    UPDATE ORE_RILEVATE
+    SET
+        ORE_RILEVATE.VALIDATA = FALSE
+    WHERE
+        ORE_RILEVATE.ID_RISORSA = 1158 AND
+        ORE_RILEVATE.DATA = CAST('2027-01-18' AS DATE) AND
+        ORE_RILEVATE.ORA_INIZIO = '09:00:00';
+  WHEN ANY DO
+    MSG = SUBSTRING(RDB$ERROR(MESSAGE) FROM 1 FOR 1000);
+  END
+  EXECUTE PROCEDURE CARATT_RIPRISTINA;
+  EXECUTE PROCEDURE CARATT_REGISTRA('GESTY-RIL-008', 'annullamento da validatore elencato del settore', 'riuscito', :MSG);
+END^
+
 -- Pulizia: il progetto torna senza settore e le righe di prova spariscono.
 EXECUTE BLOCK AS
 DECLARE VARIABLE MSG CARATT_TESTO_1000;
