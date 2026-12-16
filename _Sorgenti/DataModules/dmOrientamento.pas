@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-12-11
+// Ultima modifica: 2026-12-16
 // ---------------------------------------------------------------------------
 unit dmOrientamento;
 
@@ -14,6 +14,8 @@ unit dmOrientamento;
 //   Orientamento_Contatti                  -> ORIENTAMENTO_CONTATTI_ELENCO (vista aggiornabile)
 //   Orientamento_Contatti_Richieste        -> ORIENTAMENTO_CONTATTI_RICHIESTE
 //   Orientamento_Contatti_Interazioni      -> ORIENTAMENTO_CONTATTI_INTERAZIONI
+//   Orientamento_Contatti_Attivita         -> ORIENTAMENTO_ATTIVITA_PARTECIPANTI del contatto (Open Day E Selezioni)
+//   Orientamento_Contatti_Allegati         -> OBJ_FILES_ELENCO con OID = contatto
 //   Orientamento_Contatti_Bes              -> ORIENTAMENTO_CONTATTI_BES (sezione riservata)
 //   Anagrafe_Carriera_Alias                -> ANAGRAFE_CARRIERA_ALIAS (sezione riservata)
 //   Orientamento_Scadenze                  -> SCADENZE con OID = contatto
@@ -117,6 +119,7 @@ type
     procedure Orientamento_ContattiNewRecord(DataSet: TDataSet);
     procedure Orientamento_Contatti_RichiesteNewRecord(DataSet: TDataSet);
     procedure Orientamento_Contatti_InterazioniNewRecord(DataSet: TDataSet);
+    procedure Orientamento_Contatti_AttivitaNewRecord(DataSet: TDataSet);
     procedure Orientamento_AttivitaNewRecord(DataSet: TDataSet);
     procedure Orientamento_PercorsiNewRecord(DataSet: TDataSet);
     procedure Orientamento_ScadenzeNewRecord(DataSet: TDataSet);
@@ -132,6 +135,7 @@ type
       const SoloScadenzeNonRispettate, Promozionale: boolean; const Descrizione: string);
     function EnteElencoContatti: Integer;
     procedure PartecipanteModificato(DataSet: TDataSet);
+    procedure AttivitaDelContattoModificata(DataSet: TDataSet);
     procedure RilevazioneModificata(DataSet: TDataSet);
     function ScegliModello(Modelli: TzFbDataSet): boolean;
     function ValoriSegnaposto(Destinatari: TzFbDataSet): TComunicazioneValori;
@@ -849,6 +853,14 @@ begin
     DataSet.AfterDelete := DettaglioContattoModificato;
   end
   else
+  if SameText(DataSetName, 'Orientamento_Contatti_Attivita') then
+  begin
+    // Mantis #406 - 2026-12-16: sezione Open Day E Selezioni del contatto
+    DataSet.OnNewRecord := Orientamento_Contatti_AttivitaNewRecord;
+    DataSet.AfterPost := AttivitaDelContattoModificata;
+    DataSet.AfterDelete := AttivitaDelContattoModificata;
+  end
+  else
   if SameText(DataSetName, 'Orientamento_Attivita') then
     DataSet.OnNewRecord := Orientamento_AttivitaNewRecord
   else
@@ -961,6 +973,21 @@ begin
     DataSet.FieldByName('ID_OPERATORE').AsInteger := Common.CurrentIdRisorsa;
   DataSet.FieldByName('CANALE').AsString := 'TEL';
   DataSet.FieldByName('DIREZIONE').AsString := 'E';
+end;
+
+procedure TOrientamento.Orientamento_Contatti_AttivitaNewRecord(DataSet: TDataSet);
+var
+  Contatti: TzFbDataSet;
+begin
+  // Mantis #406 - 2026-12-16: contatto assegnato in modo esplicito, come per richieste e interazioni; lo stato di
+  // partenza e' Invitato, come quando il contatto si aggiunge dal calendario
+  Contatti := GetDataSet('Orientamento_Contatti');
+
+  if Assigned(Contatti) and not Contatti.IsEmpty then
+    DataSet.FieldByName('ID_CONTATTO_ORIENTAMENTO').AsLargeInt := Contatti.FieldByName('ID_CONTATTO_ORIENTAMENTO').AsLargeInt;
+
+  DataSet.FieldByName('DATA_ISCRIZIONE').AsDateTime := Date;
+  DataSet.FieldByName('STATO_PARTECIPAZIONE').AsString := PARTECIPAZIONE_INVITATO;
 end;
 
 procedure TOrientamento.Orientamento_AttivitaNewRecord(DataSet: TDataSet);
@@ -1346,6 +1373,19 @@ begin
   // selezionati, e le scadenze di convocazione e promemoria: gli elenchi gia' aperti si rileggono senza perdere la riga
   RiapriSullaStessaRiga('Orientamento_Contatti', 'ID_CONTATTO_ORIENTAMENTO');
   RiapriDiario;
+  // Mantis #406 - 2026-12-16: anche la sezione Open Day E Selezioni del contatto selezionato, se aperta
+  RiapriSullaStessaRiga('Orientamento_Contatti_Attivita', 'ID_ATTIVITA_ORIENTAMENTO');
+  RiapriSullaStessaRiga('Orientamento_Scadenze_Elenco', 'ID_CONTATTO_ORIENTAMENTO;ID_ATTIVITA_ORIENTAMENTO;ORIGINE;ID_SCADENZA');
+end;
+
+procedure TOrientamento.AttivitaDelContattoModificata(DataSet: TDataSet);
+begin
+  // Mantis #406 - 2026-12-16: il trigger dei partecipanti cambia lo stato del contatto (selezione, esito) e scrive nel
+  // diario: si rilegge la sola riga del contatto, perche' riaprire l'elenco chiuderebbe la sezione in cui si lavora. Il
+  // calendario, con i suoi conteggi, e lo scadenzario si riaprono se erano gia' aperti
+  DettaglioContattoModificato(DataSet);
+  RiapriDiario;
+  RiapriSullaStessaRiga('Orientamento_Attivita', 'ID_ATTIVITA_ORIENTAMENTO');
   RiapriSullaStessaRiga('Orientamento_Scadenze_Elenco', 'ID_CONTATTO_ORIENTAMENTO;ID_ATTIVITA_ORIENTAMENTO;ORIGINE;ID_SCADENZA');
 end;
 
