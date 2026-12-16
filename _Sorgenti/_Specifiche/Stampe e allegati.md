@@ -23,7 +23,7 @@ Questa specifica descrive come Gesty produce e mostra i documenti: la finestra *
 
 **Fuori da quest'area**, con una specifica propria: il rilevamento ore e i timesheet (`Rilevamento ore.md`; qui solo il fatto che sono modelli come gli altri), la firma dei contratti dal gruppo Documento dell'anteprima (`Firma dei contratti.md`, codici GESTY-FIR-NNN; qui solo il punto di innesto, STA-016), il contenuto del documento di autorizzazione al pagamento e il ciclo dell'autorizzazione (`Autorizzazione incarichi.md`), il registro stage e la convenzione dei tirocini (`Tirocini.md`; qui solo la scelta della cartella dei modelli, STA-009), protocollo, invio PEC e conservazione dei documenti generati (nessuna specifica ancora).
 
-**Origine.** Ricavata il 2026-10-30 dai sorgenti in `SRC\zPack\zOffice` e `SRC\Gesty_Group\_Sorgenti`, dal dizionario LZ in `SRC\Gesty_Group\LZ`, dai modelli in `SRC\Gesty_Group\Reports_CAPAC` e `SRC\Reports\codebri`, dal database master `GESTY` (lettura viva e fotografia dei metadati del 2026-10-30) e dalle preanalisi dei ticket 44, 74, 75, 101, 128, 131, 138, 139, 156, 172, 246, 280, 284, 287. Dove una regola viene solo da un ticket e non è stata riletta sul codice, il requisito cita il ticket.
+**Origine.** Ricavata il 2026-10-30 dai sorgenti in `SRC\zPack\zOffice` e `SRC\Gesty_Group\_Sorgenti`, dal dizionario LZ in `SRC\Gesty_Group\LZ`, dai modelli in `SRC\Gesty_Group\Reports_CAPAC` e `SRC\Reports\codebri`, dal database master `GESTY` (lettura viva e fotografia dei metadati del 2026-10-30) e dalle preanalisi dei ticket 44, 74, 75, 101, 128, 131, 138, 139, 156, 172, 246, 280, 284, 287. Dopo la prima stesura sono entrati due rilasci che l'hanno modificata: `OUT/20261118-stampe-automatiche-dataset-mancante/001` (18.11.2026: dataset mancante segnalato in STA-003, stampa automatica con configurazione spenta in STA-008, divergenze DIV-STA-1 e 3 corrette) e `Ticket_Gesty/379 - RICERCA PER CV/001` (03.12.2026: requisito STA-025, divergenze DIV-STA-12 e 13), che è il più recente e figura nell'intestazione. Dove una regola viene solo da un ticket e non è stata riletta sul codice, il requisito cita il ticket.
 
 ## GESTY-STA-001 La finestra Reports di una videata
 Il pulsante Stampa di una videata apre la finestra **Reports** (modale, 660 x 469, al centro dello schermo) con l'albero dei modelli del gruppo di report della videata (`ReportGroup` delle opzioni del modulo LZ) e dei modelli condivisi di quel dataset. I modelli sono i file `.fr3`, `.docx` e `.xlsx` della cartella del gruppo, sottocartelle comprese, ciascuno con l'icona del suo tipo. Il pulsante **Stampa** della videata si disabilita mentre la finestra è aperta, così non se ne aprono due. Dentro la finestra l'unico comando sempre attivo oltre a Chiudi è **Anteprima** (disponibile solo con un modello selezionato, anche con doppio clic); **Nuovo**, **Modifica**, **Cartella**, **Politiche accessi**, **Ricarica politiche** e **Proprietà** partono disattivati e si accendono solo con le politiche di accesso dell'utente (Proprietà e il menu Sistema richiedono anche il permesso del menu di sistema dei report). **Stampanti** è sempre attivo.
@@ -93,6 +93,24 @@ Prima di preparare un documento Gesty apre i dataset dichiarati per il modello e
 ## GESTY-STA-006 L'elenco dei modelli si rilegge a ogni uso e la selezione resta
 A ogni anteprima, stampa o modifica Gesty rilegge l'elenco dei modelli dal disco: gli oggetti che rappresentavano i file vengono distrutti e ricreati. La finestra Reports, che li tiene nei nodi dell'albero, svuota l'albero un istante prima e lo ricostruisce subito dopo, rimettendo la selezione sul modello che era scelto (ricercato per nome). Non deve restare nessun nodo che punta a oggetti distrutti: è la causa dell'access violation del ticket 139 (la finestra Reports restava aperta dopo l'anteprima e al primo ciclo di inattività rileggeva memoria liberata). L'aggancio fra gestore e finestra viene tolto sempre alla chiusura della finestra, anche se questa si chiude con un errore.
 
+Il diagramma riassume il percorso dal pulsante Stampa al documento (STA-001, 003, 004, 005 e 006).
+
+```mermaid
+flowchart TD
+  A[Pulsante Stampa della videata] --> B[Finestra Reports con l'albero dei modelli]
+  B --> C[L'utente sceglie un modello e preme Anteprima]
+  C --> D[Gesty rilegge l'elenco dei modelli dal disco]
+  D --> E[Apre i dataset dichiarati e congela lo scorrimento delle griglie]
+  E --> N{Annulla nella barra di avanzamento?}
+  N -->|Sì| X[Nessun documento aperto, nulla stampato]
+  N -->|No| F{Tipo di modello}
+  F -->|FastReport| G[Finestra di anteprima con scelta di stampa]
+  F -->|Word o Excel| H[Visualizzatore con il suo pulsante Stampa]
+  G --> I[Ripristina griglie e dataset]
+  H --> I
+  I --> J[Ricostruisce l'albero e riseleziona il modello]
+```
+
 ### Scenario: anteprima e poi nuova anteprima
 - **Dato** la finestra Reports con selezionato "Contratto Partita IVA - Versione 4"
 - **Quando** l'utente apre l'anteprima, chiude il documento e torna alla finestra
@@ -113,6 +131,19 @@ Dalle videate Risorse (dataset `Risorse_Incarichi`) e Progetti (dataset `Docenti
 
 ## GESTY-STA-008 Stampa automatica del contratto e della designazione
 Due preferenze dell'utente fanno aprire da sole il documento a fine lavoro: stampa automatica **dell'incarico** (a chiusura della procedura guidata di inserimento, modello "Incarico") e stampa automatica **del contratto** (dopo "Autorizza incarico", modello "Contratto", se l'incarico richiede il contratto). Ciascuna è attiva se la configurazione generale (`CONFIG.STAMPA_AUTOMATICA_CONTRATTO` e `_INCARICO`) è accesa e l'utente non ha la preferenza "disabilitata"; se la configurazione è spenta si attiva solo con la preferenza "abilitata" dell'utente (corretto dallo script del rilascio `OUT/20261118-stampe-automatiche-dataset-mancante/001`: prima il ramo era invertito e scattava per chi non l'aveva). Per il contratto Gesty ricarica prima la riga (perché protocollo e carta intestata sono cambiati con l'attivazione) e passa l'identificativo dell'incarico (`WithOid`) all'anteprima, altrimenti i comandi del gruppo Documento non saprebbero a quale incarico appartiene il documento. Con identificativo mancante il dataset non solleva più un errore ma restituisce 0, e il comando che ne ha bisogno risponde "OID non impostato" (ticket 74 e 75).
+
+Il diagramma mostra quando l'anteprima si apre da sola: la preferenza dell'utente conta in modo diverso a seconda che la configurazione generale sia accesa o spenta.
+
+```mermaid
+flowchart TD
+  A[Fine della procedura guidata, oppure Autorizza incarico con contratto richiesto] --> B{Configurazione generale accesa?}
+  B -->|Sì| C{Preferenza dell'utente disabilitata?}
+  C -->|No| S[Si apre l'anteprima]
+  C -->|Sì| N[Non si apre]
+  B -->|No| D{Preferenza dell'utente abilitata?}
+  D -->|Sì| S
+  D -->|No| N
+```
 
 ### Scenario: utente con la stampa del contratto disabilitata
 - **Dato** la configurazione accesa e l'utente con `STAMPA_AUTOMATICA_CONTRATTO_DISABILITATA`
@@ -268,6 +299,26 @@ Nella scheda risorsa, nella richiesta di attivazione e nella guida di nuova rich
 ## GESTY-STA-024 Avviso notturno dei documenti in scadenza
 La procedura `CRON_VERIFICA_DOCUMENTI_IN_SCADENZA`, richiamata da `CRON`, manda la notifica `DOCUMENTO_IN_SCADENZA` ai sottoscrittori (sottoscrizione notifiche dell'utente, come per gli altri avvisi). Riguarda le sole **persone** (`TIPO_RISORSA = 'P'`) con un incarico non respinto che finisce oggi o dopo (in corso o futuro) e i tipi con `DATA_SCADENZA_OBBLIGATORIA`. Per ogni coppia risorsa/tipo conta la data più lontana fra gli allegati non annullati né eliminati e compone quattro elenchi (fino a 30 righe ciascuno, poi il conteggio): **scaduti** (data passata), **in scadenza** (entro `CONFIG.GG_AVVISO_SCADENZA_DOCUMENTI` giorni, predefinito 30), **senza data** (allegato presente, nessuna data) e **mancanti** (nessun allegato). Lo stesso elenco (conteggi e somma di controllo, in `NOTIFICHE.TAG_STR`) non si ripete se è stato già avvisato negli ultimi 7 giorni: l'avviso si rinnova solo se l'elenco cambia o dopo una settimana. Un errore nel controllo non annulla gli altri controlli della `CRON`. L'avviso si sottoscrive anche a un **gruppo** (`USR_GRUPPI_SOTTOSCRIZIONI_NOTIFICHE`): oggi lo riceve il gruppo Controlli Periodici. Lo stesso elenco è consultabile in Risorse > Controlli > **Documenti In Scadenza** (dataset `Risorse.DocumentiInScadenza`, vista `RISORSE_DOCUMENTI_SCADENZA_ELENCO`, sola lettura), che applica la stessa regola dell'avviso con una riga per risorsa e tipo di documento e gli stati Scaduto, In scadenza, Senza data, Mancante; la voce si assegna a una policy dell'utente (al gruppo Controlli Periodici nello script del rilascio). Se cambia la regola dell'avviso va cambiata anche la vista.
 
+Il diagramma segue un documento dalla `CRON` notturna fino all'avviso.
+
+```mermaid
+flowchart TD
+  A[CRON notturna] --> B[Persone con un incarico non respinto in corso o futuro]
+  B --> C[Per ogni risorsa e tipo con data obbligatoria: data più lontana fra gli allegati validi]
+  C --> D{Stato del documento}
+  D -->|Data passata| E[Scaduti]
+  D -->|Entro i giorni di avviso| F[In scadenza]
+  D -->|Allegato senza data| G[Senza data]
+  D -->|Nessun allegato| H[Mancanti]
+  D -->|Valido oltre il termine| I[Non compare]
+  E --> J{Stesso elenco già avvisato negli ultimi 7 giorni?}
+  F --> J
+  G --> J
+  H --> J
+  J -->|Sì| K[Nessun avviso]
+  J -->|No| L[Notifica ai sottoscrittori e al gruppo Controlli Periodici]
+```
+
 ### Scenario: carta scaduta
 - **Dato** una risorsa con un incarico in corso e la carta d'identità scaduta da 5 giorni
 - **Quando** gira la `CRON`
@@ -308,16 +359,18 @@ Risorse > Controlli > **Situazione Curriculum** (dataset `Risorse.SituazioneCurr
 
 ## Divergenze note
 
-Punti in cui il codice di oggi non mantiene ciò che i requisiti dicono, o in cui un modello o un dato non è coerente con la regola. Divergenze raccolte in R-189 (voce R-189); con la correzione il requisito si aggiorna e questa sezione si accorcia. "Provata" indica che l'ho riscontrata nel codice o sul master il 2026-10-30; "dedotta" che deriva dalla lettura del codice o di un ticket e non è stata provata in esecuzione.
+Punti in cui il codice di oggi non mantiene ciò che i requisiti dicono, o in cui un modello o un dato non è coerente con la regola. Le divergenze sono raccolte nella voce R-189 di `Attivita Rinviate.md`; con la correzione il requisito si aggiorna e la riga resta, marcata come corretta, finché il rilascio non è entrato in produzione. "Provata" indica che la divergenza è stata riscontrata nel codice o sul master il 2026-10-30; "dedotta" che deriva dalla lettura del codice o di un ticket e non è stata provata in esecuzione.
 
 | Codice | Divergenza | Conseguenza |
 |---|---|---|
+| ✅ DIV-STA-1 (corretta il 2026-11-18, rilascio `OUT/20261118-stampe-automatiche-dataset-mancante/001`: lo script SQL ha corretto le due funzioni; la descrizione che segue riguarda il comportamento di prima) | **Provata.** `CURRENT_USER_STAMPA_AUTOMATICA_CONTRATTO` e `CURRENT_USER_STAMPA_AUTOMATICA_INCARICO` avevano il ramo «configurazione spenta» invertito: valutavano la mancanza della preferenza «abilitata» invece della sua presenza | La stampa automatica scattava per chi non aveva abilitato la preferenza. Il difetto era latente, perché la configurazione generale è accesa (STA-008) |
 | DIV-STA-2 | **Provata.** `TzReportsManager.Print` chiama `FFastReport.Print` con il valore predefinito `ShowDialog = True`, quindi il ramo `FReport.Print` (stampa diretta) non è mai raggiunto dal gestore; per Word ed Excel `Print` è identico a `Preview` | Il nome "Stampa" fa pensare a un invio diretto alla stampante: si apre sempre il documento. Va deciso se la stampa diretta serve (STA-004) |
+| ✅ DIV-STA-3 (corretta il 2026-11-18, stesso rilascio: `TzReportsManager.GetDataSet` non sostituisce più un nome dichiarato e inesistente e avvisa; vedi STA-003; la descrizione che segue riguarda il comportamento di prima) | **Provata.** `TzReportsManager.GetDataSet` e le chiamate dei modelli Word ed Excel restituivano il dataset selezionato (o il primo registrato) quando il nome richiesto non esisteva, senza avviso | Un nome di dataset sbagliato nel modello non dava errore e stampava i dati di un altro dataset: è la causa del ticket 246 |
 | DIV-STA-4 | **Dedotta.** La finestra Reports ritrova il modello dopo il ricaricamento per **nome** (`FBookMark`) e il gestore cerca il modello per nome (`FileByName`): due modelli con lo stesso nome in cartelle diverse (vedi per esempio i contratti nel gruppo e in `__Shared`) non si distinguono | Dopo un'anteprima la selezione può spostarsi sul primo modello omonimo; con omonimi in cartelle diverse l'anteprima apre il primo trovato |
 | DIV-STA-5 | **Dedotta dal commento nel codice.** I collegamenti di stampa dei frame Word, Excel ed e-mail e del visualizzatore Word hanno `GrayShading = True`; un commento di `zOffice.Word.Form` osserva che la richiesta CAPAC di stampare a colori "non arrivava alla stampa" e che è questo valore a decidere | Documenti con colori (loghi, intestazioni) possono uscire in scala di grigi; da provare su una stampante a colori |
 | DIV-STA-6 | **Provata sui file.** I modelli ASR non sono gli stessi nei due clienti: in `Reports_CAPAC` il progetto formativo non legge `LUOGO_VERBALE` e il verbale sì; in `Reports\codebri` è il contrario (il progetto formativo lo legge, il verbale no). Il progetto formativo Codebri ha 32 campi contro i 24 di CAPAC | I due clienti stampano verbali con campi diversi; il luogo della sottoscrizione non compare nel verbale Codebri. Dipende dai modelli, non dal programma, ma la correzione del ticket 138 è stata fatta solo su CAPAC |
 | DIV-STA-7 | **Dedotta.** La stampa multipla degli incarichi (STA-007) si attiva da `ReportLoadedProc`, che il gestore richiama solo per i modelli FastReport (`LoadReport`), e controlla il nome `'Incarico'`; non c'è un equivalente per Word | Un contratto o una designazione Word stampa la sola riga corrente anche con più righe selezionate; i modelli FastReport con altro nome (per esempio "Incarico SENZA TABELLA") non hanno il filtro sulla selezione |
-| DIV-STA-8 | **Provata.** `Attestato.docx` nella cartella `AccordoStatoRegioni` (CAPAC e Codebri) non ha campi unione: i segnaposto sono testo semplice (`«NOMINATIVO_STUDENTE»`, con i caratteri delle virgolette danneggiati) | Il file, se usato, stampa i segnaposto invece dei dati. Non ho verificato se un menu lo richiami: i modelli degli attestati usati sono quelli in `Studenti` |
+| DIV-STA-8 | **Provata.** `Attestato.docx` nella cartella `AccordoStatoRegioni` (CAPAC e Codebri) non ha campi unione: i segnaposto sono testo semplice (`«NOMINATIVO_STUDENTE»`, con i caratteri delle virgolette danneggiati) | Il file, se usato, stampa i segnaposto invece dei dati. Non è stato verificato se un menu lo richiami: i modelli degli attestati usati sono quelli in `Studenti` |
 | DIV-STA-9 | **Provata.** Il file `Verbale_Verifica_ASR.docx.json` dichiara `"id": "Progetto_Formativo_ASR"` (CAPAC e Codebri), cioè l'identificatore del modello del progetto formativo | L'identificativo del modello non corrisponde al nome del file. L'effetto (`TzReportJsonConfigContext.ReportId`) non è stato verificato: può essere innocuo, ma nei registri e nelle azioni documentali il verbale risulterebbe un altro documento |
 | DIV-STA-10 | **Provata sul sorgente, da confermare con l'utente.** Il filtro Anno Formativo dell'elenco "Designazioni d'incarico" (`Risorse.Risorse_Incarichi`) è predefinito sull'anno formativo corrente (`ivDefault` → `CURRENT_ANNO_FORMATIVO_DESC()`), che cambia il 1° settembre | A settembre l'elenco, e le stampe fatte da lì, appaiono vuote finché non si azzera il filtro (ticket 101, segnalazione senza dettagli, in attesa di conferma) |
 | DIV-STA-11 | **Provata.** `Documentazione.ReportActionsController.pas` in `SRC` comincia con il commento "PROPOSTA - Mantis #90 ... non sostituisce il file sorgente (di sola lettura)" | Intestazione di una proposta di preanalisi rimasta nel file integrato: non dice se il codice sia quello definitivo. Va tolta con la prossima modifica |

@@ -38,7 +38,68 @@ Ogni invio in firma è una pratica (`OBJ_FILES_FIRMA_REGISTRAZIONI`) legata all'
 | `D` | In firma | Invio riuscito al fornitore | `F`, `R`, `S` | La busta esiste presso il fornitore e aspetta i firmatari |
 | `F` | Firmata | Verifica dello stato: busta completata | nessuna | Versione firmata e verbale scaricati |
 | `R` | Respinta | Respinta interna, o rifiuto/annullamento presso il fornitore | nessuna | Chiusa: si può aprire una pratica nuova |
-| `S` | Scaduta | Verifica dello stato: busta scaduta presso il fornitore; oppure invio di una pratica il cui incarico è già iniziato | nessuna | Chiusa: si può aprire una pratica nuova, ma solo se l'incarico non è ancora iniziato (GESTY-FIR-010) |
+| `S` | Scaduta | Verifica dello stato: busta scaduta presso il fornitore; oppure invio di una pratica approvata (`A`) il cui incarico è già iniziato | nessuna | Chiusa: si può aprire una pratica nuova, ma solo se l'incarico non è ancora iniziato (GESTY-FIR-010) |
+
+Il diagramma mostra le stesse transizioni della tabella, con l'azione che le provoca. `F`, `R` e `S` sono stati finali: per lo stesso documento si apre una pratica nuova.
+
+```mermaid
+stateDiagram-v2
+  state "I - Inserita, in approvazione" as I
+  state "A - Approvata" as A
+  state "D - In firma" as D
+  state "F - Firmata" as F
+  state "R - Respinta" as R
+  state "S - Scaduta" as S
+  [*] --> I: Firma dall'anteprima
+  I --> A: Approva
+  I --> R: Respinge
+  A --> D: Invio riuscito al fornitore
+  A --> R: Annulla Contratto
+  A --> S: Incarico già iniziato all'invio
+  D --> F: Busta completata
+  D --> R: Rifiutata o annullata presso il fornitore
+  D --> S: Busta scaduta
+  F --> [*]
+  R --> [*]
+  S --> [*]
+```
+
+## Percorso di una firma, dall'invio alla versione firmata
+
+Il diagramma di sequenza mostra chi fa che cosa fra l'operatore, Gesty, il fornitore di firma e il docente. Invio (GESTY-FIR-010) e verifica (GESTY-FIR-011) sono due azioni distinte dell'operatore: fra le due passa il tempo che il docente impiega a firmare.
+
+```mermaid
+sequenceDiagram
+  participant Operatore
+  participant Gesty
+  participant Fornitore as Fornitore di firma
+  participant Docente
+  Operatore->>Gesty: Approva il contratto (da I ad A)
+  Operatore->>Gesty: Invia dalla coda da inviare
+  Gesty->>Gesty: Controlla che la pratica sia in A, ricalcola i firmatari, controlla che l'incarico non sia iniziato
+  Gesty->>Fornitore: Carica il PDF e crea la busta
+  alt Il fornitore rifiuta o non restituisce l'identificativo della busta
+    Fornitore-->>Gesty: Errore
+    Note over Gesty: La pratica resta in A con il messaggio e un tentativo in più
+  else Busta creata
+    Fornitore-->>Gesty: Identificativo della busta
+    Note over Gesty: La pratica passa in D
+    Fornitore->>Docente: Richiesta di firma con codice OTP
+  end
+  Operatore->>Gesty: Aggiorna Stato
+  Gesty->>Fornitore: Chiede lo stato di ogni busta in D
+  alt Completata
+    Fornitore-->>Gesty: Completed
+    Gesty->>Fornitore: Scarica il PDF firmato e il verbale
+    Note over Gesty: Nascono le due versioni, la pratica passa in F
+  else Rifiutata o annullata
+    Fornitore-->>Gesty: Rejected o Canceled
+    Note over Gesty: La pratica passa in R
+  else Scaduta
+    Fornitore-->>Gesty: Expired
+    Note over Gesty: La pratica passa in S
+  end
+```
 
 ## GESTY-FIR-001 La firma dipende dal fornitore dell'ente del documento
 La firma è disponibile solo se l'ente a cui appartiene il documento ha un fornitore di firma attivo (`OBJ_FILES_FIRMA_CONFIGURAZIONE.ATTIVO`). L'ente è quello del progetto per un incarico e quello dell'incarico di massima per un incarico di massima (`OBJ_FILES_FIRMA_ENTE_GET`), non l'ente di lavoro dell'utente. Invio e verifica della busta usano le credenziali dell'ente della pratica. La configurazione si rilegge al più una volta al minuto.
@@ -177,11 +238,13 @@ Nella coda "da inviare" (stato `A`) l'azione "Annulla Contratto" porta le pratic
 - **Allora** passa in `R` e un nuovo invio in firma dello stesso contratto è ammesso (GESTY-FIR-007)
 
 ## GESTY-FIR-010 Invio al fornitore
-La coda "da inviare" elenca le pratiche in stato `A`. All'invio i firmatari si ricalcolano sui dati di quel momento, nell'ordine: Direttore dell'ente in carica alla data (obbligatorio, firma remota), Legale Rappresentante in carica (se c'è, firma remota), la risorsa del contratto come "Docente" (firma con codice OTP). Si invia solo una pratica approvata. Se l'invio riesce la pratica passa in `D`, conserva l'identificativo della busta e conta un tentativo in più; se il fornitore rifiuta, il messaggio d'errore resta sulla pratica, il tentativo si conta e lo stato non cambia. Un invio che il fornitore accetta senza restituire l'identificativo della busta è un rifiuto: la pratica non passa in `D` (GESTY-FIR-014).
+La coda "da inviare" elenca le pratiche in stato `A`. All'invio i firmatari si ricalcolano sui dati di quel momento, nell'ordine: Direttore dell'ente in carica alla data (obbligatorio, firma remota), Legale Rappresentante in carica (se c'è, firma remota), la risorsa del contratto come "Docente" (firma con codice OTP). Si invia solo una pratica approvata (stato `A`): per ogni altro stato l'invio si ferma con un messaggio che dice perché. Se l'invio riesce la pratica passa in `D`, conserva l'identificativo della busta e conta un tentativo in più; se il fornitore rifiuta, il messaggio d'errore resta sulla pratica, il tentativo si conta e lo stato non cambia. Un invio che il fornitore accetta senza restituire l'identificativo della busta è un rifiuto: la pratica non passa in `D` (GESTY-FIR-014).
 
 **Scadenza della busta (ticket 341).** Per un contratto (`CON`) il docente deve firmare entro l'inizio dell'incarico: la busta scade alle 23:59:59 del giorno di `INCARICHI.DATA_INIZIO_INCARICO`, contate sull'orologio del database dal momento dell'invio. Il tetto è la scadenza configurata nei parametri del fornitore (`EXPIRATION_IN_SECONDS_AFTER_SENDING`, 14 giorni su CAPAC): se l'incarico inizia fra più giorni, vale il tetto. L'incarico di massima (`CDM`) non ha questo limite e usa sempre la scadenza configurata. Con una scadenza più breve di `BEFORE_EXPIRATION_IN_DAYS` + 1 giorni i promemoria del fornitore vengono spenti, perché Namirial altrimenti rifiuta la busta con l'errore ERR0176.
 
-L'incarico non può essere già iniziato (data di inizio precedente a oggi): la pratica non nasce, l'azione Firma si ferma con "L'incarico è già iniziato: il contratto doveva essere firmato entro la data di inizio e non si può più inviare a firma.". Su un contratto non ancora salvato fra gli allegati il controllo avviene prima del salvataggio: il pulsante Firma resta visibile ma spento, con il motivo, e il PDF non viene salvato come allegato, così non restano allegati senza pratica (voce R-254, dal 03.12.2026). Se l'incarico inizia mentre la pratica aspetta (stato `I` o `A`), all'invio la pratica passa in `S` con il messaggio "Scaduta prima dell'invio: l'incarico è iniziato il gg/mm/aaaa e il contratto non è più firmabile. Non è stata inviata a Namirial.", senza chiamare il fornitore; l'invio delle altre pratiche selezionate continua e a fine giro i motivi si mostrano in un solo errore. Il momento del passaggio in `S` resta sulla pratica (`DATA_ORA_SCADENZA`, GESTY-FIR-023).
+L'incarico non può essere già iniziato (data di inizio precedente a oggi): la pratica non nasce, l'azione Firma si ferma con "L'incarico è già iniziato: il contratto doveva essere firmato entro la data di inizio e non si può più inviare a firma.". Su un contratto non ancora salvato fra gli allegati il controllo avviene prima del salvataggio: il pulsante Firma resta visibile ma spento, con il motivo, e il PDF non viene salvato come allegato, così non restano allegati senza pratica (voce R-254, dal 03.12.2026). Se l'incarico inizia mentre la pratica aspetta in coda "da inviare" (stato `A`), all'invio la pratica passa in `S` con il messaggio "Scaduta prima dell'invio: l'incarico è iniziato il gg/mm/aaaa e il contratto non è più firmabile. Non è stata inviata a Namirial.", senza chiamare il fornitore; l'invio delle altre pratiche selezionate continua e a fine giro i motivi si mostrano in un solo errore. Il momento del passaggio in `S` resta sulla pratica (`DATA_ORA_SCADENZA`, GESTY-FIR-023).
+
+Perché dalla pratica `I` non si va in `S`: la procedura che chiude la pratica per scadenza (`OBJ_FILES_FIRMA_REGISTRAZIONE_SCADUTA_PRIMA_INVIO`) accetterebbe anche lo stato `I`, ma non ci arriva mai, perché prima dell'invio il controllo dei firmatari (`OBJ_FILES_FIRMA_CONTRATTI_FIRMATARI`) rifiuta ogni pratica non approvata con "Il contratto risulta non approvato." Una pratica ancora da approvare esce quindi solo con l'approvazione (`A`) o con la respinta (`R`). Se l'incarico è iniziato mentre aspettava l'approvazione, la scadenza scatta all'invio, dopo l'approvazione.
 
 ### Scenario: incarico che inizia fra poche ore
 - **Dato** una pratica in stato `A` per un incarico che inizia oggi

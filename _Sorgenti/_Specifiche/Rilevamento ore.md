@@ -23,7 +23,12 @@ Questa specifica descrive le regole che Gesty rispetta quando si inseriscono, mo
 
 **Fuori da quest'area**, con una specifica propria quando un lavoro le toccherà: presenze degli allievi, blocco del registro e periodi trasmessi a SIUF; importazioni GRS, Untis e OmniaTime (qui compare solo il rilevamento che generano); timesheet e stampe.
 
-**Origine.** Ricavata il 2026-10-30 dal codice del database master e dalle preanalisi dei ticket 28, 30, 37, 53, 135, 199, 214, 219, 220, 221, 234, 271, 272, 277, 279, 296, 304, 307. Aggiornata il 2026-11-12 con il ticket 345 (GESTY-RIL-006, DIV-RIL-3) e con il ticket 346 (GESTY-RIL-022) e il 2026-11-17 con la correzione di DIV-RIL-1 (GESTY-RIL-015).
+**Origine.** Ricavata il 2026-10-30 dal codice del database master e dalle preanalisi dei ticket 28, 30, 37, 53, 135, 199, 214, 219, 220, 221, 234, 271, 272, 277, 279, 296, 304, 307. Aggiornamenti successivi:
+
+- 2026-11-12: ticket 345 (GESTY-RIL-006, DIV-RIL-3) e ticket 346 (GESTY-RIL-022).
+- 2026-11-17: corretta DIV-RIL-1 (GESTY-RIL-015, tetto delle ore dell'incarico); la divergenza è uscita dalla tabella e il suo codice non si riusa.
+- Ticket 407: validazione delle ore dei collaboratori esterni (GESTY-RIL-008, annullamento della validazione nel settore); rilascio indicato nell'intestazione.
+- 2026-12-13: Mantis #391 e #392 (GESTY-RIL-017, "fatturata" su ore già validate), provati su una copia di Codebri.
 
 ## GESTY-RIL-001 Chi rileva
 Ogni rilevamento ha un rilevatore. Se non è indicato, è la risorsa collegata all'utente che sta lavorando; un utente senza risorsa collegata non può rilevare ore.
@@ -123,6 +128,26 @@ Presenze individuali degli allievi, sostegno e interventi integrativi importati 
 
 Il rilevamento generato si scollega da tutte le righe che lo citano quando viene cancellato (GESTY-RIL-018). Una presenza individuale cancellata cancella il suo rilevamento solo se nessun'altra riga lo usa.
 
+**Diagramma: Come nasce il rilevamento generato.** Il diagramma segue la procedura che genera il rilevamento del docente a partire da altre funzioni.
+
+```mermaid
+---
+config:
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 300
+---
+flowchart TB
+  A["Presenza individuale, sostegno, interventi integrativi, importazione GRS o orario"] --> B["ORE_RILEVATE_GENERA_RILEVAMENTO"]
+  B --> C(["Esiste un rilevamento da riusare?"])
+  C -->|Sì| D["Lo riusa"]
+  C -->|No| E(["Si sovrappone a un altro rilevamento del docente?"])
+  E -->|No| F["Crea il rilevamento, con piano personalizzato e servizio della presenza"]
+  E -->|Sì| G(["Chi chiama ha chiesto di non fermarsi?"])
+  G -->|No| H["L'operazione si ferma con il messaggio di sovrapposizione"]
+  G -->|Sì| I["Generazione saltata, senza avviso"]
+```
+
 ### Scenario: presenza individuale nuova
 - **Dato** una presenza individuale con stato P, da calcolare e con un incarico valido
 - **Quando** viene inserita
@@ -140,6 +165,27 @@ Il rilevamento generato si scollega da tutte le righe che lo citano quando viene
 
 ## GESTY-RIL-008 Validazione
 Validare un rilevamento significa confermarlo per compensi e rendicontazione. Serve l'autorizzazione `Risorse.ValidazioneOreRilevate`; per togliere la validazione servono questa e `Risorse.SbloccoOreValidate`. Si validano solo rilevamenti con incarico. Chi valida, quando, e ogni validazione o sblocco restano registrati (`ID_VALIDATORE`, `DATA_ORA_VALIDAZIONE`, `ORE_RILEVATE_VALIDAZIONI`). Se il settore aziendale del progetto ha validatori elencati (`ZZ_SETTORI_AZIENDALI_VALIDATORI_ORE`), valida solo chi è in elenco o è il responsabile in carica di quel settore (`CAN_SEE_CP1`); senza validatori elencati, o su un progetto senza settore, basta l'autorizzazione. La stessa regola vale per togliere la validazione: serve `Risorse.SbloccoOreValidate` e, se il settore del progetto ha validatori elencati, anche essere elencati o essere il responsabile in carica; il messaggio è "Autorizzazione mancante per l'annullamento della validazione ore nel settore ...". Nei settori senza validatori elencati (per esempio in CAPAC, dove la tabella è vuota) lo sblocco resta governato dalla sola autorizzazione.
+
+**Diagramma: Chi può validare un rilevamento.** Il diagramma segue le condizioni per validare. Togliere la validazione richiede in più Risorse.SbloccoOreValidate, con la stessa regola sul settore.
+
+```mermaid
+---
+config:
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 300
+---
+flowchart TB
+  A["Si valida un rilevamento"] --> B(["Ha un incarico?"])
+  B -->|No| X1["Non si valida"]
+  B -->|Sì| C(["L'utente ha Risorse.ValidazioneOreRilevate?"])
+  C -->|No| X2["Fermato: errore di autorizzazione"]
+  C -->|Sì| D(["Il settore del progetto ha validatori elencati?"])
+  D -->|No| OK["Rilevamento validato"]
+  D -->|Sì| E(["L'utente è elencato o è il responsabile in carica del settore?"])
+  E -->|Sì| OK
+  E -->|No| X3["Fermato: autorizzazione mancante per la validazione nel settore"]
+```
 
 ### Scenario: validazione senza autorizzazione
 - **Dato** un utente senza `Risorse.ValidazioneOreRilevate`
@@ -341,6 +387,8 @@ L'autorizzazione al pagamento prende solo le ore validate e non segnala quelle r
 ## Divergenze note
 
 Punti in cui il codice di oggi non mantiene ciò che i requisiti dicono, o in cui due parti del codice applicano la stessa regola in modo diverso. Si correggono nella voce R-178 di `Attivita Rinviate.md`; con la correzione il requisito si aggiorna e questa sezione si accorcia.
+
+La tabella parte da DIV-RIL-2 perché DIV-RIL-1 è stata corretta (2026-11-17) e tolta; i codici non si rinumerano. Le divergenze aperte sono DIV-RIL-2 e le successive, fino a DIV-RIL-11.
 
 | Codice | Divergenza | Conseguenza |
 |---|---|---|

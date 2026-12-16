@@ -25,6 +25,8 @@ Questa specifica descrive le regole che Gesty rispetta quando si inseriscono e m
 
 **Origine.** Ricavata il 2026-10-30 dal database master `GESTY` (fotografia dei metadati e catalogo vivo dello stesso giorno), dai sorgenti in `SRC\Gesty_Group\_Sorgenti` e dal dizionario LZ in `SRC\Gesty_Group\LZ`, e dalle preanalisi dei ticket 34, 48, 51, 62, 64, 96, 116, 126, 137, 153, 179, 223, 229, 251. Dove una regola viene solo da un ticket e non è stata riletta sul codice, il requisito cita il ticket.
 
+**Storia di GESTY-TIR-003 (Mantis #344).** Il requisito pubblicato il 2026-11-12 (tetto fisso di 40 ore, solo presenze) è stato ritirato e riscritto il 2026-11-17 su risposta del cliente: oggi valgono la somma di presenza e assenza su tutti i tirocini dell'allievo e il tetto del tirocinio (`MAX_ORE_SETTIMANALE`), come scritto nell'articolo. Il codice del requisito ritirato non si riusa.
+
 ## GESTY-TIR-001 Dati obbligatori e legami del tirocinio
 Un tirocinio appartiene a uno studente e a un progetto, e indica sempre tutor del progetto, azienda ospitante, sede operativa, tutor aziendale, data di inizio e data di fine. Sede operativa, tutor aziendale e convenzione devono appartenere all'azienda ospitante scelta; la convenzione deve essere anche dello stesso ente; l'ambito di inserimento e la mansione devono essere previsti per quella sede. La convenzione, l'ambito e la mansione sono facoltativi.
 
@@ -49,7 +51,7 @@ Un tirocinio nuovo nasce curriculare (`TIPO_TIROCINIO = 'C'`), con durata in ore
 ## GESTY-TIR-003 Ore massime giornaliere e settimanali
 `MAX_ORE_GIORNALIERE` e `MAX_ORE_SETTIMANALE` sono dati del progetto formativo del tirocinio: si conservano, si mostrano e si passano all'area web dello stage (`WEB_STAGE_ELENCO_TIROCINI`). **Non limitano** il calendario né le presenze: un giorno di calendario o di presenze può superarle senza che il programma lo segnali (DIV-TIR-5 per i due campi).
 
-**Controllo delle ore settimanali (Mantis #344, corretto il 2026-11-17 su risposta del cliente).** Il requisito pubblicato il 2026-11-12 (tetto fisso di 40 ore, solo presenze) è **ritirato**. La procedura selezionabile `STUDENTI_TIROCINI_ORE_OLTRE_TETTO(DAL_GIORNO, AL_GIORNO, FILTRO_ID_STUDENTE, TETTO_ORE)` somma, per ogni allievo e per ogni settimana da lunedì a domenica, le ore di **presenza e di assenza** (`ORE_PRESENZA + ORE_ASSENZA`: le assenze, giustificate o no, contano; le righe con `CALCOLARE` falso no) di **tutti i suoi tirocini**, e restituisce le settimane che superano il tetto. Il tetto è quello del tirocinio (`MAX_ORE_SETTIMANALE`, 40 se vuoto): se nella settimana l'allievo ha ore su più tirocini si usa il **più basso** dei loro tetti. `TETTO_ORE`, se passato, vale come tetto unico al posto di quelli dei tirocini. Il periodo chiesto si allarga alle settimane intere che tocca. È una **segnalazione, non un blocco**: le presenze restano scritte. La usano tre punti: a fine "Genera Presenze" (`TTirocini.SegnalaSettimaneOltreTetto`) un avviso elenca le settimane oltre il tetto dell'allievo del tirocinio; dopo il salvataggio di una presenza dalla griglia delle presenze o dal dettaglio della rendicontazione settimanale (`TTirocini.PresenzaSalvata`) lo stesso avviso compare subito per la settimana toccata, senza aspettare la fine della settimana; la voce Controlli "Settimane Oltre Il Tetto" del modulo Tirocini elenca tutti gli allievi, con filtro per anno e mese (del lunedì).
+**Controllo delle ore settimanali (Mantis #344).** La procedura selezionabile `STUDENTI_TIROCINI_ORE_OLTRE_TETTO(DAL_GIORNO, AL_GIORNO, FILTRO_ID_STUDENTE, TETTO_ORE)` somma, per ogni allievo e per ogni settimana da lunedì a domenica, le ore di **presenza e di assenza** (`ORE_PRESENZA + ORE_ASSENZA`: le assenze, giustificate o no, contano; le righe con `CALCOLARE` falso no) di **tutti i suoi tirocini**, e restituisce le settimane che superano il tetto. Il tetto è quello del tirocinio (`MAX_ORE_SETTIMANALE`, 40 se vuoto): se nella settimana l'allievo ha ore su più tirocini si usa il **più basso** dei loro tetti. `TETTO_ORE`, se passato, vale come tetto unico al posto di quelli dei tirocini. Il periodo chiesto si allarga alle settimane intere che tocca. È una **segnalazione, non un blocco**: le presenze restano scritte. La usano tre punti: a fine "Genera Presenze" (`TTirocini.SegnalaSettimaneOltreTetto`) un avviso elenca le settimane oltre il tetto dell'allievo del tirocinio; dopo il salvataggio di una presenza dalla griglia delle presenze o dal dettaglio della rendicontazione settimanale (`TTirocini.PresenzaSalvata`) lo stesso avviso compare subito per la settimana toccata, senza aspettare la fine della settimana; la voce Controlli "Settimane Oltre Il Tetto" del modulo Tirocini elenca tutti gli allievi, con filtro per anno e mese (del lunedì).
 
 ### Scenario: giornata più lunga del massimo
 - **Dato** un tirocinio con al massimo 8 ore al giorno
@@ -93,6 +95,24 @@ Un tirocinio nuovo nasce curriculare (`TIPO_TIROCINIO = 'C'`), con durata in ore
 
 ## GESTY-TIR-004 Stato del tirocinio
 Lo stato non si scrive: si calcola ogni volta da date e periodi (`STUDENTI_TIROCINI_GET_STATO`). Prima della data di inizio il tirocinio è programmato (`P`), fra inizio e fine è attivo (`A`), dopo la fine è chiuso (`C`). Mentre è attivo, se oggi cade in un periodo di sospensione è sospeso (`S`), se cade in un periodo di interruzione è interrotto (`I`).
+
+**Diagramma: Stati del tirocinio.** Il diagramma riassume gli stati calcolati del tirocinio.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Programmato
+  Programmato --> Attivo: Data di inizio
+  Attivo --> Sospeso: Oggi in una sospensione
+  Sospeso --> Attivo: Fine della sospensione
+  Attivo --> Interrotto: Oggi in un'interruzione
+  Interrotto --> Attivo: Fine dell'interruzione
+  Attivo --> Chiuso: Dopo la data di fine
+  Chiuso --> [*]
+  note right of Attivo
+    Lo stato si calcola ogni volta,
+    non si scrive.
+  end note
+```
 
 ### Scenario: sospensione in corso
 - **Dato** un tirocinio dal 01/03 al 31/12 con una sospensione dal 01/08 al 31/08
@@ -179,6 +199,28 @@ Le ore previste del tirocinio sono la somma delle ore dei giorni attivi del cale
 ## GESTY-TIR-012 Generazione delle presenze
 "Genera Presenze" lavora sulla settimana visualizzata nella rendicontazione (da lunedì a domenica) e, dopo la conferma ("eventuali rilevamenti preesistenti verranno sovrascritti"), allinea le presenze al calendario solo nei giorni che stanno entro le date del tirocinio. Confronta fascia per fascia, con chiave data e ora di inizio: cancella le presenze che il calendario non prevede più, aggiorna quelle in cui tipologia, durata, stato, materia o contenuti sono diversi, inserisce quelle mancanti; le fasce identiche non si riscrivono. Le presenze conservate tengono identificativo, validazione, autorizzazione del tutor aziendale e l'indicazione "da calcolare" (ticket 251). Uno stato o una durata corretti a mano su una presenza vengono riportati a quelli del calendario.
 
+**Diagramma: Dal calendario alle presenze.** Il diagramma segue il percorso dalla generazione del calendario (GESTY-TIR-009) alle presenze (GESTY-TIR-012, 013 e 014) e all'avviso sul tetto di ore (GESTY-TIR-003).
+
+```mermaid
+---
+config:
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 300
+---
+flowchart TB
+  subgraph CAL["1. Genera calendario: intervallo entro le date del tirocinio"]
+    C(["Giorno attivo?"]) -->|Sì| D["Fasce orarie e stato presente"]
+    C -->|No| E["Giorno nel calendario, senza orari"]
+  end
+  subgraph PRE["2. Genera Presenze: settimana visualizzata, dopo conferma"]
+    G(["Giorno successivo a oggi?"]) -->|Sì| H["Saltato, senza messaggio"]
+    G -->|No| I["Allinea al calendario: cancella, aggiorna, inserisce"]
+    I --> J["Controlli sulla presenza: date, sospensioni, sovrapposizioni. Avviso, senza blocco, se la settimana supera il tetto di ore"]
+  end
+  CAL --> PRE
+```
+
 ### Scenario: rigenerazione a calendario invariato
 - **Dato** una settimana con presenze già generate e calendario non cambiato
 - **Quando** si preme "Genera Presenze"
@@ -251,6 +293,26 @@ Il comando che porta la rendicontazione al primo giorno non rilevato sceglie il 
 
 ## GESTY-TIR-017 Elaborazione delle indennità del mese
 Le indennità riguardano solo i tirocini extracurricolari (`X`) e di inclusione (`I`). "Elabora" sul mese scelto (in apertura il mese precedente a oggi) crea una riga per ogni tirocinio che tocca il mese e non è sospeso per tutto il mese, se la riga non c'è già. La riga nuova copia dal tirocinio fonte di finanziamento, indennità mensile e tipo di pagamento predefinito, prende il conto corrente non chiuso più recente dello studente, e nasce con giorni di presenza e importo a zero. Rielaborare un mese cancella e ricrea soltanto le righe ancora vuote (giorni e importo a zero) e senza data di pagamento; le righe valorizzate o pagate restano.
+
+**Diagramma: Elaborazione delle indennità del mese.** Il diagramma segue "Elabora" per un tirocinio.
+
+```mermaid
+---
+config:
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 300
+---
+flowchart TB
+  P["Elabora: mese scelto"] --> A["Se il mese è già elaborato, cancella le righe vuote e senza data di pagamento"]
+  A --> B(["Tirocinio extracurricolare o di inclusione che tocca il mese?"])
+  B -->|No| X["Nessuna riga"]
+  B -->|Sì| C(["Sospeso per tutto il mese?"])
+  C -->|Sì| X
+  C -->|No| D(["Riga già presente?"])
+  D -->|Sì| E["La riga resta com'è"]
+  D -->|No| F["Crea la riga: fonte, indennità mensile, conto corrente più recente, giorni e importo a zero"]
+```
 
 ### Scenario: tirocinio curriculare
 - **Dato** un tirocinio curriculare attivo a settembre

@@ -27,6 +27,33 @@ Le regole stanno in due posti. La scelta delle righe da trasmettere è nel datab
 
 **Origine.** Ricavata il 2026-10-30 dal database master `GESTY` (fotografia dei metadati dello stesso giorno), dai sorgenti in `SRC\Gesty_Group\_Sorgenti` e dal dizionario LZ in `SRC\Gesty_Group\LZ`, e dalle preanalisi dei ticket 56, 81, 93, 98, 100, 110, 126, 152, 179, 186, 189, 191, 228, 230, 251; aggiornata il 2026-12-03 con il ticket 382 e l'allegato A del decreto GRS n. 10848, e il 2026-12-07 con il ticket 383 e la comunicazione dello Staff IeFP del 30/11/2026 sulle chiusure e con il ticket 362 e il comunicato regionale del 23/11/2026 sul codice fiscale docente di tirocinio e formazione interna, il 2026-12-09 con l'elenco delle tipologie allineato al decreto GRS n. 10848 (ticket 362), e il 2026-12-08 con il controllo sulle lezioni già trasmesse della voce R-097 (GESTY-SIU-017), in produzione dal 03.12.2026, e il 2026-12-16 con il ticket 401 (blocco delle presenze per studente). Dove una regola viene solo da un ticket o dalla risposta di AT SIUF e non è verificabile sul codice, il requisito cita il ticket.
 
+## Percorso di un invio
+
+Il diagramma riassume che cosa succede da quando si preme "Invia SIUF" a quando compare il riepilogo, e rimanda ai requisiti che descrivono ogni passaggio. Un blocco è la parte di righe che Gesty spedisce con una sola chiamata (GESTY-SIU-013): ognuno ha il suo controllo preventivo e il suo esito nel registro, quindi un blocco fermato non ferma gli altri. Fa eccezione l'errore di comunicazione con SIUF, che interrompe i blocchi successivi; "Annulla" interrompe l'invio dopo il blocco in corso.
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420, "nodeSpacing": 30, "rankSpacing": 30, "padding": 8}}}%%
+flowchart TD
+  A["Invia SIUF: vista, periodo e filtri"] --> B{{"Controlli iniziali superati?"}}
+  B -->|No| X1["Non parte nulla e SIUF non è contattato: manca l'autorizzazione, la configurazione dell'ente o il codice fiscale dell'utente, la vista è vuota o una riga ha l'Id Sezione non valido. SIU-001, SIU-002, SIU-004"]
+  B -->|Sì| D["Conferma: ambiente, ente e periodo"]
+  D --> F["Righe divise in blocchi: una sezione, al massimo 3 giorni. SIU-013"]
+  F --> G["Ricomposizione delle ore secondo il canale. SIU-006, SIU-007"]
+  G --> H{{"Controllo preventivo del blocco superato?"}}
+  H -->|No| I["Blocco non spedito. Registro: Validation Error. SIU-014"]
+  H -->|Sì| J["Spedizione a SIUF, attesa fino a 3 minuti"]
+  J --> K{{"Risposta di SIUF"}}
+  K -->|Accettato| L["Registro: esito positivo, giorni e studenti trasmessi"]
+  K -->|Rifiutato| M["Registro: esito negativo, tipo di errore dal testo"]
+  K -->|Rete caduta o tempo scaduto| N["Registro: Errore Trasporto. I blocchi successivi non partono"]
+  I --> O{{"Altri blocchi?"}}
+  L --> O
+  M --> O
+  O -->|Sì| G
+  O -->|No| P["Riepilogo per blocco"]
+  N --> P
+```
+
 ## GESTY-SIU-001 Chi invia e che cosa parte
 Il comando "Invia SIUF" della sezione GRS è visibile e utilizzabile solo da chi ha l'autorizzazione "SIUF - Cooperazione Applicativa" (`Gesty_Authorizations.SIUF_COOPERAZIONE_APPLICATIVA`). Parte l'intero contenuto della vista su cui si preme il comando, nel periodo e con i filtri di progetto, corso e studente impostati: non le sole righe selezionate. Prima di partire Gesty chiede conferma indicando ambiente (Test o Produzione), ente e periodo "dal ... al ..." del filtro. Le viste da cui si invia sono "Export Completo" (`GRS.ExportGRS`, tutti i rami insieme) e le viste di aula, PIP e sostegno (ticket 251); il tirocinio parte solo da "Export Completo".
 
@@ -201,6 +228,20 @@ SIUF riconosce solo docenti persona fisica. Per ogni riga il codice fiscale del 
 ### Tirocinio, formazione interna e assimilati (ticket 362)
 Il comunicato regionale del 23/11/2026, valido per l'a.f. 2026/2027, rende facoltativo il codice fiscale del docente sulle ore di tirocinio, formazione interna e assimilati, in cooperazione applicativa e nel foglio per il GRS: va lasciato vuoto, oppure contiene il tutor aziendale se è già profilato su SIUF. Il tutor formativo d'aula non è più ammesso, e lo stesso codice fiscale sull'aula e sul tirocinio nella stessa ora fa scattare il blocco di sovrapposizione di SIUF. Le tipologie coinvolte sono quelle di un solo elenco, nella procedura `SIUF_CODICE_FISCALE_TUTOR`: 2 tirocinio, 16 alternanza scuola-lavoro protetta, 30 tirocinio in presenza, 31 tirocinio in smart working, 4 formazione interna, 7 formazione in assetto lavorativo, 8 formazione in assetto lavorativo extra monte ore, 15 smart working, 21 e 22 interventi integrativi (orientamento individuale e di gruppo), 23 formazione individuale e/o individualizzata, 32 sostegno tirocinio/formazione interna. L'elenco segue le tabelle dell'attività in contesto lavorativo del decreto GRS n. 10848 (IeFP: 2, 4, 7, 8, 15, 21, 22, 23, 32; IFTS e ITS: 4, 30, 31), come confermato da CAPAC il 09/12/2026; il 16 è tenuto in più per prudenza, perché il campo vuoto è sempre ammesso. L'alternanza simulata non rientra: è gestita come una normale lezione. Il sostegno 32 parte quindi con il codice fiscale vuoto, e non più con quello del docente dell'incarico, che è il tutor d'aula.
 
+Il diagramma mostra come si decide il codice fiscale per una di queste tipologie; l'elenco sotto lo descrive caso per caso.
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420, "nodeSpacing": 30, "rankSpacing": 30, "padding": 8}}}%%
+flowchart TD
+  A["Ora di una tipologia dell'elenco"] --> B{{"Tutor indicato sulla riga?"}}
+  B -->|No| V["Codice fiscale docente vuoto"]
+  B -->|Sì| C{{"Casella Profilato su SIUF spuntata?"}}
+  C -->|No| V
+  C -->|Sì| D{{"Il tutor è una persona del personale dell'ente?"}}
+  D -->|Sì| V
+  D -->|No| T["Parte il codice fiscale del tutor aziendale"]
+```
+
 Per queste tipologie il codice fiscale che parte nel tracciato è:
 - **vuoto**, se il tutor non è indicato, se la casella "Profilato su SIUF" della sua scheda (`AZIENDE_TUTOR.PROFILATO_SIUF`, non spuntata di partenza per tutti) non è spuntata, o se il codice appartiene a una persona del personale dell'ente (anche se la casella fosse spuntata: quella persona è il tutor d'aula, e il comunicato lo vieta);
 - **quello del tutor aziendale**, se la casella è spuntata e la persona non è del personale.
@@ -357,6 +398,21 @@ Ogni mattina (GestyScript pianificato alle 7:00, procedura `SIUF_MONITORAGGIO_ES
 | `MDI` | lezione o presenza modificata dopo l'ultimo invio riuscito |
 
 Il controllo non modifica lezioni e non invia nulla. Ogni difformità trovata lascia una riga nel registro (`SIUF_MONITORAGGIO_REGISTRO`), anche se è la stessa del giorno prima; il registro non si modifica né si cancella. Lo stato di una difformità è quello della sua ultima riga: `V` da verificare, `G` giustificata (con motivazione obbligatoria, e resta tale finché i valori non cambiano), `R` risolta (quando il controllo non la trova più, o per scelta dell'operatrice). L'esito per classe è "tutto OK" quando non restano difformità `V`. Giustificare, risolvere e riaprire richiedono "SIUF - Cooperazione Applicativa". Sostegno, interventi integrativi, formazione interna e tirocinio non sono controllati. Lo stesso registro riceve anche le decisioni prese all'importazione (`IMP`) e le anomalie del sostegno scritte dall'elaborazione dei file GRS (`SAS` allievo assente, `S3P` più di tre presenti, origine `GRS`, GESTY-GRS-024): il controllo giornaliero non le aggiunge ai giorni da controllare, non le chiude come risolte e non le conta nell'esito delle classi né fra le difformità aperte dell'esecuzione; si giustificano e si risolvono a mano come le altre (ticket 233). Un invio riuscito conta se la sua sezione è il codice regionale del progetto o il piano formativo di una sua iscrizione (GESTY-SIU-016): `INM` per "progetto senza codice regionale" scatta solo se il progetto non ha nemmeno un piano formativo. Il controllo non verifica che ogni sezione dell'aula di apprendistato abbia il suo invio: basta un invio riuscito di una qualunque delle sezioni del progetto.
+
+Il diagramma mostra come cambia lo stato di una difformità. Ogni cambiamento è una riga nuova del registro, mai una modifica della riga precedente.
+
+```mermaid
+stateDiagram-v2
+  state "V - Da verificare" as Verifica
+  state "G - Giustificata" as Giustificata
+  state "R - Risolta" as Risolta
+  [*] --> Verifica: il controllo trova la difformità
+  Verifica --> Giustificata: giustifica, con motivazione
+  Giustificata --> Verifica: riapre, oppure i valori cambiano
+  Verifica --> Risolta: non più rilevata, o risolta a mano
+  Giustificata --> Risolta: non più rilevata, o risolta a mano
+  Risolta --> Verifica: la difformità ricompare
+```
 
 ### Scenario: giustificazione senza motivazione
 - **Dato** una difformità `V`

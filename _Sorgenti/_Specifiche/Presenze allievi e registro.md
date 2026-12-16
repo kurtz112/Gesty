@@ -25,7 +25,7 @@ Questa specifica descrive le regole che Gesty rispetta quando registra, modifica
 
 **Fuori da quest'area**, con una specifica propria quando un lavoro le toccherà: trasmissione a SIUF e costruzione del tracciato (qui compare solo il blocco delle presenze già trasmesse, GESTY-PRE-017); importazioni GRS, Untis e OmniaTime (qui compaiono solo le presenze che producono); sostegno e interventi integrativi; stampe e riepiloghi.
 
-**Origine.** Ricavata il 2026-10-30 dal database master (fotografia `GESTY` del 2026-10-30 13:19) e dal sorgente in `SRC`, a partire dalle preanalisi dei ticket 47, 179, 198, 214, 219, 221, 226, 230, 237, 251, 260, 275. Ogni regola è stata riletta sul codice; dove una regola viene solo da un ticket, il ticket è citato. Aggiornata il 2026-12-08 con le correzioni già in produzione: ticket 336 (avviso nel registro su un'ora congelata, GESTY-PRE-012) e voce R-097 (controllo SIUF sulle lezioni già trasmesse, rilascio `OUT/20261203-attivita-rinviate-gesty-097-254-135-152/002`, DIV-PRE-2 ridotta).
+**Origine.** Ricavata il 2026-10-30 dal database master (fotografia `GESTY` del 2026-10-30 13:19) e dal sorgente in `SRC`, a partire dalle preanalisi dei ticket 47, 179, 198, 214, 219, 221, 226, 230, 237, 251, 260, 275. Il ticket 403 (periodo valutato corso per corso, GESTY-PRE-008) è aggiunto con il rilascio indicato nell'intestazione. Ogni regola è stata riletta sul codice; dove una regola viene solo da un ticket, il ticket è citato. Aggiornata il 2026-12-08 con le correzioni già in produzione: ticket 336 (avviso nel registro su un'ora congelata, GESTY-PRE-012) e voce R-097 (controllo SIUF sulle lezioni già trasmesse, rilascio `OUT/20261203-attivita-rinviate-gesty-097-254-135-152/002`, DIV-PRE-2 ridotta).
 
 ## GESTY-PRE-001 Due tipi di presenza
 Una presenza collettiva lega un allievo a un'ora dell'orario (`ORARIO`): data, orario, materia, docente e tipologia sono quelli della lezione, l'allievo ha una sola presenza per ora (`UNQ1_STUDENTI_PRESENZE_COLLETTI`). Una presenza individuale vive dentro il piano personalizzato dell'allievo e porta da sé data, ora di inizio, durata, risorsa, tipo di incarico, piano e servizio erogato, tutti obbligatori. Le presenze di stage seguono Tirocini; sostegno e interventi integrativi hanno tabelle proprie.
@@ -100,6 +100,28 @@ Quando si inserisce un'iscrizione o se ne cambiano progetto, data di iscrizione 
 
 Un'iscrizione non si cancella se l'allievo ha presenze su lezioni svolte del periodo.
 
+**Diagramma: Iscrizione e ritiro: che cosa succede alle presenze.** Il diagramma mostra le due metà del riallineamento, dentro e fuori dal periodo, e i punti in cui l'operazione si ferma (GESTY-PRE-009 e 017).
+
+```mermaid
+---
+config:
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 220
+---
+flowchart TB
+  A["Iscrizione inserita o cambiata: progetto, data di iscrizione o di ritiro"] --> B["Dentro il periodo: presenze mancanti fino a oggi"]
+  A --> C["Fuori dal periodo: presenze da togliere"]
+  B --> B1(["Giornate congelate coinvolte?"])
+  B1 -->|No| B2["Crea le presenze, presenti e da calcolare. Salta le giornate trasmesse a SIUF e le ore già occupate da un'altra presenza"]
+  C --> C1(["Giornate congelate coinvolte?"])
+  C1 -->|No| C2(["Trasmesse a SIUF e utente senza autorizzazione?"])
+  C2 -->|Sì| S2["Si ferma con il messaggio delle presenze già trasmesse"]
+  C2 -->|No| C3["Cancella le presenze e il legame con le righe d'importazione GRS"]
+  B1 -->|Sì| S["Si ferma prima di scrivere, con un solo messaggio: giornate e comando Sblocca Presenze"]
+  C1 -->|Sì| S
+```
+
 ### Scenario: ritiro retrodatato
 - **Dato** un allievo con 48 assenze registrate dopo il 22/04, nessuna in giornate congelate o trasmesse
 - **Quando** si registra la data di ritiro 22/04
@@ -154,6 +176,26 @@ La firma riguarda la giornata intera (progetto, corso, data) e chiede conferma (
 
 La giornata risulta "Firmato" solo se tutte le sue ore sono firmate. Annullare la firma ("Si desidera annullare la firma del registro?") richiede `Registro.SbloccaDocenti`, toglie la firma dalle ore e lascia i rilevamenti già generati e il congelamento delle presenze. Su una giornata firmata la scheda della lezione aperta dal registro è in sola lettura e la forzatura della tipologia di formazione si rifiuta con "Il registro risulta firmato.".
 
+**Diagramma: Firma del registro.** Il diagramma segue il comando Firma, ora per ora. Se una sola ora si ferma, nessuna ora della giornata risulta firmata.
+
+```mermaid
+---
+config:
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 300
+---
+flowchart TB
+  A["Comando Firma, dopo la conferma: salva la giornata"] --> LOOP
+  subgraph LOOP["Per ogni ora svolta non ancora firmata"]
+    D(["Docente assegnato?"]) -->|No| X1["Si ferma: Docente non assegnato"]
+    D -->|Sì| E(["Incarico trovato per docente e codocenti?"])
+    E -->|No| X2["Si ferma: Incarico non assegnato"]
+    E -->|Sì| F["Genera i rilevamenti e segna l'ora firmata"]
+  end
+  LOOP --> H["Congela le presenze della giornata"]
+```
+
 ### Scenario: firma di una giornata completa
 - **Dato** una giornata di 5 ore svolte con docente e incarico
 - **Quando** si firma
@@ -183,7 +225,23 @@ Una presenza su un'ora congelata (`ORARIO.BLOCCA_PRESENZE_STUDENTI`) non si crea
 - **Allora** si salvano le ore non congelate e le prime due restano com'erano, senza errore
 
 ## GESTY-PRE-013 Sblocco e nuovo blocco delle presenze
-Le presenze congelate si sbloccano solo dal comando del Registro Collettivo "Sblocca Presenze", per la giornata intera, dopo la conferma ("Si desidera sbloccare le presenze di questa giornata? Sarà possibile modificarle fino al blocco successivo."). Il comando è visibile solo a chi ha `Registro.SbloccaStudenti`; sbloccare richiede `Registro.SbloccaStudenti`, ricongelare con "Blocca Presenze" richiede `Registro.BloccaStudenti` (DIV-PRE-9). Sblocco e blocco toccano solo le presenze: la firma dei docenti resta com'è.
+Le presenze congelate si sbloccano solo dal comando del Registro Collettivo, per la giornata intera, dopo la conferma ("Si desidera sbloccare le presenze di questa giornata? Sarà possibile modificarle fino al blocco successivo."). È un solo comando (`BloccaPresenze`), che cambia nome secondo lo stato della giornata: "Sblocca Presenze" se le presenze sono congelate, "Blocca Presenze" se sono sbloccate. Il comando è visibile solo a chi ha `Registro.SbloccaStudenti`; sbloccare richiede `Registro.SbloccaStudenti`, ricongelare richiede `Registro.BloccaStudenti` (DIV-PRE-9). Sblocco e blocco toccano solo le presenze: la firma dei docenti resta com'è.
+
+**Diagramma: Stati della giornata del registro.** Il diagramma riassume firma, congelamento e sblocco di una giornata (GESTY-PRE-011, 012 e 013). Le autorizzazioni sono: Registro.BloccaDocenti per Firma, Registro.SbloccaDocenti per Annulla firma, Registro.SbloccaStudenti per Sblocca Presenze, Registro.BloccaStudenti per Blocca Presenze (lo stesso comando, che cambia nome secondo lo stato). Il congelamento vale ora per ora: qui è semplificato a giornata intera.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Aperta: Apertura della giornata, tutti presenti
+  Aperta --> Aperta: Salva
+  Aperta --> FirmataCongelata: Firma
+  FirmataCongelata --> FirmataSbloccata: Sblocca Presenze
+  FirmataSbloccata --> FirmataCongelata: Blocca Presenze
+  FirmataCongelata --> NonFirmataCongelata: Annulla firma
+  NonFirmataCongelata --> FirmataCongelata: Firma
+  FirmataCongelata: Firmata e congelata
+  FirmataSbloccata: Firmata, presenze sbloccate
+  NonFirmataCongelata: Non firmata, presenze congelate
+```
 
 ### Scenario: correzione autorizzata
 - **Dato** una giornata congelata e un utente con `Registro.SbloccaStudenti`

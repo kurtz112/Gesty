@@ -77,9 +77,9 @@ Lo stato (fase) di un incarico si calcola sempre dai suoi dati, non si scrive: l
 | Codice | Descrizione predefinita | Quando |
 |---|---|---|
 | `RESPINTO` | Respinto | non attivato e respinto (GESTY-AUT-009) |
-| `FINANZIARIA` | Da autorizzare (finanziaria) | non attivato, finanziaria propria e mancante, direzione non ancora data |
-| `DIREZIONE` | Da autorizzare (direzione) | non attivato, direzione da dare (`'?'`) |
-| `ATTIVAZIONE` | Da attivare | non attivato, direzione data o non richiesta |
+| `FINANZIARIA` | Da autorizzare (finanziaria) | non attivato, finanziaria propria e mancante, direzione non autorizzata a mano (diversa da `'M'`: vale anche se è "non richiesta") |
+| `DIREZIONE` | Da autorizzare (direzione) | non attivato, direzione da dare (`'?'`), finanziaria già data o non propria |
+| `ATTIVAZIONE` | Da attivare | non attivato, direzione data (`'M'`) o non richiesta (`'A'`), e finanziaria già data o non propria |
 | `FIRMA_DA_APPROVARE` | Firma da approvare | attivato, ultima pratica di firma del contratto in `I` |
 | `FIRMA_DA_INVIARE` | Firma da inviare | pratica in `A` |
 | `IN_FIRMA` | In firma | pratica in `D` |
@@ -89,6 +89,64 @@ Lo stato (fase) di un incarico si calcola sempre dai suoi dati, non si scrive: l
 | `IN_CORSO` | In corso | attivato e non scaduto, in tutti gli altri casi |
 
 Un incarico è operativo (ore, rilevamenti, pagamenti) solo da attivato (`ATTIVATO`, vero quando c'è la data di attivazione).
+
+Il primo diagramma mostra il percorso di una richiesta prima dell'attivazione, con i tre passaggi di GESTY-AUT-004, 005 e 006, il respingimento (GESTY-AUT-009) e la ripresentazione (GESTY-AUT-010). Una fase si salta solo se non serve: senza finanziaria propria la richiesta nasce in `DIREZIONE` (o in `ATTIVAZIONE` se non serve nemmeno la direzione); con la finanziaria propria nasce sempre in `FINANZIARIA`, anche quando la direzione non serve, e dopo il visto passa direttamente ad `ATTIVAZIONE` (GESTY-AUT-002). Una richiesta respinta torna dove sarebbe nata: in `FINANZIARIA` con la finanziaria propria, altrimenti in `DIREZIONE` (GESTY-AUT-010).
+
+```mermaid
+stateDiagram-v2
+  state "FINANZIARIA - Da autorizzare (finanziaria)" as FINANZIARIA
+  state "DIREZIONE - Da autorizzare (direzione)" as DIREZIONE
+  state "ATTIVAZIONE - Da attivare" as ATTIVAZIONE
+  state "RESPINTO" as RESPINTO
+  [*] --> FINANZIARIA: inserimento, con finanziaria propria
+  FINANZIARIA --> DIREZIONE: visto contabile
+  DIREZIONE --> ATTIVAZIONE: autorizzazione della direzione
+  FINANZIARIA --> ATTIVAZIONE: visto contabile, direzione non richiesta
+  [*] --> DIREZIONE: inserimento, senza finanziaria propria
+  FINANZIARIA --> RESPINTO: respinge, con motivo
+  DIREZIONE --> RESPINTO: respinge, con motivo
+  RESPINTO --> FINANZIARIA: ripresenta, con finanziaria propria
+  RESPINTO --> DIREZIONE: ripresenta, senza finanziaria propria
+  DIREZIONE --> FINANZIARIA: compenso cambiato
+  ATTIVAZIONE --> FINANZIARIA: compenso cambiato
+  ATTIVAZIONE --> [*]: attivazione
+```
+
+Il secondo diagramma continua da un incarico attivato. Le fasi della firma seguono lo stato della pratica del contratto (GESTY-FIR, `Firma dei contratti.md`); lo scadere dell'incarico porta a `ORE_RESIDUE` o a `CHIUSO`. L'annullamento dell'attivazione riporta l'incarico in `ATTIVAZIONE` da qualunque fase (GESTY-AUT-007).
+
+```mermaid
+stateDiagram-v2
+  state "IN_CORSO - In corso" as IN_CORSO
+  state "FIRMA_DA_APPROVARE - Firma da approvare" as FIRMA_DA_APPROVARE
+  state "FIRMA_DA_INVIARE - Firma da inviare" as FIRMA_DA_INVIARE
+  state "IN_FIRMA - In firma" as IN_FIRMA
+  state "FIRMA_DA_RIFARE - Firma da rifare" as FIRMA_DA_RIFARE
+  state "ORE_RESIDUE - Scaduto con ore residue" as ORE_RESIDUE
+  state "CHIUSO - Concluso" as CHIUSO
+  [*] --> IN_CORSO: attivazione
+  IN_CORSO --> FIRMA_DA_APPROVARE: contratto mandato in firma
+  FIRMA_DA_APPROVARE --> FIRMA_DA_INVIARE: pratica approvata
+  FIRMA_DA_INVIARE --> IN_FIRMA: busta inviata
+  IN_FIRMA --> IN_CORSO: contratto firmato
+  FIRMA_DA_APPROVARE --> FIRMA_DA_RIFARE: pratica respinta
+  FIRMA_DA_INVIARE --> FIRMA_DA_RIFARE: pratica respinta o scaduta
+  IN_FIRMA --> FIRMA_DA_RIFARE: busta respinta o scaduta
+  FIRMA_DA_RIFARE --> FIRMA_DA_APPROVARE: nuova pratica
+  IN_CORSO --> ORE_RESIDUE: scaduto con ore residue
+  IN_CORSO --> CHIUSO: scaduto senza residuo
+  ORE_RESIDUE --> CHIUSO: ore residue accettate
+  CHIUSO --> [*]
+```
+
+### Scenario: finanziaria propria e direzione non richiesta
+- **Dato** un incarico non attivato, con la finanziaria come fase propria, la direzione "non richiesta" (`'A'`) e il visto non ancora dato
+- **Quando** se ne calcola la fase
+- **Allora** è `FINANZIARIA`, non `ATTIVAZIONE`; dopo il visto diventa `ATTIVAZIONE`
+
+### Scenario: respinta senza finanziaria propria
+- **Dato** una richiesta in fase `DIREZIONE` di un cliente dove la finanziaria non è una fase propria, respinta dal Direttore
+- **Quando** l'estensore la ripresenta
+- **Allora** torna in fase `DIREZIONE`
 
 ### Scenario: direzione data prima che la finanziaria diventasse una fase propria
 - **Dato** un incarico già autorizzato dalla direzione (`'M'`) e senza finanziaria, in un cliente che accende la finanziaria come fase propria
@@ -209,7 +267,7 @@ Dall'elenco si respingono più richieste insieme con un solo motivo, purché tut
 - **Allora** l'operazione si ferma con "La richiesta risulta già respinta."
 
 ## GESTY-AUT-010 Ripresentazione
-Una richiesta respinta la ripresenta il suo estensore, dopo averla corretta, oppure chi ha `Incarichi.Attivazione`. La ripresentazione cancella i dati del respingimento (lo storico resta in `LOG_INCARICHI`) e la richiesta rientra nella fase che le spetta: con la finanziaria propria in `FINANZIARIA`, con l'avviso "da vistare". Chi aveva respinto e gli iscritti ricevono "Richiesta di incarico ripresentata", mai chi ripresenta. Dall'elenco la ripresentazione è il comando Procedi sulla fase `RESPINTO`, con la conferma "<comando>: N richieste selezionate. Le richieste ripartono dal primo passaggio di autorizzazione. Procedere?". L'estensore può anche eliminare la richiesta respinta (GESTY-AUT-011).
+Una richiesta respinta la ripresenta il suo estensore, dopo averla corretta, oppure chi ha `Incarichi.Attivazione`. La ripresentazione cancella i dati del respingimento (lo storico resta in `LOG_INCARICHI`) e la richiesta rientra nella fase che le spetta: con la finanziaria propria in `FINANZIARIA`, con l'avviso "da vistare" (il respingimento ha tolto il visto); senza finanziaria propria in `DIREZIONE`, perché è l'unica fase da cui si poteva respingere e l'autorizzazione della direzione non viene toccata dal respingimento. Chi aveva respinto e gli iscritti ricevono "Richiesta di incarico ripresentata", mai chi ripresenta. Dall'elenco la ripresentazione è il comando Procedi sulla fase `RESPINTO`, con la conferma "<comando>: N richieste selezionate. Le richieste ripartono dal primo passaggio di autorizzazione. Procedere?". L'estensore può anche eliminare la richiesta respinta (GESTY-AUT-011).
 
 ### Scenario: ripresentazione dell'estensore
 - **Dato** una richiesta esterna di Codebri respinta dal Direttore

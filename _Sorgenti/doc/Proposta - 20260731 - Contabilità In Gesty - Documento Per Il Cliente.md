@@ -3,7 +3,22 @@ data: 2026-07-31
 categoria: Progetti
 status: Review
 sessione: "Introduzione della contabilità in Gesty"
+titolo: "La contabilità dentro Gesty — proposta da discutere insieme"
+destinatario: cliente
+header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
+footer: "| www.zebro.it/gesty"
+colore_pagina: "#699E38"
+colore_titoli: "#699E38"
+carattere: "Calibri"
+carattere_titoli: "Calibri Light"
+metadati: nascosti
 ---
+
+<!-- header -->
+**Gesty** — SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA.
+
+---
+<!-- /header -->
 
 # La contabilità dentro Gesty — proposta da discutere insieme
 
@@ -13,9 +28,24 @@ sessione: "Introduzione della contabilità in Gesty"
 
 ## 1. In breve
 
-Proponiamo di portare dentro Gesty il ciclo amministrativo che oggi vive fuori: quote pattuite e rate, fatture e ricevute, scadenzario e solleciti, incassi, fatture dei fornitori e compensi ai collaboratori, fattura elettronica.
+Propongo di portare dentro Gesty il ciclo amministrativo che oggi vive fuori: quote pattuite e rate, fatture e ricevute, scadenzario e solleciti, incassi, fatture dei fornitori e compensi ai collaboratori, fattura elettronica.
 
 **Il risultato che vi interessa, in una riga:** ogni dato si scrive **una volta sola**, dove nasce, e arriva da solo dove serve — in contabilità, nel margine del progetto, nella rendicontazione al finanziatore, nella posizione dell'allievo.
+
+Il percorso di un dato, dal corso alla contabilità, senza essere scritto due volte:
+
+```mermaid
+flowchart LR
+  A[Corso e iscrizione dell'allievo] --> B[Quota pattuita e rate]
+  B --> C[Fattura o ricevuta emessa da Gesty]
+  C --> D[Incasso registrato una sola volta]
+  C --> E[Contabilità: i dati arrivano da soli]
+  C --> F[Margine del progetto]
+  C --> G[Rendicontazione al finanziatore]
+  D --> H[Rata chiusa]
+  D --> I[Posizione dell'allievo aggiornata]
+  D --> E
+```
 
 Tre punti fermi:
 
@@ -81,7 +111,7 @@ Un esempio, solo per far vedere l'ordine di grandezza: 80 documenti al mese × 4
 ### 3.4 I vantaggi che non si misurano in ore
 
 - **Un dato scritto una volta non diverge.** Oggi lo stesso importo esiste in due posti e nessuno garantisce che siano uguali. Domani ce n'è uno solo.
-- **Il margine di progetto diventa affidabile.** Non perché il calcolo migliora, ma perché smette di dipendere da chi si ricorda di digitare i numeri: ricavi dalle fatture emesse, costi dalle fatture ricevute.
+- **Il margine di progetto diventa affidabile.** Non perché il calcolo migliori, ma perché smette di dipendere da chi si ricorda di digitare i numeri: ricavi dalle fatture emesse, costi dalle fatture ricevute.
 - **La rendicontazione diventa una stampa.** Il legame fra il costo e il documento che lo giustifica nasce quando la fattura viene registrata, non quando arriva l'ispezione.
 - **Gli insoluti diventano un elenco.** Il vantaggio non è tecnico: è che si recupera quello che oggi si perde per distrazione.
 - **La posizione dell'allievo sta in un posto solo.** Iscrizione, quota, rate, incassi, documenti: chi risponde al telefono ha tutto davanti.
@@ -115,7 +145,7 @@ Per onestà, perché nessuno resti deluso:
 - **Fattura elettronica** verso privati, aziende e pubblica amministrazione, con le notifiche del Sistema di Interscambio seguite dentro Gesty.
 - Scadenzario degli incassi e dei pagamenti, con lo storico di chi ha pagato cosa.
 - **Fatture dei fornitori e compensi ai collaboratori**, con la ritenuta d'acconto, agganciati al progetto che li ha generati.
-- Prima nota e registri IVA, che sono poi il materiale con cui si alimenta il gestionale contabile senza ridigitare.
+- Prima nota e registri IVA: sono il materiale con cui si alimenta il gestionale contabile senza ridigitare.
 
 ### 4.3 Sull'incasso
 
@@ -127,7 +157,7 @@ Per onestà, perché nessuno resti deluso:
 | Voce | Oggi | Dopo |
 |---|---|---|
 | Costo del personale | Automatico dalle ore | Automatico, come ora |
-| Ricavi del progetto | A mano, e per alcune modalità di calcolo non ancora previsto | Dalle fatture emesse |
+| Ricavi del progetto | A mano; alcune modalità di calcolo non sono ancora previste | Dalle fatture emesse |
 | Incassato del progetto | A mano | Dagli incassi registrati |
 | Costi vari del progetto | A mano | Dalle fatture dei fornitori imputate al progetto |
 
@@ -135,7 +165,7 @@ Il passaggio si può fare **un progetto alla volta**: i progetti già avviati co
 
 ### 4.5 Sui servizi al lavoro
 
-Oggi il servizio erogato all'utente è registrato ma non ha un valore. Proponiamo di dargli una **tariffa** e un **committente**, così da sapere che cosa è stato erogato, che cosa è già stato fatturato e che cosa no. È la parte da progettare insieme, perché dipende da come venite pagati: a ore rendicontate, a servizio erogato o a risultato.
+Oggi il servizio erogato all'utente è registrato ma non ha un valore. Propongo di dargli una **tariffa** e un **committente**, così da sapere che cosa è stato erogato, che cosa è già stato fatturato e che cosa no. È la parte da progettare insieme, perché dipende da come venite pagati: a ore rendicontate, a servizio erogato o a risultato.
 
 ---
 
@@ -162,12 +192,23 @@ Il gestionale amministrativo cambia da ente a ente, e può cambiare anche nel te
 | **2. File di importazione** | Gesty produce il file di prima nota nel formato che il vostro gestionale sa leggere | Per tutto ciò che non passa dalla fattura elettronica: incassi, compensi, costi |
 | **3. Collegamento diretto** | Gesty parla con il gestionale senza passare da un file | Solo dove ha senso, cioè quando più clienti usano lo stesso prodotto |
 
-Abbiamo già preparato il collegamento per **Passepartout Mexal** e **Zucchetti Ad Hoc**. Per Mexal Gesty produce anche il file della **contabilità analitica**: l'imputazione ai progetti — l'informazione che in contabilità generale si perde — arriva anche dentro il gestionale.
+```mermaid
+flowchart LR
+  M[Tabella di corrispondenze fra i conti<br>compilata una volta]
+  G[Gesty]
+  X[Gestionale contabile]
+  M -.->|controllo prima di trasferire| G
+  G -->|1. Fattura elettronica: sempre| X
+  G -->|2. File di importazione: incassi, compensi, costi| X
+  G -->|3. Collegamento diretto: solo dove serve| X
+```
 
-Due precisazioni oneste:
+Ho già preparato il collegamento per **Passepartout Mexal** e **Zucchetti Ad Hoc**, ma non è mai stato provato sul campo: si collauda insieme, sul vostro gestionale. Per Mexal Gesty produce anche il file della **contabilità analitica**: l'imputazione ai progetti — l'informazione che in contabilità generale si perde — arriva anche dentro il gestionale.
+
+Due precisazioni:
 
 - **I formati esatti vanno recuperati dal vostro fornitore.** Sono documentati, ma non tutti pubblici: per Ad Hoc si stampano da un'installazione, per Mexal stanno nel manuale completo, per altri prodotti vanno chiesti al rivenditore.
-- **Prima di attivare il collegamento serve una tabella di corrispondenze** fra i conti di Gesty e quelli del vostro piano dei conti. Si compila una volta, con chi tiene la contabilità, e resta. Se manca una corrispondenza il trasferimento si ferma con un messaggio chiaro: preferiamo fermarci piuttosto che scrivere in contabilità un dato sbagliato.
+- **Prima di attivare il collegamento serve una tabella di corrispondenze** fra i conti di Gesty e quelli del vostro piano dei conti. Si compila una volta, con chi tiene la contabilità, e resta. Se manca una corrispondenza il trasferimento si ferma con un messaggio chiaro: preferisco fermarmi piuttosto che scrivere in contabilità un dato sbagliato.
 
 ---
 
@@ -183,11 +224,11 @@ Due precisazioni oneste:
 | 6 | Nei servizi al lavoro, come venite pagati? | Da qui dipende tutto il modulo dedicato |
 | 7 | Quali modalità di determinazione dei ricavi vi servono e non sono ancora disponibili? | Va deciso se completarle come sono o se, per i progetti fatturati, farle arrivare dai documenti |
 
-Consigliamo di **portare al tavolo chi tiene la contabilità fin dal primo incontro**: è la persona che dovrà accettare i dati in arrivo e che conosce il piano dei conti.
+Consiglio di **portare al tavolo chi tiene la contabilità fin dal primo incontro**: è la persona che dovrà accettare i dati in arrivo e che conosce il piano dei conti.
 
 ---
 
-## 8. Come procederemmo
+## 8. Come procederei
 
 | Fase | Che cosa vedete alla fine | Vantaggio che incassate subito | Durata indicativa |
 |---|---|---|---|
@@ -204,7 +245,7 @@ Le durate sono indicative e riguardano lo sviluppo: non comprendono l'analisi di
 
 Se la priorità è togliere la doppia digitazione, si può anticipare la fase 5 subito dopo la 3: la prima nota si trasferisce anche senza la fattura elettronica.
 
-Proponiamo di partire con **un solo ente pilota**, scelto per il gestionale contabile più diffuso fra i nostri clienti.
+Propongo di partire con **un solo ente pilota**, scelto per il gestionale contabile più diffuso fra i clienti di Gesty.
 
 ---
 
@@ -224,10 +265,16 @@ Proponiamo di partire con **un solo ente pilota**, scelto per il gestionale cont
 - **Un documento emesso non si cancella.** Si storna con una nota di credito, come vuole la norma: è una regola che il programma farà rispettare.
 - **Il rischio di registrare due volte.** Se il vostro gestionale importa già le fatture elettroniche e in più riceve la prima nota, la stessa fattura finisce due volte. La configurazione lo impedisce, ma va decisa insieme.
 - **I vantaggi arrivano se il documento nasce in Gesty.** Se continua a nascere nel gestionale contabile, il collegamento serve a poco: è la decisione numero 2, ed è la più importante di tutte.
-- **Nulla di tutto questo esiste oggi.** È una proposta: le tempistiche partono dalla vostra decisione.
+- **Quasi nulla di tutto questo esiste oggi.** Solo i collegamenti per Mexal e Ad Hoc sono preparati, e mai provati sul campo. Il resto è una proposta: le tempistiche partono dalla vostra decisione.
 
 ---
 
 ## 11. Prossimo passo
 
-Un incontro di mezza giornata con voi e con chi tiene la contabilità, per rispondere alle sette domande della sezione 7 e per riempire insieme la tabella della sezione 3.3. Da lì produciamo il piano di dettaglio con tempi e costi per il vostro caso.
+Un incontro di mezza giornata con voi e con chi tiene la contabilità, per rispondere alle sette domande della sezione 7 e per riempire insieme la tabella della sezione 3.3. Da lì preparo il piano di dettaglio con tempi e costi per il vostro caso.
+
+<!-- footer -->
+---
+
+[www.zebro.it/gesty](https://www.zebro.it/gesty)
+<!-- /footer -->

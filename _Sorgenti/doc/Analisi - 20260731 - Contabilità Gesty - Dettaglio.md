@@ -3,7 +3,21 @@ data: 2026-07-31
 categoria: Progetti
 status: Review
 sessione: "Contabilità in Gesty: confronto con JForma"
+titolo: "Contabilità in Gesty — Analisi di dettaglio"
+destinatario: tecnico
+header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
+footer: "| www.zebro.it/gesty"
+colore_pagina: "#699E38"
+colore_titoli: "#699E38"
+carattere: "Calibri"
+carattere_titoli: "Calibri Light"
 ---
+
+<!-- header -->
+**Gesty** — SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA.
+
+---
+<!-- /header -->
 
 # Contabilità in Gesty — Analisi di dettaglio
 
@@ -19,7 +33,7 @@ sessione: "Contabilità in Gesty: confronto con JForma"
 
 La proposta è colmare il livello intermedio e il nucleo del terzo riusando quanto già in produzione in WT, e collegare il tutto al gestionale amministrativo del cliente con uno strato di interscambio multi-fornitore. JForma — il termine di paragone indicato dal cliente — si ferma prima: ha il ciclo documentale, non ha né prima nota né interscambio strutturato.
 
-🔄 **Aggiornamento del 2026-07-31, seconda sessione.** Il perimetro è stato allargato su indicazione del cliente: Gesty ha un proprio nucleo contabile e scambia dati con gestionali diversi da cliente a cliente. Le sezioni 6.3, 8, 10 e 11 sono aggiornate; l'architettura dell'interscambio è nel documento `Analisi - 20260731 - Contabilità Gesty - Interscambio Con I Gestionali.md`.
+🔄 **Aggiornamento del 2026-07-31, seconda sessione.** Il perimetro è stato allargato su indicazione del cliente: Gesty ha un proprio nucleo contabile e scambia dati con gestionali diversi da cliente a cliente. Le sezioni 6.3, 7, 8, 10 e 11 sono aggiornate (la 7 cita l'interscambio e il nucleo contabile); l'architettura dell'interscambio è nel documento `Analisi - 20260731 - Contabilità Gesty - Interscambio Con I Gestionali.md`. Una decisione successiva ha fissato il prefisso `COGE` per le tabelle nuove (vedi sezioni 6.3 e 7.2 e il documento `Analisi - 20260731 - Contabilità Gesty - Nucleo COGE E Strutture Database.md`).
 
 ---
 
@@ -218,7 +232,7 @@ Legenda: ✅ presente e maturo · 🟡 presente ma parziale · 🔴 assente.
 | 20 | Piano dei conti, prima nota, registri IVA, saldi | 🔴 | 🔴 | ✅ (`COGE_*`) | **In perimetro**, per riuso |
 | 21 | Liquidazioni, dichiarativi, cespiti, bilancio | 🔴 | 🔴 | 🟡 | **Fuori perimetro** |
 | 22 | Interscambio con il gestionale del cliente | 🔴 | 🟡 (foglio elettronico) | ✅ (`CG_EP_FATTURATO_PER_CONTAB_*`, `AZ_SOTTOCONTI_*`) | Da costruire, multi-fornitore |
-| 22 | Economia dei Servizi al Lavoro | 🔴 | — | 🔴 | Da progettare da zero |
+| 23 | Economia dei Servizi al Lavoro | 🔴 | — | 🔴 | Da progettare da zero |
 
 ---
 
@@ -249,7 +263,7 @@ Con il perimetro aggiornato **è questa l'ossatura del nucleo contabile di Gesty
 
 Restano fuori dal perimetro gli adempimenti che vengono dopo la scrittura — liquidazioni IVA, dichiarativi, cespiti, ratei e risconti, chiusura e bilancio: cambiano ogni anno e sono già coperti dal gestionale contabile che il cliente ha in casa.
 
-⚠️ In Gesty il prefisso `COGE_` non si porta: è un'abbreviazione. I nomi vanno per esteso — `CONTABILITA_PIANO_DEI_CONTI_*`, `CONTABILITA_CAUSALI`, `CONTABILITA_REGISTRAZIONI`, `CONTABILITA_REGISTRAZIONI_MOVIMENTI`, `CONTABILITA_SALDI`.
+⚠️ In Gesty il prefisso `COGE_` si mantiene, per scelta esplicita dell'utente: è un'abbreviazione e quindi una deroga alla regola dei nomi per esteso, ma vale solo per il prefisso, non per i nomi delle colonne. Le strutture di WT non si copiano: Gesty ha tabelle proprie, già presenti nel database `GESTY` — `COGE_CONTI`, `COGE_CAUSALI`, `COGE_REGISTRAZIONI`, `COGE_REGISTRAZIONI_MOVIMENTI`, `COGE_SALDI`. Una prima stesura di questo documento prevedeva il prefisso `CONTABILITA_`: è stato abbandonato.
 
 Per il punto di uscita, WT offre il modello nelle procedure `CG_EP_FATTURATO_PER_CONTAB_*` e nelle tabelle `AZ_SOTTOCONTI_*`, che mappano gli oggetti applicativi sui sottoconti del sistema contabile esterno. Il dettaglio dello strato di interscambio è nel documento dedicato.
 
@@ -280,25 +294,41 @@ flowchart TD
 
 ### 7.2 🗄️ Modello dati nuovo
 
-Entità fulcro: il documento contabile. Tutte le tabelle nuove ne portano il prefisso, secondo la convenzione già adottata per `OBJ_FILES_*`.
+Entità fulcro: il documento contabile. Tutte le tabelle nuove portano il prefisso `COGE_`, scelto dall'utente (per le altre famiglie di tabelle vale la convenzione `OBJ_FILES_*`).
+
+**Nota sui nomi.** La prima proposta chiamava le tabelle `DOCUMENTI_CONTABILI_*`. Nel database `GESTY` sono state realizzate con il prefisso `COGE_` e i nomi qui sotto sono quelli reali: `COGE_DOCUMENTI`, `COGE_DOCUMENTI_RIGHE`, `COGE_DOCUMENTI_IVA`, `COGE_DOCUMENTI_SCADENZE`, `COGE_DOCUMENTI_RITENUTE`, `COGE_SEZIONALI`, `COGE_ALIQUOTE_IVA`, `COGE_MODALITA_PAGAMENTO`, `COGE_FATTURE_ELETTRONICHE_INVII` e, per gli incassi, `COGE_MOVIMENTI_FINANZIARI` con `COGE_MOVIMENTI_FINANZIARI_RIGHE`, che li attribuisce alle scadenze.
+
+Collegamenti fra le tabelle principali:
+
+```mermaid
+flowchart LR
+  S[COGE_SEZIONALI] -->|numera| D[COGE_DOCUMENTI]
+  D -->|contiene| R[COGE_DOCUMENTI_<br>RIGHE]
+  D -->|riepiloga| I[COGE_DOCUMENTI_<br>IVA]
+  D -->|prevede| C[COGE_DOCUMENTI_<br>SCADENZE]
+  D -->|trattiene| T[COGE_DOCUMENTI_<br>RITENUTE]
+  D -->|trasmette| V[COGE_FATTURE_<br>ELETTRONICHE_INVII]
+  C -->|chiusa da| N[COGE_MOVIMENTI_<br>FINANZIARI_RIGHE]
+  P[PROGETTI] -->|imputato a| R
+```
 
 | Tabella | Contenuto | Note |
 |---|---|---|
-| `DOCUMENTI_CONTABILI` | Testata: ente, anno di esercizio, sezionale, tipo documento, numero, data, tipo registro (attivo/passivo), soggetto e suoi dati fiscali congelati, totali, stato, riferimento al documento di origine per note di credito e storni | Registro unico per tutti i tipi |
-| `DOCUMENTI_CONTABILI_RIGHE` | Righe: progetto, corso, centro di costo, descrizione, quantità, prezzo unitario, sconto, aliquota, imponibile | Il collegamento al progetto è ciò che chiude il cerchio con il COAN |
-| `DOCUMENTI_CONTABILI_IVA` | Riepilogo per aliquota: imponibile, imposta, natura dell'operazione, esigibilità, riferimento normativo | Necessario per la fattura elettronica |
-| `DOCUMENTI_CONTABILI_SCADENZE` | Rate attese: data, importo, modalità di pagamento, stato | Vale sia per l'attivo sia per il passivo |
-| `DOCUMENTI_CONTABILI_INCASSI` | Incassi e pagamenti collegati alla scadenza: data, importo, modalità, estremi | Vi confluisce `STUDENTI_PAGAMENTI` |
-| `DOCUMENTI_CONTABILI_RITENUTE` | Ritenuta d'acconto e contributi previdenziali sul documento passivo | Serve per i compensi ai collaboratori |
-| `DOCUMENTI_CONTABILI_INVII_SDI` | Invio allo SDI ed esiti | Copia adattata di `DOCUMENTI_FE_INVII_SDI` |
-| `ENTI_SEZIONALI` | Sezionali di numerazione per ente, anno di esercizio e tipo documento | Si appoggia su `ENTI_ANNI_ESERCIZIO` già esistente |
-| `ZZ_ALIQUOTE_IVA` | Aliquote con natura ed esigibilità | Tabella di appoggio |
-| `ZZ_MODALITA_PAGAMENTO` | Modalità di pagamento con il codice del tracciato elettronico | Tabella di appoggio |
+| `COGE_DOCUMENTI` | Testata: ente, anno di esercizio, sezionale, tipo documento, numero, data, tipo registro (attivo/passivo), soggetto e suoi dati fiscali congelati, totali, stato, riferimento al documento di origine per note di credito e storni | Registro unico per tutti i tipi |
+| `COGE_DOCUMENTI_RIGHE` | Righe: progetto, corso, centro di costo, descrizione, quantità, prezzo unitario, sconto, aliquota, imponibile | Il collegamento al progetto è ciò che chiude il cerchio con il COAN |
+| `COGE_DOCUMENTI_IVA` | Riepilogo per aliquota: imponibile, imposta, natura dell'operazione, esigibilità, riferimento normativo | Necessario per la fattura elettronica |
+| `COGE_DOCUMENTI_SCADENZE` | Rate attese: data, importo, modalità di pagamento, stato | Vale sia per l'attivo sia per il passivo |
+| `COGE_MOVIMENTI_FINANZIARI`, `COGE_MOVIMENTI_FINANZIARI_RIGHE` | Incassi e pagamenti collegati alla scadenza: data, importo, modalità, estremi | Vi confluisce `STUDENTI_PAGAMENTI` |
+| `COGE_DOCUMENTI_RITENUTE` | Ritenuta d'acconto e contributi previdenziali sul documento passivo | Serve per i compensi ai collaboratori |
+| `COGE_FATTURE_ELETTRONICHE_INVII` | Invio allo SDI ed esiti | Copia adattata di `DOCUMENTI_FE_INVII_SDI` |
+| `COGE_SEZIONALI` | Sezionali di numerazione per ente, anno di esercizio e tipo documento | Si appoggia su `ENTI_ANNI_ESERCIZIO` già esistente |
+| `COGE_ALIQUOTE_IVA` | Aliquote con natura ed esigibilità | Tabella di appoggio |
+| `COGE_MODALITA_PAGAMENTO` | Modalità di pagamento con il codice del tracciato elettronico | Tabella di appoggio |
 | `PROGETTI_QUOTE` | Listino del progetto: quota intera, quote ridotte, numero rate previste | Il "multiprezzo" di JForma |
 | `STUDENTI_PROGETTI_QUOTE` | Quota pattuita sull'iscrizione e piano rate generato | È il pezzo che oggi manca del tutto |
-| `AZIENDE_COORDINATE_BANCARIE` | Coordinate bancarie delle aziende | Simmetrica a `PERSONALE_COORDINATE_BANCARIE` |
-| `CONTABILITA_PIANO_DEI_CONTI_*`, `CONTABILITA_CAUSALI`, `CONTABILITA_REGISTRAZIONI`, `CONTABILITA_REGISTRAZIONI_MOVIMENTI`, `CONTABILITA_SALDI` | Nucleo contabile: conti, causali, scritture in partita doppia, saldi | Per riuso da `COGE_*`, con i nomi per esteso |
-| `CONTABILITA_INTERSCAMBIO_*` | Fornitori, configurazioni, tracciati, mappature, lotti ed esiti dello scambio con il gestionale del cliente | Dettaglio nel documento sull'interscambio |
+| `COGE_SOGGETTI_COORDINATE_BANCARIE` | Coordinate bancarie dei soggetti (aziende, enti, persone) | Sostituisce la tabella delle sole aziende prevista all'inizio |
+| `COGE_CONTI`, `COGE_CAUSALI`, `COGE_CAUSALI_RIGHE`, `COGE_REGISTRAZIONI`, `COGE_REGISTRAZIONI_MOVIMENTI`, `COGE_SALDI` | Nucleo contabile: conti, causali, scritture in partita doppia, saldi | Tabelle nuove di Gesty con il prefisso scelto dall'utente: il modello di WT (`COGE_PCON_*`, `COGE_REG_*`) si riprende solo come concetto |
+| `COGE_INTERSCAMBIO_*` | Fornitori, configurazioni, tracciati, mappature, lotti ed esiti dello scambio con il gestionale del cliente | Dettaglio nel documento sull'interscambio |
 
 Estensioni ad anagrafiche esistenti:
 
@@ -337,6 +367,26 @@ Altri domini previsti: `TIPO_REGISTRO_CONTABILE` (attivo/passivo), `STATO_DOCUME
 | `SCA` | Scartato | Notifica di scarto | `EMS` | Il documento torna correggibile mantenendo il numero, come previsto dalla normativa |
 | `INC` | Incassato | Somma degli incassi pari al totale | `STO` | Calcolato, non impostato a mano |
 | `STO` | Stornato | Nota di credito collegata | — | Stato finale: non si cancella un documento emesso, lo si storna |
+
+Passaggi ammessi fra gli stati, come da matrice:
+
+```mermaid
+stateDiagram-v2
+  state "Inviato allo SDI" as InviatoSDI
+  [*] --> Bozza
+  Bozza --> Emesso: numero assegnato
+  Bozza --> [*]: eliminazione
+  Emesso --> InviatoSDI: invio del file XML
+  Emesso --> Incassato: incassi pari al totale
+  Emesso --> Stornato: nota di credito
+  InviatoSDI --> Accettato: notifica di consegna
+  InviatoSDI --> Scartato: notifica di scarto
+  Scartato --> Emesso: correzione, stesso numero
+  Accettato --> Incassato: incassi pari al totale
+  Accettato --> Stornato: nota di credito
+  Incassato --> Stornato: nota di credito
+  Stornato --> [*]
+```
 
 ### 7.5 💻 Codice e logica applicativa
 
@@ -398,7 +448,7 @@ Le stime sono indicative, riferite allo sviluppo, e non comprendono l'analisi fu
 | Continuità della numerazione fiscale | 🔴 | Il numero si assegna solo all'emissione, in transazione, per sezionale; nessuna cancellazione di documenti emessi, solo storni |
 | Adempimenti che cambiano (tracciato, esterometro, conservazione) | 🟡 | Il tracciato sta in tabelle mappate uno a uno sullo schema, come in WT: si adegua senza toccare la logica |
 | Il modulo resta poco usato, come è successo alle voci manuali del COAN in avviamento | 🟡 | Legare ogni inserimento a un ritorno immediato (rate → solleciti, fattura → margine) e verificare prima di partire chi emetterà materialmente i documenti |
-| Perimetro dei Servizi al Lavoro non definito | 🔴 | Non aprire la fase 7 finché non è chiaro come il cliente viene pagato |
+| Perimetro dei Servizi al Lavoro non definito | 🔴 | Non aprire la fase 9 finché non è chiaro come il cliente viene pagato |
 | Multi-ente e multi-sede | 🟡 | Sezionale per ente fin dal modello dati, non aggiunto dopo |
 
 ---
@@ -413,7 +463,7 @@ Le stime sono indicative, riferite allo sviluppo, e non comprendono l'analisi fu
 | Fattura elettronica | Riuso del percorso WT con ponte multi-fornitore | Il tracciato e le classi XML esistono già e sono in produzione |
 | Conservazione a norma | Sul sistema documentale `OBJ_FILES` | Il motore di conservazione è già progettato; evita un secondo archivio |
 | Quote allievi | Piano rate sull'iscrizione, incasso agganciato alla scadenza | È l'unico modo per avere l'atteso e quindi gli insoluti |
-| `STUDENTI_PAGAMENTI` | Migrato in `DOCUMENTI_CONTABILI_INCASSI` senza documento collegato | 5.522 righe da non perdere |
+| `STUDENTI_PAGAMENTI` | Migrato in `COGE_MOVIMENTI_FINANZIARI` senza documento collegato | 5.522 righe da non perdere |
 | Ricavi effettivi del COAN | Alimentati dai documenti emessi | Oggi si inseriscono a mano ed è la principale fonte di errore |
 
 ---
@@ -425,7 +475,7 @@ Le stime sono indicative, riferite allo sviluppo, e non comprendono l'analisi fu
 | 1 | Quali gestionali usano i clienti, chi possiede l'anagrafica clienti, chi numera le fatture, chi riconcilia la banca? | Sono le quattro domande che reggono l'intero interscambio: dettaglio nel documento dedicato |
 | 2 | Con quale intermediario si trasmette allo SDI? | Determina il ponte da scrivere per primo |
 | 3 | Quanti enti emettono documenti e con quali sezionali? | Il modello di numerazione non si cambia dopo |
-| 4 | Nei Servizi al Lavoro si viene pagati a ore rendicontate, a servizio erogato o a esito? | Il modello dati della fase 7 dipende interamente da questo |
+| 4 | Nei Servizi al Lavoro si viene pagati a ore rendicontate, a servizio erogato o a esito? | Il modello dati della fase 9 dipende interamente da questo |
 | 5 | Serve l'incasso online delle quote? | Rimandabile, ma condiziona il piano rate |
 | 6 | Chi emetterà materialmente i documenti, e oggi come li reimputa nel gestionale contabile? | Misura il tempo che il progetto restituisce, ed è la verifica che il modulo verrà usato |
 
@@ -437,3 +487,9 @@ Le stime sono indicative, riferite allo sviluppo, e non comprendono l'analisi fu
 - Database `GESTY` e `CODEBRI`, letti il 2026-07-31; ultimo pagamento registrato in `GESTY`: 2026-07-27.
 - Sorgenti in `D:\AI\SRC\Gesty` e `D:\AI\SRC\WT` (unit del `.dpr`, tabelle e procedure in `WT\DB`).
 - [Caratteristiche Jforma](https://www.jforma.it/caratteristiche/) · [Moduli aggiuntivi](https://www.jforma.it/moduli-aggiuntivi/) · [Fatturazione](https://www.jforma.it/fatturazione/) · [Prezzi](https://www.jforma.it/prezzi/) · [Rendiconto di corso](https://documentazione.jforma.it/docs/rendiconto-di-corso/) · [Gestione rate e pagamenti](https://documentazione.jforma.it/docs/gestione-rate-e-pagamenti/) · [Fatturazione automatica](https://documentazione.jforma.it/docs/fatturazione-automatica/) · [Fatturazione elettronica](https://www.jforma.it/fatturazione-elettronica/)
+
+<!-- footer -->
+---
+
+[www.zebro.it/gesty](https://www.zebro.it/gesty)
+<!-- /footer -->

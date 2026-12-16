@@ -27,6 +27,35 @@ Le regole stanno quasi tutte nel database: procedure `GRS_IMPORT_FILES_ADD`, `GR
 
 **Origine.** Ricavata il 2026-10-30 dal database master `GESTY` (fotografia dei metadati delle 13:19 dello stesso giorno), dai sorgenti in `SRC\Gesty_Group\_Sorgenti` (`dmGRS.pas`, `frmGRS.pas`) e dal dizionario LZ in `SRC\Gesty_Group\LZ` (modulo `GRS`), e dalle preanalisi dei ticket 83, 127, 166, 167, 182, 191, 206, 215, 216, 228, 233, 237, 259, 260, 271, 275, 307. Il ticket 171 non ha una preanalisi: il difetto dei codocenti non contati è la voce R-171, già consegnata. Aggiornata il 2026-12-08 con il ticket 321 (GESTY-GRS-021, in produzione dal 04.11.2026). Dove una regola viene solo da un ticket e non è stata riletta sul codice, il requisito cita il ticket.
 
+## Percorso di un file
+
+Il diagramma riassume il percorso di un file dall'importazione alla scrittura di lezioni e presenze, con i requisiti che descrivono ogni passaggio. Le righe che non passano il riconoscimento di allievo, progetto e docente non producono nulla: restano non valide e si riprendono con una nuova elaborazione (GESTY-GRS-020).
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420, "nodeSpacing": 30, "rankSpacing": 30, "padding": 8}}}%%
+flowchart TD
+  A["Importa GRS, GOL o SIUF: file scelto dall'operatrice"] --> B{{"Stesso contenuto già importato? GRS-002"}}
+  B -->|Sì| X1["Si ferma: File già importato"]
+  B -->|No| C{{"Struttura corretta nelle prime 16 colonne? GRS-003"}}
+  C -->|No| X2["Si ferma: nessuna riga scritta, messaggio con riga e colonna"]
+  C -->|Sì| D["Riconoscimento di allievo, docente, progetto e corso. GRS-005, GRS-006, GRS-007"]
+  D --> E["Confronto con le lezioni già presenti. GRS-010"]
+  E --> F{{"Il file cambierebbe lezioni già presenti?"}}
+  F -->|Sì| G{{"Scelta dell'operatrice"}}
+  G -->|Annulla| X3["L'elaborazione non parte"]
+  G -->|"Sovrascrivi tutto, o decide una per una"| H
+  F -->|No| H{{"Tipologia della riga. GRS-008"}}
+  H -->|"4"| P4["Presenza di formazione interna. GRS-019"]
+  H -->|"14, 32"| P14["Ora e presenze di sostegno, poi controllo delle anomalie. GRS-016, GRS-024"]
+  H -->|"21, 22, 23"| P21["Ora e presenze degli interventi integrativi. GRS-018"]
+  H -->|"tutte le altre"| P1["Lezione d'aula trovata o creata. GRS-011"]
+  P1 --> Q["Incarico del docente, supplenza se il docente cambia. GRS-012, GRS-013"]
+  Q --> R["Presenze e assenze d'ufficio. GRS-014"]
+  R --> S["Rilevamento del docente. GRS-015"]
+```
+
+**Ordine dei requisiti.** I requisiti seguono il percorso del file, non la numerazione: GESTY-GRS-024 (anomalie del sostegno) sta subito dopo GESTY-GRS-016 (sostegno) e prima di GESTY-GRS-017, e GESTY-GRS-023 (esportazione) chiude dopo GESTY-GRS-022. I numeri sono identificativi stabili, citati da altri documenti e dalle prove, e non si cambiano.
+
 ## GESTY-GRS-001 File che si importano
 Dalla sezione GRS si importano tre tracciati, con colonne in ordine fisso e la prima riga d'intestazione saltata:
 - **GRS** ("Importa GRS"): foglio elettronico `.xlsx` o `.xls`, oppure `.csv` o `.xml`, con le colonne da A a P: codice fiscale studente, cognome, nome, data, ora d'inizio, ora di fine, ore di presenza, assenza, assenza giustificata, riferimento dell'evento formativo, tipologia, codice fiscale del docente, materia, contenuti, sede, codice fiscale del codocente. Le colonne oltre la P (motivo e date di chiusura dei file precedenti al 01/12/2026; il modello regionale del 30/11/2026 non le ha più, ticket 383) non si leggono;
@@ -204,6 +233,21 @@ Quando la lezione esistente ha un docente (o un codocente) diverso da quello del
 1. un incarico di supplenza del supplente sul progetto, non ancora attivato, valido alla data e con almeno un'ora residua, preparato dalla segreteria;
 2. altrimenti la supplenza generata dall'importazione per lo stesso giorno e lo stesso incarico sostituito, a cui si aggiunge un'ora;
 3. altrimenti un incarico nuovo di un giorno e di un'ora: stesso tipo, sede e descrizione dell'incarico sostituito, compenso dall'incarico di massima del supplente per ente e anno (senza collegarlo all'incarico di massima), nessun protocollo, nota "Generato da import GRS. id_file_grs N", segnato come generato dall'importazione. È una supplenza dell'incarico sostituito solo se quello ha ancora ore residue.
+
+Il diagramma mostra come si sceglie l'incarico del supplente:
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420, "nodeSpacing": 30, "rankSpacing": 30, "padding": 8}}}%%
+flowchart TD
+  A["Docente del file diverso da quello della lezione, lezione da sovrascrivere"] --> B{{"Incarico di supplenza del supplente: sul progetto, non attivato, valido alla data, con ore residue?"}}
+  B -->|Sì| R1["Si usa quell'incarico, preparato dalla segreteria"]
+  B -->|No| C{{"Supplenza già generata dall'importazione per lo stesso giorno e lo stesso incarico sostituito?"}}
+  C -->|Sì| R2["Si aggiunge un'ora a quella supplenza"]
+  C -->|No| R3["Nasce un incarico nuovo di un giorno e un'ora"]
+  R3 --> D{{"L'incarico sostituito ha ancora ore residue?"}}
+  D -->|Sì| E["È una supplenza dell'incarico sostituito"]
+  D -->|No| F["Nasce come incarico normale. DIV-GRS-12"]
+```
 
 Un supplente senza inquadramento alla data ferma l'elaborazione con "Inquadramento non definito per la risorsa.". Il rilevamento della lezione passa al supplente (GESTY-RIL-010: l'importazione riscrive i rilevamenti che ha generato). Una supplenza della lezione di una classe mista si collega alla supplenza del master, così il controllo di sovrapposizione la accetta (ticket 307, rilascio accettato il 30/10 alle 18:30, dopo la fotografia del master: da verificare installato).
 

@@ -37,6 +37,20 @@ La conclusione di un'edizione si conferma a GEFOS con il comando **Conferma conc
 - non devono essere passati più di 30 giorni dalla data di fine dell'edizione: dopo, GEFOS non accetta più la conferma tramite il collegamento;
 - devono esserci il testo delle dichiarazioni di conclusione e la loro accettazione.
 
+Il diagramma mostra che nessuna chiamata parte finché un controllo non passa, e che cosa lascia ogni chiamata.
+
+```mermaid
+flowchart TD
+  A[Conferma conclusione a GEFOS] --> B{Controlli di Gesty}
+  B -->|Un controllo non passa| C[Errore mostrato, nessuna chiamata a GEFOS]
+  B -->|Tutti passano| D[Invio della conferma a GEFOS]
+  D --> R[Traccia su disco: richiesta, risposta, diagnostica]
+  D --> E{Risposta di GEFOS}
+  E -->|Accettata| F[Gesty registra data, ora e utente; l'edizione non si modifica più]
+  E -->|Rifiutata| G[Codice, spiegazione in italiano e dettaglio di GEFOS]
+  E -->|Rete assente| H[Errore di comunicazione, traccia RETE_ERRORE]
+```
+
 ### Scenario: lezione non ancora finita
 - **Dato** un'edizione avviata, con gli esiti comunicati, la cui ultima giornata finisce oggi alle 17:00
 - **Quando** l'operatore usa Conferma conclusione a GEFOS alle 13:00

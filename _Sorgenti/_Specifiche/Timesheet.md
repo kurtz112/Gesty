@@ -205,6 +205,27 @@ Restano **decisioni aperte** del ticket 296: righe fisse per tutte le attività 
 ## GESTY-TIM-015 Progetti scelti alla stampa
 I due modelli con colonne o righe per progetto (`Timesheet_Giorni_Multiprogetto`, `Timesheet_Attivita_X_Giorno`) chiedono, prima di stampare, quali progetti affiancare al principale. La finestra elenca i progetti su cui la persona ha ore nel mese, escluso il principale (`lkProgettiColonne`: guarda i rilevamenti, non gli incarichi). Si prendono al massimo otto (`TIMESHEET_ELENCO_COLONNE` si ferma all'ottavo, e `TimesheetScegliProgettiColonne` ignora i successivi); annullare la scelta ferma la stampa; se non c'è nessun altro progetto con ore si stampa il solo principale senza chiedere. Colonne e righe non usate si nascondono a foglio costruito. L'elenco scelto resta in memoria fino alla stampa successiva. Gli altri modelli non chiedono nulla.
 
+**Diagramma: Dalla scheda personale al foglio mensile.** Il diagramma segue la stampa di un foglio mensile dalla scheda personale (GESTY-TIM-006, 007, 015 e 020).
+
+```mermaid
+---
+config:
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 300
+---
+flowchart TB
+  A["Scheda personale: progetti con un incarico che tocca il mese"] --> B["Si sceglie il progetto e un modello"]
+  B --> C(["Modello multiprogetto o per attività, con altri progetti con ore nel mese?"])
+  C -->|No| E["Foglio del solo progetto principale"]
+  C -->|Sì| F["Finestra: progetti da affiancare, al massimo otto"]
+  F -->|Annulla| G["La stampa non parte"]
+  F -->|Conferma| H["Foglio con il principale e i progetti scelti"]
+  E --> I["File Excel: testata e dettaglio dalle procedure TIMESHEET"]
+  H --> I
+  I --> J["A mano: assenze, relazione sintetica, CCNL"]
+```
+
 ### Scenario: nove progetti selezionati
 - **Dato** un mese con nove progetti oltre al principale, tutti selezionati
 - **Quando** si stampa il modello multiprogetto
@@ -278,6 +299,20 @@ Misura del 2026-10-30: su CODEBRI le ore del 2026 senza incarico sono 504 righe 
 ## GESTY-TIM-022 Autorizzazione di pagamento dalle ore validate
 `AUTORIZZAZIONI_PAGAMENTO_GENERA` raccoglie per una risorsa e un ente le ore **validate** (`VALIDATA`) con incarico, nel periodo di competenza (mese e anno di inizio e fine; la fine non può precedere l'inizio), escludendo gli incarichi collegati (`ID_INCARICO_MASTER` non vuoto: le loro ore non generano righe) e le ore che compaiono già in un'altra autorizzazione non annullata (stato diverso da `A`). Crea una autorizzazione in stato `I` per ogni coppia ente-CUP, con la riga di ogni ora che porta compenso orario lordo, cassa previdenziale e aliquota IVA presi dall'inquadramento congelato sul rilevamento (GESTY-RIL-019) o, in mancanza, dall'incarico. Un'autorizzazione validata (`V`) non si modifica nelle sue righe. Le ore senza incarico, e quelle non validate, non entrano: per questo il loro timesheet può essere più alto del pagato (GESTY-TIM-019). Le ore già trattenute da un'autorizzazione non annullata sono escluse in silenzio (DIV-TIM-10).
 
+**Diagramma: Quali ore entrano nel timesheet e quali nel pagamento.** Il diagramma mette a confronto le due letture di ORE_RILEVATE: il timesheet le somma tutte (GESTY-TIM-019), l'autorizzazione di pagamento solo quelle che passano questi controlli.
+
+```mermaid
+flowchart LR
+  O[("ORE_RILEVATE")] --> T["Timesheet: tutte le ore, validate o no, con o senza incarico"]
+  O --> V{"Validata e con incarico?"}
+  V -->|No| N["Non entra nell'autorizzazione di pagamento"]
+  V -->|Sì| M{"Incarico collegato a un master?"}
+  M -->|Sì| N2["Non genera righe"]
+  M -->|No| A{"Già in un'autorizzazione non annullata?"}
+  A -->|Sì| N3["Esclusa in silenzio"]
+  A -->|No| G["Riga dell'autorizzazione di pagamento, in stato I"]
+```
+
 ### Scenario: ore trattenute da un'autorizzazione mensile (ticket 25)
 - **Dato** le ore di maggio 2026 di una risorsa, validate e già nell'autorizzazione mensile 498446 in stato `I`
 - **Quando** si genera un'autorizzazione per settembre 2025 - giugno 2026
@@ -318,20 +353,25 @@ La pagina `timesheet` di GestyWeb legge il dataset `Risorsa.Timesheet` (`BASE_WE
 
 Punti in cui il codice di oggi non mantiene ciò che i requisiti dicono, o in cui due parti del codice applicano la stessa regola in modo diverso. Si correggono nella voce R-188 di `Attivita Rinviate.md`; con la correzione il requisito si aggiorna e questa sezione si accorcia. "Provato" indica che il difetto è stato riscontrato su sorgente o sul database di oggi; "dedotto" che segue dalla lettura del codice e non è stato eseguito.
 
-| Codice | Divergenza | Conseguenza |
-|---|---|---|
-| 🟡 DIV-TIM-2 | Dedotto: `TFormTimesheet`/`TTimesheet` (menu "Timesheet") non assegnano `TimeReport_ID_Personale` né le altre variabili `TimeReport_*`, che assegnano solo scheda personale, rilevamento ore, risorse e progetti. Il rapporto ha come valore di progetto 22 (Codebri) e 89287 (CAPAC) | Dal pulsante del menu la risorsa potrebbe essere quella di prova scritta nel file del rapporto, o nessuna (nessuna riga). Il ticket 304 attribuisce la segnalazione al menu: da confermare con la sonda e con il cliente da quale schermata stampa |
-| 🟡 DIV-TIM-3 | Provato sul file: `Time Report.fr3` di CAPAC non contiene `SENZA_INCARICO` (zero occorrenze), `Timesheet.fr3` di Codebri sì. Dopo il ticket 304 `TIME_REPORT` include le ore senza incarico per tutti | CAPAC vedrà le ore senza incarico dentro i totali, senza nessun segno che le distingua; prima del ticket 304 non le vedeva affatto |
-| 🟢 DIV-TIM-6 | Provato sul codice: `TIMESHEET_ATTIVITA_X_GIORNO` separa i progetti di tipo `S` ("Altri servizi") dalla riga non FSE; `TIMESHEET_GIORNI` li conta in `ORE_ALTRI_NON_FSE` | Le ore totali coincidono, ma "Altri progetti non FSE" ha valori diversi nel foglio per giorno e in quello per attività |
-| 🟢 DIV-TIM-7 | Provato sul codice: la finestra di scelta non limita a otto i progetti selezionabili; `TimesheetScegliProgettiColonne` scarta senza avviso quelli oltre l'ottavo | Chi ne seleziona nove non sa che l'ultimo è finito in "Altri progetti" |
-| 🟡 DIV-TIM-8 | Provato sul codice: `GetDettagliPresenza` riscrive `ID_INCARICO` con il risultato di `INCARICHI_GET_PRESENZE` senza mostrare alcun messaggio quando torna vuoto. L'avviso in agenda proposto dal ticket 304 (punto 3, facoltativo) non esiste. `INCARICHI_GET_PRESENZE` scarta ancora gli incarichi esauriti anche se ammettono il superamento (punto 4; già DIV-RIL-11, riletta sul catalogo vivo) | L'operatore non sa perché il campo resta vuoto; le ore finiscono nel timesheet segnalate come senza incarico solo da quando vale la correzione del ticket 304 |
-| 🟡 DIV-TIM-9 | Provato: la notula stampata calcola su ore digitate a mano, non sulle ore rilevate né sul monte ore dell'incarico; la procedura `NOTULA`, che fa quel calcolo, non ha dipendenze nel catalogo e nessun uso in dizionario LZ, codice Delphi o rapporti | Il compenso della notula può non coincidere con le ore validate e con quelle già pagate, e nessun controllo se ne accorge |
-| 🟡 DIV-TIM-10 | Provato sul codice (confermato nei dati dal ticket 25, non riletto): `AUTORIZZAZIONI_PAGAMENTO_GENERA` esclude le ore già in una autorizzazione non annullata e non riferisce quante ne ha lasciate fuori | Una autorizzazione mensile dimenticata in stato `I` toglie in silenzio le sue ore a ogni autorizzazione più ampia; si scopre solo confrontando le ore con il timesheet |
-| 🟢 DIV-TIM-12 | Provato sulla funzione: `HOURS_BETWEEN` arrotonda ogni rilevamento al centesimo (20 minuti valgono 0,33) e i totali sommano i valori arrotondati | Tre rilevamenti di 20 minuti danno 0,99 ore e non 1; l'effetto è trascurabile (nel 2025 solo 5 rilevamenti su 7.863 non sono multipli di 15 minuti) |
-| 🟢 DIV-TIM-13 | Provato sui file: `Reports\codebri\PersonaleScheda\Timesheet Ministeriale.xlsx` e il suo `.json` leggono il dataset `Timesheet_Mensile`, eliminato dal dizionario LZ e dal database con il lavoro del 2026-09-16 | Se il modello compare fra quelli offerti, l'anteprima non trova la sorgente dei dati |
+| Codice | Stato | Divergenza | Conseguenza |
+|---|---|---|---|
+| DIV-TIM-1 | ✅ Ritirata, corretta il 2026-10-30 | Filtro fisso sulla risorsa 10 in `WEB_AREA_PERSONALE.RISORSA_TIMESHEET`; corretta con il rilascio `OUT/20261030-specifiche-vive-dei-progetti/019` | Il codice non si riusa |
+| DIV-TIM-2 | ⚠️ Aperta, gravità media | Dedotto: `TFormTimesheet`/`TTimesheet` (menu "Timesheet") non assegnano `TimeReport_ID_Personale` né le altre variabili `TimeReport_*`, che assegnano solo scheda personale, rilevamento ore, risorse e progetti. Il rapporto ha come valore di progetto 22 (Codebri) e 89287 (CAPAC) | Dal pulsante del menu la risorsa potrebbe essere quella di prova scritta nel file del rapporto, o nessuna (nessuna riga). Il ticket 304 attribuisce la segnalazione al menu: da confermare con la sonda e con il cliente da quale schermata stampa |
+| DIV-TIM-3 | ⚠️ Aperta, gravità media | Provato sul file: `Time Report.fr3` di CAPAC non contiene `SENZA_INCARICO` (zero occorrenze), `Timesheet.fr3` di Codebri sì. Dopo il ticket 304 `TIME_REPORT` include le ore senza incarico per tutti | CAPAC vedrà le ore senza incarico dentro i totali, senza nessun segno che le distingua; prima del ticket 304 non le vedeva affatto |
+| DIV-TIM-4 | ✅ Decisa come regola, 2026-11-18 | I progetti con ore ma senza incarico nel mese non hanno foglio mensile; ora è scritto in GESTY-TIM-006 | Nessuna correzione: il codice resta com'è |
+| DIV-TIM-5 | ✅ Corretta, 2026-11-18 | Due regole diverse per l'attività svolta. Ora anche `TIMESHEET_ATTIVITA_X_GIORNO` legge `CONTENUTI` prima di `DESCRIZIONE_ATTIVITA` (rilascio `OUT/20261118-timesheet-attivita-svolta-regola-unica/001`); `TIMESHEET_GIORNI` e `TIMESHEET_RILEVAMENTI` non sono cambiate | Resta un caso: un `CONTENUTI` di soli spazi (18 righe sul master) mostra un testo vuoto invece di ripiegare sulla descrizione, perché lì `COALESCE` non fa `TRIM` |
+| DIV-TIM-6 | ⚠️ Aperta, gravità bassa | Provato sul codice: `TIMESHEET_ATTIVITA_X_GIORNO` separa i progetti di tipo `S` ("Altri servizi") dalla riga non FSE; `TIMESHEET_GIORNI` li conta in `ORE_ALTRI_NON_FSE` | Le ore totali coincidono, ma "Altri progetti non FSE" ha valori diversi nel foglio per giorno e in quello per attività |
+| DIV-TIM-7 | ⚠️ Aperta, gravità bassa | Provato sul codice: la finestra di scelta non limita a otto i progetti selezionabili; `TimesheetScegliProgettiColonne` scarta senza avviso quelli oltre l'ottavo | Chi ne seleziona nove non sa che l'ultimo è finito in "Altri progetti" |
+| DIV-TIM-8 | ⚠️ Aperta, gravità media | Provato sul codice: `GetDettagliPresenza` riscrive `ID_INCARICO` con il risultato di `INCARICHI_GET_PRESENZE` senza mostrare alcun messaggio quando torna vuoto. L'avviso in agenda proposto dal ticket 304 (punto 3, facoltativo) non esiste. `INCARICHI_GET_PRESENZE` scarta ancora gli incarichi esauriti anche se ammettono il superamento (punto 4; già DIV-RIL-11, riletta sul catalogo vivo) | L'operatore non sa perché il campo resta vuoto; le ore finiscono nel timesheet segnalate come senza incarico solo da quando vale la correzione del ticket 304 |
+| DIV-TIM-9 | ⚠️ Aperta, gravità media | Provato: la notula stampata calcola su ore digitate a mano, non sulle ore rilevate né sul monte ore dell'incarico; la procedura `NOTULA`, che fa quel calcolo, non ha dipendenze nel catalogo e nessun uso in dizionario LZ, codice Delphi o rapporti | Il compenso della notula può non coincidere con le ore validate e con quelle già pagate, e nessun controllo se ne accorge |
+| DIV-TIM-10 | ⚠️ Aperta, gravità media | Provato sul codice (confermato nei dati dal ticket 25, non riletto): `AUTORIZZAZIONI_PAGAMENTO_GENERA` esclude le ore già in una autorizzazione non annullata e non riferisce quante ne ha lasciate fuori | Una autorizzazione mensile dimenticata in stato `I` toglie in silenzio le sue ore a ogni autorizzazione più ampia; si scopre solo confrontando le ore con il timesheet |
+| DIV-TIM-11 | ✅ Decisa come regola, 2026-11-18 | Il totale in base 100 è per difetto alla mezz'ora; ora è scritto in GESTY-TIM-017 | Nessuna correzione: il codice resta com'è |
+| DIV-TIM-12 | ⚠️ Aperta, gravità bassa | Provato sulla funzione: `HOURS_BETWEEN` arrotonda ogni rilevamento al centesimo (20 minuti valgono 0,33) e i totali sommano i valori arrotondati | Tre rilevamenti di 20 minuti danno 0,99 ore e non 1; l'effetto è trascurabile (nel 2025 solo 5 rilevamenti su 7.863 non sono multipli di 15 minuti) |
+| DIV-TIM-13 | ⚠️ Aperta, gravità bassa | Provato sui file: `Reports\codebri\PersonaleScheda\Timesheet Ministeriale.xlsx` e il suo `.json` leggono il dataset `Timesheet_Mensile`, eliminato dal dizionario LZ e dal database con il lavoro del 2026-09-16 | Se il modello compare fra quelli offerti, l'anteprima non trova la sorgente dei dati |
 
-**Ritirata.** DIV-TIM-1 (filtro fisso sulla risorsa 10 in `WEB_AREA_PERSONALE.RISORSA_TIMESHEET`) è stata corretta il 2026-10-30 con il rilascio `OUT/20261030-specifiche-vive-dei-progetti/019`. Il codice non si riusa.
 
-**Decise come regola (2026-11-18, nessuna correzione).** DIV-TIM-4 (progetti con ore ma senza incarico nel mese non hanno foglio mensile) è ora scritta in GESTY-TIM-006; DIV-TIM-11 (totale base 100 per difetto alla mezz'ora) in GESTY-TIM-017. Il codice resta com'è.
+<!-- footer -->
+---
 
-**Corretta.** DIV-TIM-5 (due regole per l'attività svolta) è stata corretta il 2026-11-18 con il rilascio `OUT/20261118-timesheet-attivita-svolta-regola-unica/001`: anche `TIMESHEET_ATTIVITA_X_GIORNO` legge `CONTENUTI` prima di `DESCRIZIONE_ATTIVITA`. `TIMESHEET_GIORNI` e `TIMESHEET_RILEVAMENTI` non sono cambiate: restano in uso `COALESCE` senza `TRIM`, quindi un `CONTENUTI` fatto di soli spazi (18 righe sul master) mostra lì un testo vuoto invece di ripiegare sulla descrizione.
+[www.zebro.it/gesty](https://www.zebro.it/gesty)
+<!-- /footer -->

@@ -25,7 +25,19 @@ Questa specifica descrive le regole che Gesty rispetta per le aule (tabella `AUL
 
 **Fuori da quest'area.** Le presenze degli allievi (`Presenze allievi e registro.md`) e il rilevamento ore (`Rilevamento ore.md`) non leggono le prenotazioni delle aule; l'unico legame con l'orario è l'aula della lezione (GESTY-AUL-016). Restano senza specifica propria: dotazioni e attrezzature delle aule (`AULE_DOTAZIONI`), la configurazione dei giorni di chiusura, l'area personale web (`WEB_AREA_PERSONALE`), le esportazioni delle aule verso GRS, Untis e Futura (`GRS_EXPORT_AULE`, `UNTIS_AULE_ADD`, `FUTURA_EXPORT_PRESENZE_AULA`) e l'assegnazione automatica dell'aula alla lezione (`ORARIO_ASSEGNA_AULA_PER_GIORNO`).
 
-**Origine.** Ricavata il 2026-10-31 dai sorgenti in `SRC\Gesty_Group\_Sorgenti` (`dmAule`, `dmPrenotazioniAule`, `dmCalendarioAule`, `dmAgenda`, `dmScheduler.Tools`, `frmAule`, `frmPrenotazioniAule`, `frmCalendarioAule`, `frmPrenotaAulaDaAgenda`, `frmGeneraPrenotazioniAule`), dai moduli LZ `Aule`, `PrenotazioniAule` e `CalendarioAule` e dai metadati del database master (fotografia del 2026-10-30 13:19: trigger, procedure, funzioni e viste citate). Provata il 2026-10-31 su una copia del database con lo script `Prove\caratterizzazione\07-aule-e-prenotazioni.sql` (173 casi, tutti coerenti con questo testo, eseguito dopo gli script di correzione `Aule-R194-correzione-divergenze.sql` del rilascio 002, `Aule-R194-notifica-ai-responsabili.sql` del rilascio 003 e `Aule-R194-calendari-viste-mezzanotte.sql` del rilascio 004) e, per l'eliminazione dal calendario, con la sonda sul banco di Gesty; restano da provare l'interfaccia (calendario, ricerca degli orari liberi, finestra dell'agenda), la notifica delle prenotazioni di oggi e il trascinamento nel calendario (la sonda non riesce a guidarlo). Le divergenze 1, 2, 4, 5, 6, 9, 10 e 13 sono state corrette con il rilascio 002, la 7 con il rilascio 003 e la 3, la 11 e la 12 con il rilascio 004, che fa anche saltare i giorni di chiusura alla generazione per periodo (voce R-194): i requisiti sotto descrivono già il comportamento corretto e non restano divergenze note. Il ticket 133 (rilascio di settembre 2026) ha introdotto l'annullamento al posto della cancellazione, l'inagibilità annullabile e gli stessi controlli nella ricerca e nel salvataggio; ticket 180 per il messaggio della generazione per periodo; ticket 197 per il record rimasto in inserimento nella scheda. Aggiornata il 2026-11-28 dopo lo script `GESTY-AULE-U4.sql` del rilascio `OUT/20261118-prenotazioni-aule-difetti-u4/001` (voce R-187), che aveva cambiato il comportamento senza aggiornare questo testo: l'incolla su una destinazione già occupata alla stessa ora si ferma con un messaggio invece di saltare la riga, e per un giorno o una settimana non copia nulla (GESTY-AUL-014); corretto il refuso "riuione", e rimettere svolta una lezione sopra una prenotazione è rifiutato (GESTY-AUL-005); il messaggio d'inagibilità riporta aula, progetto e risorsa (GESTY-AUL-006). Il collaudo delle specifiche del 2026-11-28 su CAPAC aveva trovato 4 casi diversi per questo motivo; con lo script aggiornato (un caso nuovo per la lezione rimessa svolta) la prova sul backup di produzione di CAPAC del 2026-11-27 dà 174 casi su 174 coerenti con questo testo.
+**Origine.**
+
+- **Ricavata il 2026-10-31** dai sorgenti in `SRC\Gesty_Group\_Sorgenti` (`dmAule`, `dmPrenotazioniAule`, `dmCalendarioAule`, `dmAgenda`, `dmScheduler.Tools`, `frmAule`, `frmPrenotazioniAule`, `frmCalendarioAule`, `frmPrenotaAulaDaAgenda`, `frmGeneraPrenotazioniAule`), dai moduli LZ `Aule`, `PrenotazioniAule` e `CalendarioAule` e dai metadati del database master (fotografia del 2026-10-30 13:19: trigger, procedure, funzioni e viste citate).
+- **Prova del 2026-10-31** su una copia del database con lo script `Prove\caratterizzazione\07-aule-e-prenotazioni.sql` (173 casi, tutti coerenti con questo testo), eseguito dopo gli script di correzione `Aule-R194-correzione-divergenze.sql` del rilascio 002, `Aule-R194-notifica-ai-responsabili.sql` del rilascio 003 e `Aule-R194-calendari-viste-mezzanotte.sql` del rilascio 004; l'eliminazione dal calendario è stata provata con la sonda sul banco di Gesty. Restano da provare l'interfaccia (calendario, ricerca degli orari liberi, finestra dell'agenda), la notifica delle prenotazioni di oggi e il trascinamento nel calendario (la sonda non riesce a guidarlo).
+- **Voce R-194, rilasci 002, 003 e 004:** le divergenze 1, 2, 4, 5, 6, 9, 10 e 13 sono state corrette con il rilascio 002, la 7 con il rilascio 003 e la 3, la 11 e la 12 con il rilascio 004, che fa anche saltare i giorni di chiusura alla generazione per periodo. I requisiti sotto descrivono già il comportamento corretto e non restano divergenze note.
+- **Ticket 133 (rilascio di settembre 2026):** ha introdotto l'annullamento al posto della cancellazione, l'inagibilità annullabile e gli stessi controlli nella ricerca e nel salvataggio.
+- **Ticket 180:** messaggio della generazione per periodo.
+- **Ticket 197:** record rimasto in inserimento nella scheda.
+- **Aggiornamento del 2026-11-28**, dopo lo script `GESTY-AULE-U4.sql` del rilascio `OUT/20261118-prenotazioni-aule-difetti-u4/001` (voce R-187), che aveva cambiato il comportamento senza aggiornare questo testo:
+  - l'incolla su una destinazione già occupata alla stessa ora si ferma con un messaggio invece di saltare la riga, e per un giorno o una settimana non copia nulla (GESTY-AUL-014);
+  - corretto il refuso "riuione", e rimettere svolta una lezione sopra una prenotazione è rifiutato (GESTY-AUL-005);
+  - il messaggio d'inagibilità riporta aula, progetto e risorsa (GESTY-AUL-006).
+- **Collaudo delle specifiche del 2026-11-28 su CAPAC:** aveva trovato 4 casi diversi per il motivo precedente; con lo script aggiornato (un caso nuovo per la lezione rimessa svolta) la prova sul backup di produzione di CAPAC del 2026-11-27 dà 174 casi su 174 coerenti con questo testo.
 
 ## GESTY-AUL-001 Anagrafica dell'aula
 Un'aula (o "spazio") si identifica con il codice `AULA`, unico; ha una descrizione, un tipo (`ZZ_TIPO_AULE`), un ente e una sede (obbligatori e coerenti: la sede deve appartenere all'ente), un colore, il numero di postazioni e le regole di prenotazione (`MODIFICA_PRENOTAZIONI`, `RICHIEDE_AUTORIZZAZIONE`, `GG_LIMITE_PRENOTAZIONE`). Un'aula nuova nasce con ente e sede predefiniti dell'utente. Un'aula non attiva (`ATTIVA = FALSE`) resta nei dati e nello storico ma non compare più nel calendario delle prenotazioni, nell'elenco da cui si scelgono le aule da mostrare, nelle ricerche di orari liberi e nel calendario aule. Se cambia il codice, le prenotazioni, le inagibilità e le risorse autorizzate lo seguono.
@@ -133,6 +145,22 @@ Su una stessa aula e in uno stesso giorno due prenotazioni attive non si sovrapp
 
 ## GESTY-AUL-005 L'aula occupata da una lezione o da una riunione
 Oltre che da una prenotazione, un'aula è occupata da una lezione dell'orario collettivo (`ORARIO` con `AULA` valorizzata e `LEZIONE_SVOLTA = TRUE`) e da una riunione con quell'aula non annullata (`STATO_RIUNIONE` diverso da `A`). Una lezione non svolta o una riunione annullata non occupano l'aula. Il controllo vale in tutte le direzioni: una prenotazione che cade su una lezione o su una riunione è rifiutata ("L'aula risulta prenotata per la formazione collettiva", "Risulta una riunione per l'aula"); una riunione e una lezione che cadono su una prenotazione attiva sono rifiutate con "Risulta un'altra prenotazione per l'aula". Il controllo sulle lezioni scatta quando l'aula, la data, l'ora di inizio o la durata di una lezione cambiano e quando una lezione torna svolta (`LEZIONE_SVOLTA` da `FALSE` a `TRUE`): rimettere svolta una lezione sopra una prenotazione attiva è rifiutato, così l'aula non risulta occupata due volte. Il passaggio inverso (lezione tolta) non ha controlli. Quello sulle riunioni a ogni salvataggio di una riunione non annullata con aula, data e ora di inizio. Due lezioni nella stessa aula e nella stessa fascia sono invece ammesse se sono di progetti o corsi diversi: serve ai corsi collegati. Nello stesso corso lo vieta già il trigger dell'orario ("Orario: sovrapposizione ora inizio/fine"), anche per aule diverse.
+
+**Diagramma: Che cosa occupa un'aula.** Il diagramma riassume le occupazioni che il database cerca a ogni salvataggio (GESTY-AUL-004, 005, 006 e 007). I controlli sui permessi (GESTY-AUL-008 e 010) e sul limite di anticipo (GESTY-AUL-009) sono distinti e non compaiono qui. L'ordine in cui il database li esegue non è descritto da questa specifica, quindi il diagramma non ne fissa uno.
+
+```mermaid
+---
+config:
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 300
+---
+flowchart TB
+  A["Si salva una prenotazione, una lezione o una riunione"] --> CK["Il database cerca nell'aula, nella fascia richiesta: sede chiusa quel giorno, inagibilità non annullata, prenotazione attiva, lezione svolta, riunione non annullata"]
+  CK --> D(["Trovata almeno una occupazione?"])
+  D -->|Sì| R["Salvataggio rifiutato, il messaggio dice il motivo"]
+  D -->|No| OK["Salvataggio riuscito"]
+```
 
 ### Scenario: prenotazione su una lezione
 - **Dato** una lezione svolta in A101 il 12/11 dalle 09:00 alle 11:00
@@ -304,6 +332,21 @@ Per il valore 4 un altro utente riceve "Solo l'utente che ha inserito la prenota
 ## GESTY-AUL-011 Aule che richiedono autorizzazione
 Un'aula con `RICHIEDE_AUTORIZZAZIONE = TRUE` ha prenotazioni che nascono "da autorizzare". Una prenotazione è considerata autorizzata (`IS_AUTORIZZATA`) se l'aula non richiede autorizzazione, oppure se la data e l'ora di autorizzazione sono valorizzate. L'elenco Autorizzazioni (form Aule) mostra le prenotazioni di oggi e future, di aule che richiedono autorizzazione; l'azione "Autorizza" chiede conferma ("Autorizzare le prenotazioni selezionate?") e autorizza le righe selezionate una per una; senza righe selezionate avvisa "Selezionare almeno una prenotazione da autorizzare.". Dall'elenco Autorizzazioni non si inseriscono né si eliminano prenotazioni, e nella sua scheda la data dell'autorizzazione e il responsabile sono in sola lettura: si autorizza solo con "Autorizza", che controlla il permesso e registra chi autorizza. Autorizzare richiede l'autorizzazione "Aule.Gestione" (senza, la procedura `AULE_PRENOTAZIONI_AUTORIZZA` si ferma con il messaggio di mancata autorizzazione e la prenotazione resta da autorizzare) e registra la data e l'ora e il **responsabile**: la persona che autorizza, che alla prima volta viene inserita fra i responsabili delle aule (`AULE_RESPONSABILI`) se è una persona del personale; se l'utente non è collegato a una persona, o non è del personale, l'autorizzazione è rifiutata con un messaggio che lo dice. Una prenotazione già autorizzata non cambia. Se il responsabile dell'autorizzazione viene indicato, la data si compila da sola; se viene tolto, la data si azzera. Se l'aula ha anche il flag "notifica richiesta ai responsabili" (`NOTIFICA_RICHIESTA_AI_RESPONSAB`), ogni volta che una prenotazione attiva e non autorizzata nasce, torna attiva o cambia aula, giorno, ora di inizio o durata, il database invia l'avviso "Prenotazione da autorizzare" (aula, giorno, ore, richiedente) a tutti gli utenti collegati a una persona di `AULE_RESPONSABILI`, senza bisogno di iscrizione: l'elenco dei responsabili è unico, non per aula. Una correzione di solo oggetto, note, progetto o corso non rinvia l'avviso, e non parte nulla per le aule senza il flag o senza richiesta di autorizzazione. Dalla scheda della prenotazione si può inviare una mail di richiesta all'indirizzo `CONFIG.EMAIL_AUTORIZZAZIONE_AULE`, con aula, giorno, ore, richiedente, oggetto e progetto; la mail non parte se la prenotazione è già autorizzata, se l'aula non richiede autorizzazione, se è annullata o se i parametri di posta non sono configurati.
 
+**Diagramma: Stati di una prenotazione.** Il diagramma riassume lo stato di una prenotazione fra autorizzazione e annullamento (GESTY-AUL-003 e 011). Su un'aula senza richiesta di autorizzazione la prenotazione conta subito come autorizzata, senza data di autorizzazione. La cancellazione fisica è rifiutata.
+
+```mermaid
+stateDiagram-v2
+  state "Da autorizzare" as DaAutorizzare
+  state "Autorizzata, o senza richiesta" as Autorizzata
+  [*] --> DaAutorizzare: Aula che richiede autorizzazione
+  [*] --> Autorizzata: Aula senza richiesta
+  DaAutorizzare --> Autorizzata: Autorizza
+  DaAutorizzare --> Annullata: Annullamento
+  Autorizzata --> Annullata: Annullamento
+  Annullata --> DaAutorizzare: Revoca, con nuovo controllo
+  Annullata --> Autorizzata: Revoca, con nuovo controllo
+```
+
 ### Scenario: prenotazione di un'aula con autorizzazione
 - **Dato** un'aula con `RICHIEDE_AUTORIZZAZIONE = TRUE`
 - **Quando** si salva una prenotazione per una data futura
@@ -441,6 +484,28 @@ Dal calendario si possono copiare e incollare una prenotazione, tutte le prenota
 ## GESTY-AUL-015 Prenotazione per periodo
 Il comando "Prenotazione periodo" (barra del calendario) genera molte prenotazioni insieme per un'aula: si indicano aula (di norma quella selezionata, altrimenti la prima), oggetto, progetto e corso facoltativi, il periodo (di partenza quello visibile), i giorni della settimana da includere (lunedì-venerdì di partenza) e per ciascuno l'ora di inizio e di fine (di partenza 08:00-12:00). Verifiche prima di lanciare: aula, oggetto (salvo lo svuotamento), data inizio e fine, data inizio non dopo la fine, ora inizio minore dell'ora fine per ogni giorno scelto. Per ogni giorno scelto del periodo, prima si controlla che l'aula sia libera e poi si inserisce la prenotazione con richiedente l'utente collegato; il primo conflitto ferma l'intera generazione e nessun giorno resta inserito a metà, con il messaggio di GESTY-AUL-004; i giorni di chiusura della sede che non consentono prenotazioni (GESTY-AUL-007) non sono un conflitto: si saltano senza messaggio e si generano gli altri giorni. Con "Eliminazione prenotazioni" (svuotamento) non si inserisce nulla: si eliminano fisicamente le prenotazioni **attive** dell'aula **richieste dall'utente che lancia lo svuotamento** che si sovrappongono alle fasce dei giorni scelti, dopo la domanda "Si desidera eliminare le prenotazioni preesistenti?". Le prenotazioni di altre persone e quelle annullate (la traccia di chi aveva rinunciato) non si toccano, e per questo lo svuotamento non si ferma più alle regole di modifica delle prenotazioni altrui.
 
+**Diagramma: Generazione per periodo.** Il diagramma segue la generazione di molte prenotazioni insieme: il primo conflitto ferma tutto, i giorni di chiusura si saltano. Lo svuotamento del periodo, che non inserisce nulla, è descritto sopra.
+
+```mermaid
+---
+config:
+  flowchart:
+    htmlLabels: false
+    wrappingWidth: 220
+---
+flowchart TB
+  A["Prenotazione periodo: aula, periodo, giorni e orari"] --> B(["Dati validi?"])
+  B -->|No| E["Messaggio e nessuna generazione"]
+  B -->|Sì| LOOP
+  subgraph LOOP["Per ogni giorno scelto del periodo"]
+    D(["Sede chiusa, prenotazioni non consentite?"]) -->|Sì| S["Giorno saltato senza messaggio"]
+    D -->|No| F(["Aula libera?"])
+    F -->|No| X["Generazione interrotta: nessun giorno resta inserito"]
+    F -->|Sì| G["Inserisce la prenotazione, richiedente l'utente collegato"]
+  end
+  LOOP --> Z["Fine: prenotazioni di tutti i giorni inserite"]
+```
+
 ### Scenario: generazione settimanale
 - **Dato** l'aula A101, il periodo 02/11-27/11 e lunedì e mercoledì dalle 14:00 alle 17:00
 - **Quando** si lancia la generazione
@@ -550,7 +615,7 @@ La form Prenotazioni Aule ha inoltre un "Riepilogo occupazioni" con filtro per p
 ### Scenario: calendari con prenotazioni annullate e lezioni non svolte
 - **Dato** per A101 una prenotazione attiva, una annullata, una lezione svolta e una non svolta nello stesso giorno
 - **Quando** si mostra il Calendario Aule, il calendario delle prenotazioni o l'agenda del richiedente
-- **Allora** compaiono la prenotazione attiva e la lezione svolta (l'agenda mostra la prenotazione)
+- **Allora** compaiono la prenotazione attiva e la lezione svolta (l'agenda mostra la prenotazione; la regola di visibilità in agenda è in GESTY-AUL-017)
 - **E** la prenotazione annullata e la lezione non svolta non compaiono
 
 ### Scenario: elenco sovrapposizioni

@@ -27,6 +27,29 @@ Questa specifica descrive le regole che Gesty rispetta in tre funzioni che porta
 
 ## Importazione dell'orario da Untis
 
+Il diagramma segue una riga del file nell'elaborazione, dalla ricerca del progetto alla pulizia finale, con i requisiti che descrivono ogni passaggio. L'elaborazione di un file è tutto o niente (GESTY-IMP-014): un errore, come un'aula inagibile, annulla il file intero.
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420, "nodeSpacing": 30, "rankSpacing": 30, "padding": 8}}}%%
+flowchart TD
+  A["Riga del file Untis"] --> B{{"Classe collegata a un progetto?"}}
+  B -->|No| X1["Nessuna lezione: la voce resta da transcodificare e finisce nel riepilogo. IMP-004, IMP-007"]
+  B -->|Sì| C{{"Lezione del progetto già presente nella stessa fascia?"}}
+  C -->|No| N["Si crea la lezione"]
+  C -->|Sì| D{{"Registro firmato?"}}
+  D -->|Sì| X2["Lezione non toccata, la riga resta senza lezione collegata. IMP-010"]
+  D -->|No| E{{"Ore già rilevate e docente o incarico diversi dal file?"}}
+  E -->|Sì| F["Si aggiornano i dati, ma docente e incarico restano. IMP-011"]
+  E -->|No| G["Si riscrivono data, ora, durata, tipologia, materia, aula, docente e incarico. IMP-009"]
+  N --> H["Aula: tolta alle lezioni sovrapposte non firmate, poi controlli dell'aula. IMP-012"]
+  F --> H
+  G --> H
+  H --> I{{"Aula inagibile o occupata?"}}
+  I -->|Sì| X3["Si ferma l'elaborazione del file: nessuna riga è salvata"]
+  I -->|No| J["Lezione salvata"]
+  J --> K["A fine file: si cancellano le lezioni create da file più vecchi che questo non contiene più. IMP-013"]
+```
+
 ## GESTY-IMP-001 Un file Untis si importa una volta sola
 Un file si riconosce dal contenuto, non dal nome: se il suo contenuto è identico a quello di un file già importato, l'importazione si ferma con "File già importato: <id>". Il file si registra in una transazione propria, poi si elabora (GESTY-IMP-014): se l'elaborazione fallisce, il file resta registrato senza righe, e per riprovare si usa "Elabora" su quel file, perché importarlo di nuovo verrebbe rifiutato come doppione. Le righe vuote del file si ignorano. Importando più file insieme, un file che fallisce mostra il suo errore e l'importazione passa al successivo.
 
@@ -223,6 +246,31 @@ Nella Generazione Calendario le ore lezione da ripetere (inizio, fine, tipologia
 
 ## Importazione OmniaTime
 
+Il diagramma segue le timbrature di un dipendente nell'elaborazione, con i codici che una riga può prendere. Una riga con codice non genera presenze finché non si corregge. Le ore indicate a mano (GESTY-IMP-026) prevalgono su quelle rilevate e rendono di nuovo utilizzabile una riga con codice. Per chi ha l'orario a timbratura singola (GESTY-IMP-025) l'accoppiamento non conta: le righe del giorno, anche quelle con i codici `E`, `U`, `C` o `N`, vengono rifatte dall'orario di lavoro e perdono il codice; il diagramma lo mostra come ramo a parte.
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420, "nodeSpacing": 30, "rankSpacing": 30, "padding": 8}}}%%
+flowchart TD
+  A["Riga di timbratura"] --> B["Ora arrotondata alla mezz'ora. IMP-021"]
+  B --> C{{"Badge di un dipendente valido alla data?"}}
+  C -->|No| CB["Codice B: Badge non trovato"]
+  C -->|Sì| TS{{"Orario a timbratura singola? IMP-025"}}
+  TS -->|Sì| TSA["Righe del giorno rifatte dall'orario di lavoro, codici E, U, C e N tolti"]
+  TSA --> H
+  TS -->|No| D["Accoppiamento di entrata e uscita nello stesso giorno. IMP-023"]
+  D --> E{{"La riga ha la sua coppia?"}}
+  E -->|"Uscita senza entrata prima"| CE["Codice E"]
+  E -->|"Due entrate di fila: la prima"| CU["Codice U"]
+  E -->|"Entrata senza uscita a fine giornata"| CC["Codice C"]
+  E -->|Sì| F["Normalizzazione sull'orario di lavoro. IMP-024"]
+  F --> G{{"Scarto oltre 60 minuti dall'orario rilevato?"}}
+  G -->|Sì| CN["Codice N: Errore normalizzazione Orario"]
+  G -->|No| H["Creazione della presenza di tipo Badge. IMP-027"]
+  H --> I{{"La presenza si crea?"}}
+  I -->|No| CS["Codice S: Sovrapposizione presenze personale"]
+  I -->|Sì| J["Presenza collegata alle ore rilevate del giorno. IMP-028"]
+```
+
 ## GESTY-IMP-020 File OmniaTime: tipo e unicità
 Un file OmniaTime è di timbrature o di precaricamenti: il tipo si riconosce dal contenuto (un file con il punto e virgola è di precaricamenti). Come per Untis, un file con contenuto identico a uno già importato si rifiuta con "File già importato: <id>"; il contenuto "Nessun oggetto trovato" vale come file vuoto. Importazione ed elaborazione stanno in un'unica transazione: un errore annulla anche la registrazione del file. Importando più file, il primo errore ferma i successivi.
 
@@ -253,7 +301,7 @@ Ogni riga di un file di precaricamenti porta badge, data (`AAAAMMGG`), tipo, ent
 - **Allora** l'importazione si ferma con "Tipo Precaricamento non gestito" e il file non resta registrato
 
 ## GESTY-IMP-023 Accoppiamento di entrata e uscita
-Per ogni dipendente e giorno le timbrature si leggono in ordine di ora (a parità d'ora prima l'uscita) e si accoppiano un'entrata con l'uscita che la segue. Una coppia valida dà l'orario rilevato a entrambe le righe. Le timbrature che non si accoppiano prendono un codice e non generano presenze: un'uscita senza entrata prima `E` (Entrata precedente non trovata); due entrate di fila, la prima `U` (Uscita precedente non trovata); un'entrata senza uscita in fondo alla giornata `C` (Uscita collegata non trovata). Una coppia in cui, dopo l'arrotondamento, l'uscita non segue l'entrata resta senza orario rilevato e senza codice (DIV-IMP-15).
+Per ogni dipendente e giorno le timbrature si leggono in ordine di ora (a parità d'ora prima l'uscita) e si accoppiano un'entrata con l'uscita che la segue. Una coppia valida dà l'orario rilevato a entrambe le righe. Le timbrature che non si accoppiano prendono un codice e non generano presenze, tranne per i dipendenti a timbratura singola, per i quali una sola timbratura al giorno è la regola e il codice si toglie (GESTY-IMP-025): un'uscita senza entrata prima `E` (Entrata precedente non trovata); due entrate di fila, la prima `U` (Uscita precedente non trovata); un'entrata senza uscita in fondo alla giornata `C` (Uscita collegata non trovata). Una coppia in cui, dopo l'arrotondamento, l'uscita non segue l'entrata resta senza orario rilevato e senza codice (DIV-IMP-15).
 
 ### Scenario: entrata dimenticata
 - **Dato** per un dipendente il 12/10 le timbrature E 08:30, U 12:30, U 17:30
@@ -274,7 +322,7 @@ L'orario rilevato si riporta all'orario di lavoro del dipendente valido alla dat
 - **Allora** la coppia prende il codice `N` e non genera la presenza
 
 ## GESTY-IMP-025 Timbratura singola
-Per i dipendenti con l'orario a timbratura singola (`PERSONALE_ORARIO.TIMBRATURA_SINGOLA`) basta una timbratura al giorno: la riga diventa l'entrata della prima fascia dell'orario del giorno e Gesty aggiunge le righe che mancano (uscita della prima fascia, entrata e uscita della seconda), con gli orari dell'orario. Un giorno con la sola seconda fascia usa quella. Rielaborando il file, le righe aggiunte si cancellano e si ricreano, e il risultato non cambia (ticket 290). La domenica usa l'orario della domenica (prima del ticket 290 usava la fine del lunedì).
+Per i dipendenti con l'orario a timbratura singola (`PERSONALE_ORARIO.TIMBRATURA_SINGOLA`) basta una timbratura al giorno: la riga diventa l'entrata della prima fascia dell'orario del giorno e Gesty aggiunge le righe che mancano (uscita della prima fascia, entrata e uscita della seconda), con gli orari dell'orario. Un giorno con la sola seconda fascia usa quella. Il passaggio avviene dopo l'accoppiamento (GESTY-IMP-023) e la normalizzazione (GESTY-IMP-024) e le sostituisce per quel dipendente: una timbratura singola resta, per l'accoppiamento, un'entrata senza uscita (codice `C`), ma il codice viene tolto e la riga prende gli orari dell'orario di lavoro, non quelli della timbratura. Lo stesso vale per tutte le righe del giorno, anche quelle con i codici `E`, `U` o `N`. Il codice `B` resta, perché senza dipendente non c'è un orario da applicare. Un giorno senza fasce nell'orario (per esempio un giorno non lavorativo) non cambia: le righe restano come rilevate, con il loro codice. Rielaborando il file, le righe aggiunte si cancellano e si ricreano, e il risultato non cambia (ticket 290). La domenica usa l'orario della domenica (prima del ticket 290 usava la fine del lunedì).
 
 ### Scenario: dipendente a timbratura singola
 - **Dato** una dipendente con timbratura singola e orario del martedì 09:30-13:00 e 14:00-17:30

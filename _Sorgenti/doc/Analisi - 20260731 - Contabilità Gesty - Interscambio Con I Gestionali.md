@@ -3,7 +3,21 @@ data: 2026-07-31
 categoria: Progetti
 status: Review
 sessione: "Contabilità in Gesty: confronto con JForma"
+titolo: "Contabilità in Gesty — Core contabile e interscambio con i gestionali del cliente"
+destinatario: tecnico
+header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
+footer: "| www.zebro.it/gesty"
+colore_pagina: "#699E38"
+colore_titoli: "#699E38"
+carattere: "Calibri"
+carattere_titoli: "Calibri Light"
 ---
+
+<!-- header -->
+**Gesty** — SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA.
+
+---
+<!-- /header -->
 
 # Contabilità in Gesty — Core contabile e interscambio con i gestionali del cliente
 
@@ -123,38 +137,28 @@ Per ogni cliente si decide quale canale porta quale flusso. Serve a evitare la d
 
 ### 5.3 Flusso
 
+Il disegno mostra i tre blocchi e i dati che passano fra l'uno e l'altro: da Gesty escono fatture, prima nota e incassi; dal gestionale tornano conti, causali, anagrafiche, passivo ed esiti.
+
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph GESTY [Gesty]
-        A[Progetti, corsi, servizi] --> B[Documenti contabili]
-        B --> C[Registrazioni in partita doppia]
-        B --> D[Scadenze e incassi]
-        C --> E[Registri IVA e saldi]
+        direction LR
+        A[Progetti, corsi, servizi] --> B[Documenti contabili, scadenze e incassi]
+        B --> C[Registrazioni in partita doppia, registri IVA e saldi]
         C --> F[COAN: costi e ricavi di progetto]
         G[Mappature: conti, causali, aliquote] --> C
     end
     subgraph SCAMBIO [Strato di interscambio]
-        H[Motore dei tracciati]
-        I[Ponte per fornitore]
-        L[Lotti, esiti, riconciliazione]
+        direction LR
+        H[Motore dei tracciati] --> I[Ponte per fornitore]
+        I --> L[Lotti, esiti, riconciliazione]
     end
     subgraph ERP [Gestionale del cliente]
-        M[Zucchetti Ad Hoc / Onda]
-        N[TeamSystem]
-        O[Passepartout, Wolters Kluwer, altri]
+        direction LR
+        M[Zucchetti Ad Hoc / Onda] ~~~ N[TeamSystem] ~~~ O[Passepartout, Wolters Kluwer, altri]
     end
-    B -- XML FatturaPA --> I
-    C -- prima nota --> H
-    D -- incassi --> H
-    H --> I
-    I --> M
-    I --> N
-    I --> O
-    M -- conti, causali, anagrafiche, passivo --> L
-    N -- idem --> L
-    O -- idem --> L
-    L --> G
-    L --> D
+    GESTY <-->|"va: XML FatturaPA, prima nota, incassi. Torna: mappature, scadenze chiuse"| SCAMBIO
+    SCAMBIO <-->|"va: file o collegamento diretto. Torna: conti, causali, anagrafiche, passivo, esiti"| ERP
 ```
 
 ---
@@ -163,16 +167,16 @@ flowchart LR
 
 | Tabella | Contenuto |
 |---|---|
-| `CONTABILITA_INTERSCAMBIO_FORNITORI` | Catalogo dei gestionali riconosciuti, con il gradino massimo supportato |
-| `CONTABILITA_INTERSCAMBIO_CONFIGURAZIONI` | Configurazione per ente: fornitore, canale attivo per ogni flusso, cartella o indirizzo del servizio, credenziali, codice ditta sul gestionale |
-| `CONTABILITA_INTERSCAMBIO_TRACCIATI` | Definizione del tracciato: tipo (posizionale, delimitato, DBF, XML), separatore, codifica, terminatore di riga, intestazione |
-| `CONTABILITA_INTERSCAMBIO_TRACCIATI_RIGHE` | Tipi di riga del tracciato (testata, movimento, IVA, coda) con la condizione che le genera |
-| `CONTABILITA_INTERSCAMBIO_TRACCIATI_CAMPI` | Campo per campo: posizione, lunghezza, allineamento, riempimento, formato di data e numero, sorgente del valore o valore fisso |
-| `CONTABILITA_INTERSCAMBIO_MAPPATURE` | Corrispondenze: conto interno → conto esterno, causale, aliquota IVA, modalità di pagamento, sezionale, centro di costo, codice ditta |
-| `CONTABILITA_INTERSCAMBIO_LOTTI` | Elaborazione: direzione, flusso, periodo, stato, file prodotto o letto, conteggi, esito |
-| `CONTABILITA_INTERSCAMBIO_LOTTI_RIGHE` | Una riga per oggetto trattato: riferimento interno, riferimento esterno restituito, esito, messaggio di errore |
+| `COGE_INTERSCAMBIO_FORNITORI` | Catalogo dei gestionali riconosciuti, con il gradino massimo supportato |
+| `COGE_INTERSCAMBIO_CONFIGURAZIONE` | Configurazione per ente: fornitore, canale attivo per ogni flusso, cartella o indirizzo del servizio, credenziali, codice ditta sul gestionale |
+| `COGE_INTERSCAMBIO_TRACCIATI` | Definizione del tracciato: tipo (posizionale, delimitato, DBF, XML), separatore, codifica, terminatore di riga, intestazione |
+| `COGE_INTERSCAMBIO_TRACCIATI_RIGHE` | Tipi di riga del tracciato (testata, movimento, IVA, coda) con la condizione che le genera |
+| `COGE_INTERSCAMBIO_TRACCIATI_CAMPI` | Campo per campo: posizione, lunghezza, allineamento, riempimento, formato di data e numero, sorgente del valore o valore fisso |
+| `COGE_INTERSCAMBIO_MAPPATURE` | Corrispondenze: conto interno → conto esterno, causale, aliquota IVA, modalità di pagamento, sezionale, centro di costo, codice ditta |
+| `COGE_INTERSCAMBIO_LOTTI` | Elaborazione: direzione, flusso, periodo, stato, file prodotto o letto, conteggi, esito |
+| `COGE_INTERSCAMBIO_LOTTI_RIGHE` | Una riga per oggetto trattato: riferimento interno, riferimento esterno restituito, esito, messaggio di errore |
 
-Su `DOCUMENTI_CONTABILI`, sulle registrazioni e sulle anagrafiche coinvolte serve la coppia `ID_FORNITORE_INTERSCAMBIO` + `RIFERIMENTO_ESTERNO`, con l'indice unico che la protegge: è ciò che rende l'operazione ripetibile senza duplicare nulla e permette di ritrovare il documento nel gestionale del cliente.
+Su `COGE_DOCUMENTI`, sulle registrazioni e sulle anagrafiche coinvolte serve la coppia `ID_FORNITORE_INTERSCAMBIO` + `RIFERIMENTO_ESTERNO`, con l'indice unico che la protegge: è ciò che rende l'operazione ripetibile senza duplicare nulla e permette di ritrovare il documento nel gestionale del cliente.
 
 ### 6.1 Matrice degli stati del lotto
 
@@ -183,6 +187,22 @@ Su `DOCUMENTI_CONTABILI`, sulle registrazioni e sulle anagrafiche coinvolte serv
 | `INV` | Consegnato | File inviato o preso in carico dal gestionale | `CHI`, `ERR` | Da qui gli oggetti sono marcati come trasferiti |
 | `CHI` | Chiuso | Esito positivo confermato | — | Stato finale: gli oggetti non rientrano in un lotto successivo |
 | `ERR` | In errore | Scarto totale o parziale | `APE` | Le righe scartate tornano disponibili, quelle accettate no |
+
+Il ciclo di vita del lotto, con i passaggi ammessi dalla matrice:
+
+```mermaid
+stateDiagram-v2
+  state "In errore" as InErrore
+  [*] --> Aperto
+  Aperto --> Prodotto: file generato o letto
+  Aperto --> [*]: eliminazione
+  Prodotto --> Consegnato: file inviato
+  Prodotto --> InErrore: scarto
+  Consegnato --> Chiuso: esito positivo
+  Consegnato --> InErrore: scarto
+  InErrore --> Aperto: righe scartate di nuovo disponibili
+  Chiuso --> [*]
+```
 
 La regola che evita i danni: **un oggetto trasferito e confermato non viene mai riesportato.** Se cambia, si trasferisce una rettifica, esattamente come per le note di credito.
 
@@ -262,3 +282,9 @@ Rilascio consigliato: fasi 1-5 su **un solo cliente pilota**, scelto per il gest
 - Documenti collegati: `Analisi - 20260731 - Contabilità Gesty - Sommario.md` e `Analisi - 20260731 - Contabilità Gesty - Dettaglio.md` nella stessa cartella.
 - Sorgenti e database: `D:\AI\SRC\WT` (oggetti `COGE_*`, `AZ_SOTTOCONTI_*`, `CG_EP_FATTURATO_PER_CONTAB_*`), database `GESTY` letto il 2026-07-31.
 - [Onda, gestionale Zucchetti](https://www.zucchetti.it/website/cms/prodotto/8075-onda.html) · [Zucchetti Ad Hoc, importazione dati da file ASCII e DBF](http://ftp2.uesse.com/Ad_hoc_Windows/Manuali/Import%20dati.pdf) · [TeamSystem, interfaccia applicativa per l'integrazione dei gestionali](https://www.teamsystem.com/store/ts-digital-invoice/funzionalita/api/) · [TeamSystem, importazione prima nota da file esterno](https://optlyx.com/guida-ai-teamsystem-automazione-contabile) · [Passepartout Mexal, importazione delle fatture elettroniche con generazione della registrazione](https://prova-edupass.passweb.it/manuali/pillole/archivio-pillole-mexal/dettaglio-pillola-mexal?a=import-fatture-elettroniche-ricevute/funzioni-di-import-fatture) · [Wolters Kluwer B.Point, note di rilascio](https://www.osra.com/osraclub/documenti/bpointsp/d/nru226040.pdf)
+
+<!-- footer -->
+---
+
+[www.zebro.it/gesty](https://www.zebro.it/gesty)
+<!-- /footer -->

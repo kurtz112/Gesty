@@ -3,7 +3,21 @@ data: 2026-07-31
 categoria: Progetti
 status: Review
 sessione: "Contabilità in Gesty: confronto con JForma"
+titolo: "Contabilità in Gesty — Sommario"
+destinatario: tecnico
+header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
+footer: "| www.zebro.it/gesty"
+colore_pagina: "#699E38"
+colore_titoli: "#699E38"
+carattere: "Calibri"
+carattere_titoli: "Calibri Light"
 ---
+
+<!-- header -->
+**Gesty** — SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA.
+
+---
+<!-- /header -->
 
 # Contabilità in Gesty — Sommario
 
@@ -47,7 +61,7 @@ sessione: "Contabilità in Gesty: confronto con JForma"
 | `Schema_del_file_xml_FatturaPA_versione_121a.pas`, `DatiFatturav20.pas` | Generazione del file XML | 🟢 Alto: unit già indipendenti dall'applicazione |
 | `dmFPA_WebService` | Dialogo con l'intermediario (accesso, invio, monitoraggio, notifiche, esibizione a norma) | 🟢 Alto: si riscrive come ponte con la stessa interfaccia |
 | `DOCUMENTI`, `DOC_CORPO`, `DOC_IVA`, `DOC_SCADENZE`, `DOC_RICEVUTE` | Modello testata/righe/IVA/scadenze/incassi | 🟡 Medio: il modello è valido, i campi sono specifici della tassa rifiuti |
-| `COGE_*` (piano dei conti a 4 livelli, registrazioni, movimenti dare/avere, saldi, causali, 29 procedure) | Contabilità generale completa | 🟢 Alto: **è l'ossatura del nucleo contabile**. In Gesty i nomi vanno per esteso (`CONTABILITA_REGISTRAZIONI` e simili), non con l'abbreviazione `COGE_` |
+| `COGE_*` (piano dei conti a 4 livelli, registrazioni, movimenti dare/avere, saldi, causali, 29 procedure) | Contabilità generale completa | 🟢 Alto: **è l'ossatura del nucleo contabile**. In Gesty le tabelle sono nuove e portano comunque il prefisso `COGE_` (`COGE_REGISTRAZIONI` e simili), scelto dall'utente; le strutture di WT si riprendono solo come concetto |
 | `AZ_SOTTOCONTI_*`, `CG_EP_FATTURATO_PER_CONTAB_*` | Mappatura oggetti applicativi → sottoconti ed esportazione del fatturato | 🟡 Medio: modello valido per le mappature dell'interscambio |
 
 ---
@@ -77,7 +91,7 @@ Le stime sono indicative e non comprendono analisi funzionale con il cliente, co
 | Nucleo contabile in Gesty | **Sì, nella forma ridotta:** piano dei conti, causali, prima nota, registri IVA, saldi. Fuori restano liquidazioni, dichiarativi, cespiti e bilancio |
 | Collegamento con il gestionale del cliente | Strato di interscambio a tre gradini: file XML FatturaPA (universale), tracciato configurabile (copre quasi tutti), connettore nativo solo dove serve |
 | Tracciati di scambio | Definiti come **dato in tabella**, non come codice: un cliente nuovo si serve con una configurazione, non con un rilascio |
-| Modello dei documenti | Registro unico `DOCUMENTI_CONTABILI` con tipo registro attivo/passivo, non tabelle separate per tipo documento |
+| Modello dei documenti | Registro unico `COGE_DOCUMENTI` con tipo registro attivo/passivo, non tabelle separate per tipo documento |
 | Fattura elettronica | Riuso del percorso WT (tracciato, XML, ponte con l'intermediario), con il fornitore scelto dal cliente |
 | Allegati e conservazione | Sul sistema documentale `OBJ_FILES` già progettato, non su una gestione file dedicata |
 | Quote allievi | Il pattuito diventa un piano rate sull'iscrizione; `STUDENTI_PAGAMENTI` diventa l'incasso di una scadenza |
@@ -109,3 +123,9 @@ Le stime sono indicative e non comprendono analisi funzionale con il cliente, co
 - Database `GESTY` letto il 2026-07-31 (ultimo pagamento registrato: 2026-07-27).
 - Sorgenti `D:\AI\SRC\Gesty` e `D:\AI\SRC\WT`.
 - [Caratteristiche Jforma](https://www.jforma.it/caratteristiche/), [Moduli aggiuntivi](https://www.jforma.it/moduli-aggiuntivi/), [Fatturazione](https://www.jforma.it/fatturazione/), [Prezzi](https://www.jforma.it/prezzi/), [Rendiconto di corso](https://documentazione.jforma.it/docs/rendiconto-di-corso/), [Gestione rate e pagamenti](https://documentazione.jforma.it/docs/gestione-rate-e-pagamenti/), [Fatturazione automatica](https://documentazione.jforma.it/docs/fatturazione-automatica/).
+
+<!-- footer -->
+---
+
+[www.zebro.it/gesty](https://www.zebro.it/gesty)
+<!-- /footer -->

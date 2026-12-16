@@ -25,6 +25,30 @@ Questa specifica descrive le regole che Gesty rispetta quando si chiede di attiv
 
 **Origine.** Ricavata il 2026-10-30 dal codice del database master (fotografia dei metadati del 2026-10-30), dai sorgenti in `SRC` e dal dizionario `GESTY.LZ` dello stesso giorno, con i conteggi letti sul database CAPAC (fotografia del 2026-10-24) e le preanalisi dei ticket 39, 107, 132, 223, 236. Ogni regola è stata riletta sul codice; dove la fonte è solo un ticket, il requisito lo dice. Aggiornata il 2026-12-08 con le correzioni già in produzione: rilascio `OUT/20261117-richieste-attivazione-difetti-netti/001` (DIV-ATT-3 e DIV-ATT-4 corrette, DIV-ATT-6 ridotta; GESTY-ATT-006 e 008) e rilascio `OUT/20261122-collaudo-capac-dati-ticket-341/002` (data di fine validità degli allegati, ticket 341; GESTY-ATT-008).
 
+## Percorso nella procedura guidata
+
+Il diagramma riassume i controlli della procedura guidata "Nuova Richiesta Attivazione", dalla prima pagina al pulsante Fine, con i requisiti che li descrivono. Annullando la procedura non resta nulla, nemmeno gli allegati, perché tutto si conferma solo con Fine (GESTY-ATT-008).
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420, "nodeSpacing": 30, "rankSpacing": 30, "padding": 8}}}%%
+flowchart TD
+  A["Prima pagina: richiedente ed esigenza"] --> B{{"Entrambi compilati? ATT-004"}}
+  B -->|No| X1["Non si va avanti"]
+  B -->|Sì| C{{"Codice fiscale e partita IVA validi per il tipo di richiesta? ATT-005"}}
+  C -->|No| X2["Si resta sulla prima pagina con il messaggio"]
+  C -->|Sì| D{{"Persona o azienda già in anagrafica? ATT-005"}}
+  D -->|Sì| X3["Non si attiva: già presente"]
+  D -->|No| E{{"Richiesta già esistente per lo stesso codice fiscale o partita IVA? ATT-006"}}
+  E -->|Sì| F["Si riapre quella richiesta e la si riporta a Inserita"]
+  E -->|No| G["Nasce una richiesta nuova"]
+  F --> H["Pagine successive: dati richiesti, in parte ricavati dal codice fiscale. ATT-007"]
+  G --> H
+  H --> I{{"Fine: allegati richiesti presenti, con tipo e data di scadenza dove serve? ATT-008"}}
+  I -->|No| J["Elenco dei Mancano i seguenti allegati: la procedura resta aperta"]
+  J --> H
+  I -->|Sì| K["Richiesta salvata in stato Inserita"]
+```
+
 ## GESTY-ATT-001 Chi vede le richieste
 Un utente vede le richieste di cui è il richiedente (la risorsa collegata al suo utente) e, se ha almeno una delle autorizzazioni `RichiesteAttivazione.Inserimento`, `RichiesteAttivazione.Valutazione`, `RichiesteAttivazione.Approvazione`, vede tutte le richieste. Il filtro sta nella vista, quindi vale per ogni elenco, per la procedura guidata e per le stampe che la usano.
 
@@ -56,13 +80,36 @@ Una richiesta passa per questi stati (`STATO_RICHIESTA`):
 
 | Codice | Stato | Come ci si arriva | Elenco in cui compare |
 |---|---|---|---|
-| `I` | Inserita | inserimento o reinserimento dalla procedura guidata | Da validare |
+| `I` | Inserita | inserimento o reinserimento dalla procedura guidata: il reinserimento riporta a `I` la richiesta esistente con lo stesso codice fiscale o partita IVA, qualunque sia il suo stato (`V`, `N`, `A` non ancora generata, `R`) | Da validare |
 | `V` | Validata | convalida | Da approvare |
 | `N` | Non valida | dichiarata non valida in convalida | Elenco generale |
 | `A` | Approvata | approvazione | Da generare finché la risorsa non esiste, poi elenco generale |
 | `R` | Respinta | respingimento in approvazione | Elenco generale |
 
 Una richiesta approvata non si convalida né si approva di nuovo ("La richiesta attivazione risulta già approvata."). La risorsa si genera solo da una richiesta approvata e una volta sola ("La richiesta attivazione non risulta approvata.", "La risorsa risulta già generata."). L'ordine Inserita → Validata → Approvata lo impongono gli elenchi, non le procedure (DIV-ATT-11).
+
+L'unico passaggio all'indietro è il reinserimento (GESTY-ATT-006): la procedura guidata riapre la richiesta già esistente per lo stesso codice fiscale o la stessa partita IVA e la riporta a `I`, senza guardare lo stato di partenza. Vale quindi per `N` e `R`, che sono stati chiusi, ma anche per `V` e per `A` finché la risorsa non è generata; dopo la generazione il controllo di GESTY-ATT-005 lo impedisce, perché la persona è già nel personale. Che il reinserimento da `V` e da `A` sia voluto o solo non impedito è in DIV-ATT-1.
+
+Il diagramma mostra gli stati e i passaggi ammessi dagli elenchi, più il reinserimento. La generazione della risorsa non è uno stato: la richiesta resta `A` e porta il collegamento alla risorsa (GESTY-ATT-013).
+
+```mermaid
+stateDiagram-v2
+  state "I - Inserita" as I
+  state "V - Validata" as V
+  state "N - Non valida" as N
+  state "A - Approvata" as A
+  state "R - Respinta" as R
+  [*] --> I: inserimento dalla procedura guidata
+  I --> V: convalida
+  I --> N: dichiarata non valida
+  V --> A: approvazione
+  V --> R: respingimento
+  N --> I: reinserimento, stesso codice fiscale
+  R --> I: reinserimento, stesso codice fiscale
+  V --> I: reinserimento, stesso codice fiscale
+  A --> I: reinserimento, se la risorsa non è ancora generata
+  A --> [*]: generazione della risorsa
+```
 
 ### Scenario: seconda generazione
 - **Dato** una richiesta approvata da cui la risorsa è già stata generata
