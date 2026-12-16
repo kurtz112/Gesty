@@ -2,7 +2,7 @@
 area: Trasmissione a SIUF
 progetto: Gesty
 aggiornato: 2026-12-16
-rilascio: Ticket_Gesty/401 - [Gesty.exe - slamanna] Le presenze di questo periodo sono gi/001
+rilascio: Ticket_Gesty/401 - [Gesty.exe - slamanna] Le presenze di questo periodo sono gi/002
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -274,7 +274,7 @@ Gesty aspetta la risposta di ogni blocco fino a tre minuti (ticket 377). Scaduto
 - **Allora** il messaggio di interruzione aveva già suggerito di attendere qualche minuto e di controllare il portale; SIUF rifiuta il nuovo invio, il registro lo classifica "Importazione In Corso" con la sezione 196355, e il riepilogo spiega di riprovare fra qualche minuto e di segnalare all'assistenza SIUF un blocco che dura più di un'ora
 
 ## GESTY-SIU-014 Registro degli invii
-Ogni blocco tentato lascia una riga in `SIUF_COOPERAZIONE_APPLICATIVA_INVII`: momento, ente, utente, sezione, periodo, numero di studenti, codici di tipologia contenuti (`TIPOLOGIE_INVIATE`, ticket 251), elenco di studenti, giorni e tipologie contenuti (ticket 401), esito, stato HTTP, tipo di errore e messaggio. Anche un blocco fermato dal controllo preventivo è registrato, con esito negativo e tipo "Validation Error". Il tracciato spedito e la risposta di SIUF si conservano come allegati dell'invio. Il tipo di errore è ricavato dal testo della risposta di SIUF (utente inesistente, intervallo troppo ampio, sezione inesistente, studente non censito o non nella lezione, docente non del corso o non nella lezione, lezione non trovata, data fuori intervallo, minuti non corrispondenti, assenze giustificate, importazione già in corso sulla sezione: ticket 377); un testo non riconosciuto è "Altro". A fine invio compare il riepilogo per blocco, con esito, messaggio e percorso dei due file, su più righe.
+Ogni blocco tentato lascia una riga in `SIUF_COOPERAZIONE_APPLICATIVA_INVII`: momento, ente, utente, sezione, periodo, numero di studenti, codici di tipologia contenuti (`TIPOLOGIE_INVIATE`, ticket 251), elenco di studenti, giorni e tipologie contenuti (ticket 401), esito, stato HTTP, tipo di errore e messaggio. Anche un blocco fermato dal controllo preventivo è registrato, con esito negativo e tipo "Validation Error". Il tracciato spedito e la risposta di SIUF si conservano come allegati dell'invio. Il tipo di errore è ricavato dal testo della risposta di SIUF (utente inesistente, intervallo troppo ampio, sezione inesistente, studente non censito o non nella lezione, docente non del corso o non nella lezione, lezione non trovata, data fuori intervallo, minuti non corrispondenti, assenze giustificate, importazione già in corso sulla sezione: ticket 377); un testo non riconosciuto è "Altro". A fine invio compare il riepilogo per blocco, con esito, messaggio e percorso dei due file, su più righe. In GRS, sotto ogni riga di "Esiti Invio Flussi", la linguetta "Studenti trasmessi" mostra in sola lettura studente, codice fiscale, giorno e tipologia dell'elenco registrato con l'invio (ticket 401); un invio fallito può avere l'elenco senza che le sue presenze risultino trasmesse.
 
 ### Scenario: blocco rifiutato prima di partire
 - **Dato** un blocco con una tipologia non mappata
