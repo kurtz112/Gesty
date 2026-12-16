@@ -226,6 +226,17 @@ inherited FormValutazioniRisorse: TFormValutazioniRisorse
       Summary.FooterSummaryItems = <>
       Summary.GroupFooterSummaryItems = <>
     end
+    object treeColSettoreAziendale: TcxTreeListColumn
+      RepositoryItem = cxEditRepositoryNominativo
+      Visible = False
+      Caption.Text = 'Settore'
+      Width = 100
+      Position.ColIndex = 12
+      Position.RowIndex = 0
+      Position.BandIndex = 0
+      Summary.FooterSummaryItems = <>
+      Summary.GroupFooterSummaryItems = <>
+    end
   end
   inherited dxBarManager: TdxBarManager
     PixelsPerInch = 96

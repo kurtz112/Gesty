@@ -17,6 +17,7 @@ type
     FDataValutazione: TDate;
     FValutazione: string;
     FDescValutazione: string;
+    FBloccaIncarichi: boolean;
   public
     constructor Create(Collection: TCollection); override;
     procedure LoadFromDataSet(DataSet: TDataSet);
@@ -26,6 +27,7 @@ type
     property DataValutazione: TDate read FDataValutazione;
     property Valutazione: string read FValutazione;
     property DescValutazione: string read FDescValutazione;
+    property BloccaIncarichi: boolean read FBloccaIncarichi;
   end;
 
   TValutazioni = class(TzGenericCollection<TValutazione>)
@@ -49,11 +51,15 @@ type
     FDataDisattivazione: TDate;
     FNominativo: string;
     FValutazioni: TValutazioni;
+    FCodiceSettoreAziendale: string;
+    FSettoreAziendale: string;
+    FUltimaValutazione: TValutazione;
   public
     constructor Create(Collection: TCollection); override;
     destructor Destroy; override;
 
     procedure LoadFromDataSet(DataSet: TDataSet);
+    procedure AggiungiValutazione(DataSet: TDataSet; out Valutazione: TValutazione);
   published
     property IdRisorsa: integer read FIdRisorsa;
     property TipoRisorsa: TTipoRisorsa read FTipoRisorsa;
@@ -69,12 +75,15 @@ type
     property StatoRisorsa: TStatoRisorsa read FStatoRisorsa;
     property DescStatoRisorsa: string read FDescStatoRisorsa;
     property Valutazioni: TValutazioni read FValutazioni;
+    // Mantis #360 - 2026-12-16: settore che ha dato le valutazioni della riga (vuoto = senza settore)
+    property CodiceSettoreAziendale: string read FCodiceSettoreAziendale;
+    property SettoreAziendale: string read FSettoreAziendale;
   end;
 
   TRisorse = class(TzGenericCollection<TRisorsa>)
   public
     constructor Create;
-    function Get(Const IdRisorsa: integer): TRisorsa;
+    function Get(Const IdRisorsa: integer; const CodiceSettoreAziendale: string): TRisorsa;
   end;
 
   TElencoValutazioni = class
@@ -82,6 +91,7 @@ type
     FAnnoMin: integer;
     FAnnoMax: integer;
     FRisorse: TRisorse;
+    FConSettore: boolean;
     function GetNumeroAnnualita: integer;
   public
     constructor Create;
@@ -92,6 +102,8 @@ type
     property AnnoMax: integer read FAnnoMax;
     property NumeroAnnualita: integer read GetNumeroAnnualita;
     property Risorse: TRisorse read FRisorse;
+    // vero se almeno una valutazione ha il settore (Codebri): solo allora la form mostra la colonna
+    property ConSettore: boolean read FConSettore;
   end;
 
 implementation
@@ -106,6 +118,7 @@ begin
   FDataValutazione := 0;
   FValutazione := '';
   FDescValutazione := '';
+  FBloccaIncarichi := false;
 end;
 
 procedure TValutazione.LoadFromDataSet(DataSet: TDataSet);
@@ -115,6 +128,7 @@ begin
   FDataValutazione := DataSet.FieldByName('DATA_VALUTAZIONE').asDateTime;
   FValutazione := DataSet.FieldByName('VALUTAZIONE').asString;
   FDescValutazione := DataSet.FieldByName('DESC_VALUTAZIONE').asString;
+  FBloccaIncarichi := DataSet.FieldByName('BLOCCA_INCARICHI').asBoolean;
 end;
 
 { TValutazioni }
@@ -143,6 +157,9 @@ begin
   FStatoRisorsa := srAttiva;
   FDescStatoRisorsa := '';
   FValutazioni := TValutazioni.Create;
+  FCodiceSettoreAziendale := '';
+  FSettoreAziendale := '';
+  FUltimaValutazione := nil;
 end;
 
 destructor TRisorsa.Destroy;
@@ -163,9 +180,29 @@ begin
   FDataFineValiditaInquadramento := DataSet.FieldByName('DATA_FINE_VALIDITA_INQUADRAMENT').asDateTime;
   FTipoInquadramento := DataSet.FieldByName('TIPO_INQUADRAMENTO').asString;
   FTipoContratto.asString := DataSet.FieldByName('TIPO_CONTRATTO').asString;
-  FBloccaIncarichi := DataSet.FieldByName('BLOCCA_INCARICHI').asBoolean;
+  // Mantis #360 - 2026-12-16: il blocco non si legge piu' dalla prima riga (la prima valutazione):
+  // lo decide l'ultima valutazione della riga, in AggiungiValutazione
+  FBloccaIncarichi := false;
+  FCodiceSettoreAziendale := DataSet.FieldByName('CODICE_SETTORE_AZIENDALE').asString;
+  FSettoreAziendale := DataSet.FieldByName('SETTORE_AZIENDALE').asString;
   FStatoRisorsa.asString := DataSet.FieldByName('STATO_RISORSA').asString;
   FDescStatoRisorsa := DataSet.FieldByName('DESC_STATO_RISORSA').asString;
+end;
+
+procedure TRisorsa.AggiungiValutazione(DataSet: TDataSet; out Valutazione: TValutazione);
+begin
+  Valutazione := Valutazioni.Add;
+  Valutazione.LoadFromDataSet(DataSet);
+
+  // Mantis #360 - 2026-12-16: vale la valutazione piu' recente della riga; a parita' di data
+  // quella registrata per ultima, come in RISORSE_GET_VALUTAZIONE
+  if (not Assigned(FUltimaValutazione)) or
+     (Valutazione.DataValutazione > FUltimaValutazione.DataValutazione) or
+     ((Valutazione.DataValutazione = FUltimaValutazione.DataValutazione) and (Valutazione.IdValutazione > FUltimaValutazione.IdValutazione)) then
+  begin
+    FUltimaValutazione := Valutazione;
+    FBloccaIncarichi := Valutazione.BloccaIncarichi;
+  end;
 end;
 
 constructor TRisorse.Create;
@@ -173,10 +210,11 @@ begin
   inherited Create(TRisorsa);
 end;
 
-function TRisorse.Get(const IdRisorsa: integer): TRisorsa;
+function TRisorse.Get(const IdRisorsa: integer; const CodiceSettoreAziendale: string): TRisorsa;
 begin
+  // Mantis #360 - 2026-12-16: una riga per risorsa e settore, perche' Codebri valuta per settore
   for result in self do
-    if result.IdRisorsa = IdRisorsa then
+    if (result.IdRisorsa = IdRisorsa) and (result.CodiceSettoreAziendale = CodiceSettoreAziendale) then
       Exit;
 
   result := nil;
@@ -213,11 +251,12 @@ begin
 
   FAnnoMin := 9999;
   FAnnoMax := -1;
+  FConSettore := false;
 
   DataSet.First;
   while not DataSet.Eof do
   begin
-    Risorsa := Risorse.Get(DataSet.FieldByName('ID_RISORSA').asInteger);
+    Risorsa := Risorse.Get(DataSet.FieldByName('ID_RISORSA').asInteger, DataSet.FieldByName('CODICE_SETTORE_AZIENDALE').asString);
 
     if not Assigned(Risorsa) then
     begin
@@ -227,8 +266,10 @@ begin
 
     if not DataSet.FieldByName('ANNO_VALUTAZIONE').isNull then
     begin
-      Valutazione := Risorsa.Valutazioni.Add;
-      Valutazione.LoadFromDataSet(DataSet);
+      Risorsa.AggiungiValutazione(DataSet, Valutazione);
+
+      if Risorsa.CodiceSettoreAziendale <> '' then
+        FConSettore := true;
 
       if Valutazione.AnnoValutazione < AnnoMin then
         FAnnoMin := Valutazione.AnnoValutazione;

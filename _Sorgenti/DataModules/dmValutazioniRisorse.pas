@@ -34,6 +34,7 @@ uses
 type
   TValutazioniRisorse = class(TBaseDataModule)
     Valutazioni: TzFbDataSet;
+    DaValutare: TzFbDataSet;
   private
     FElencoValutazioni: TElencoValutazioni;
   public
@@ -41,6 +42,7 @@ type
     destructor Destroy; override;
 
     procedure LoadValutazioni;
+    procedure ApriDaValutare;
   public
     property ElencoValutazioni: TElencoValutazioni read FElencoValutazioni;
   end;
@@ -73,6 +75,14 @@ begin
   finally
     Valutazioni.Active := False;
   end;
+end;
+
+// Mantis #360 - 2026-12-16: elenco Da valutare (vista RISORSE_VALUTAZIONI_DA_VALUTARE), di sola
+// lettura: resta aperto per la griglia e si rilegge a ogni aggiornamento della form
+procedure TValutazioniRisorse.ApriDaValutare;
+begin
+  DaValutare.Active := False;
+  DaValutare.Active := True;
 end;
 
 end.
