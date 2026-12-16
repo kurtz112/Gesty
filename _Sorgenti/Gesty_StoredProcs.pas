@@ -31779,6 +31779,21 @@ TSP_usr_Totp_Attiva = class (TzStoredProc)
     property Codice: TNullableString read fCodice write fCodice;
 end;
 
+[TStoredProcedure('USR_TOTP_ATTIVA_AMMINISTRATORE')]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_usr_Totp_Attiva_Amministratore = class (TzStoredProc)
+  private
+    fUser_Id: TNullableInt64;
+    fCodice: TNullableString;
+  public
+    //
+    [TParamAttribute('USER_ID', ptInput, False)]
+    property User_Id: TNullableInt64 read fUser_Id write fUser_Id;
+    //
+    [TParamAttribute('CODICE', ptInput, False)]
+    property Codice: TNullableString read fCodice write fCodice;
+end;
+
 [TStoredProcedure('USR_TOTP_AZZERA')]
 {$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
 TSP_usr_Totp_Azzera = class (TzStoredProc)
@@ -31833,6 +31848,31 @@ TSP_usr_Totp_Registra = class (TzStoredProc)
   private
     property Indirizzo_Otpauth_internal: TNullableString read fIndirizzo_Otpauth write fIndirizzo_Otpauth;
   public
+    //
+    [TParamAttribute('SEGRETO_BASE32', ptInput, False)]
+    property Segreto_Base32: TNullableString read fSegreto_Base32 write fSegreto_Base32;
+    //
+    [TParamAttribute('EMITTENTE', ptInput, False)]
+    property Emittente: TNullableString read fEmittente write fEmittente;
+    //
+    [TParamAttribute('INDIRIZZO_OTPAUTH', ptOutput, False)]
+    property Indirizzo_Otpauth: TNullableString read fIndirizzo_Otpauth;
+end;
+
+[TStoredProcedure('USR_TOTP_REGISTRA_AMMINISTRATORE')]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_usr_Totp_Registra_Amministratore = class (TzStoredProc)
+  private
+    fUser_Id: TNullableInt64;
+    fSegreto_Base32: TNullableString;
+    fEmittente: TNullableString;
+    fIndirizzo_Otpauth: TNullableString;
+  private
+    property Indirizzo_Otpauth_internal: TNullableString read fIndirizzo_Otpauth write fIndirizzo_Otpauth;
+  public
+    //
+    [TParamAttribute('USER_ID', ptInput, False)]
+    property User_Id: TNullableInt64 read fUser_Id write fUser_Id;
     //
     [TParamAttribute('SEGRETO_BASE32', ptInput, False)]
     property Segreto_Base32: TNullableString read fSegreto_Base32 write fSegreto_Base32;
@@ -31962,6 +32002,64 @@ TSP_usr_Totp_Verifica = class (TzStoredProc)
     //
     [TParamAttribute('CODICI_RECUPERO_RESTANTI', ptOutput, False)]
     property Codici_Recupero_Restanti: TNullableInt64 read fCodici_Recupero_Restanti;
+end;
+
+[TStoredProcedure('USR_UTENTE_APPS_ELENCO', True)]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_usr_Utente_Apps_Elenco = class (TzStoredProc)
+  private
+    fUser_Id: TNullableInt64;
+    fApp: TNullableString;
+    fAutorizzazione_Richiesta: TNullableBoolean;
+    fDa_Gruppi: TNullableBoolean;
+    fEccezione: TNullableBoolean;
+    fConsentita: TNullableBoolean;
+  private
+    property App_internal: TNullableString read fApp write fApp;
+    property Autorizzazione_Richiesta_internal: TNullableBoolean read fAutorizzazione_Richiesta write fAutorizzazione_Richiesta;
+    property Da_Gruppi_internal: TNullableBoolean read fDa_Gruppi write fDa_Gruppi;
+    property Eccezione_internal: TNullableBoolean read fEccezione write fEccezione;
+    property Consentita_internal: TNullableBoolean read fConsentita write fConsentita;
+  public
+    //
+    [TParamAttribute('USER_ID', ptInput, False)]
+    property User_Id: TNullableInt64 read fUser_Id write fUser_Id;
+    //
+    [TParamAttribute('APP', ptOutput, False)]
+    property App: TNullableString read fApp;
+    //
+    [TParamAttribute('AUTORIZZAZIONE_RICHIESTA', ptOutput, False)]
+    property Autorizzazione_Richiesta: TNullableBoolean read fAutorizzazione_Richiesta;
+    //
+    [TParamAttribute('DA_GRUPPI', ptOutput, False)]
+    property Da_Gruppi: TNullableBoolean read fDa_Gruppi;
+    //
+    [TParamAttribute('ECCEZIONE', ptOutput, False)]
+    property Eccezione: TNullableBoolean read fEccezione;
+    //
+    [TParamAttribute('CONSENTITA', ptOutput, False)]
+    property Consentita: TNullableBoolean read fConsentita;
+end;
+
+[TStoredProcedure('USR_UTENTE_APP_CONSENTITA')]
+{$RTTI EXPLICIT PROPERTIES([vcPrivate, vcPublic, vcPublished])}
+TSP_usr_Utente_App_Consentita = class (TzStoredProc)
+  private
+    fUser_Id: TNullableInt64;
+    fApp: TNullableString;
+    fConsentita: TNullableBoolean;
+  private
+    property Consentita_internal: TNullableBoolean read fConsentita write fConsentita;
+  public
+    //
+    [TParamAttribute('USER_ID', ptInput, False)]
+    property User_Id: TNullableInt64 read fUser_Id write fUser_Id;
+    //
+    [TParamAttribute('APP', ptInput, False)]
+    property App: TNullableString read fApp write fApp;
+    //
+    [TParamAttribute('CONSENTITA', ptOutput, False)]
+    property Consentita: TNullableBoolean read fConsentita;
 end;
 
 [TStoredProcedure('USR_UTENTI_ADD')]
