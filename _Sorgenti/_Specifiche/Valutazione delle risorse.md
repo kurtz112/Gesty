@@ -2,12 +2,12 @@
 area: Valutazione delle risorse
 progetto: Gesty
 aggiornato: 2026-12-16
-rilascio: OUT/20261123-valutazione-annuale-collaboratori-codebri/010
+rilascio: OUT/20261123-valutazione-annuale-collaboratori-codebri/013
 ---
 
 # Valutazione delle risorse
 
-Valutazione annuale di una risorsa (voto A-E) con le dimensioni, la scheda e gli incarichi dell'anno. Copre solo ciò che è stato introdotto o toccato dai rilasci `OUT/20261123-valutazione-annuale-collaboratori-codebri/001`, `002`, `005`, `006`, `007`, `008` e `010`, e dalla patch del Mantis #360.
+Valutazione annuale di una risorsa (voto A-E) con le dimensioni, la scheda e gli incarichi dell'anno. Copre solo ciò che è stato introdotto o toccato dai rilasci `OUT/20261123-valutazione-annuale-collaboratori-codebri/001`, `002`, `005`, `006`, `007`, `008`, `010` e `013`, e dalla patch del Mantis #360.
 
 ## GESTY-VAL-001 Campi della scheda facoltativi
 `RISORSE_VALUTAZIONI` ha `DATA_CONDIVISIONE`, `MODALITA_CONDIVISIONE`, `NOTE_VALUTATORE` e `NOTE_VALUTATO`, tutti facoltativi. Voto e data restano gli unici campi obbligatori.
@@ -115,3 +115,21 @@ La form Valutazioni Risorse mostra una riga per risorsa e settore; la colonna Se
 - **Dato** una risorsa valutata nel 2026 dal settore S01 e dal settore S02
 - **Quando** si apre la scheda Valutazioni
 - **Allora** la risorsa ha due righe, una per settore, ognuna con il suo voto
+
+## GESTY-VAL-010 Modo della condivisione
+Il modo in cui la valutazione è stata condivisa si sceglie fra le quattro voci del modulo: In presenza, Da remoto, Tramite mail, Altro (`RISORSE_VALUTAZIONI.TIPO_CONDIVISIONE`, dominio `RISORSE_TIPO_CONDIVISIONE`). La scelta è facoltativa e non impone né richiede la data di condivisione. Il testo libero `MODALITA_CONDIVISIONE` resta e si chiama «Altro (specificare)»: nessun controllo lo lega alla voce Altro, e i testi scritti prima del rilascio `013` si conservano. La voce si salva sia dalla sezione Valutazioni della risorsa sia dall'elenco Valutazioni Prestazioni; chi non è autorizzato alla scheda (GESTY-VAL-002) e modifica una valutazione non la cambia, ma, a differenza degli altri campi della scheda, può vederla. Per la scheda stampata `RISORSE_VALUTAZIONI_ELENCO` espone quattro caselle, `CONDIVISIONE_IN_PRESENZA`, `CONDIVISIONE_DA_REMOTO`, `CONDIVISIONE_TRAMITE_MAIL` e `CONDIVISIONE_ALTRO`: ☒ sulla voce scelta, ☐ sulle altre.
+
+### Scenario: voce scelta
+- **Dato** una valutazione con condivisione «Da remoto»
+- **Quando** si legge la scheda
+- **Allora** solo la casella da remoto è ☒, le altre tre sono ☐
+
+### Scenario: voce non indicata
+- **Dato** una valutazione senza modo di condivisione
+- **Quando** si salva e si legge la scheda
+- **Allora** il salvataggio riesce e le quattro caselle sono ☐
+
+### Scenario: scelta da Valutazioni Prestazioni
+- **Dato** una valutazione già registrata
+- **Quando** dall'elenco Valutazioni Prestazioni si sceglie «Altro», si scrive il dettaglio e si salva
+- **Allora** la voce e il dettaglio restano registrati sulla valutazione
