@@ -2,7 +2,7 @@
 area: Presenze degli allievi e registro
 progetto: Gesty
 aggiornato: 2026-12-16
-rilascio: Ticket_Gesty/401 - [Gesty.exe - slamanna] Le presenze di questo periodo sono gi/001
+rilascio: Ticket_Gesty/403 - incarichi docenti apprendisti/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -114,6 +114,13 @@ Un'iscrizione non si cancella se l'allievo ha presenze su lezioni svolte del per
 - **Dato** un'iscrizione con presenze su lezioni svolte
 - **Quando** la si cancella
 - **Allora** l'operazione si ferma con "Esistono rilevamenti per questo studente e progetto: impossibile eliminare."
+
+Con due corsi nello stesso progetto il periodo si valuta corso per corso: iscrivere o ritirare l'allievo da un corso non tocca le presenze degli altri (ticket 403).
+
+### Scenario: seconda iscrizione su un altro corso
+- **Dato** un allievo con presenze nel corso per profilo
+- **Quando** lo si iscrive a un secondo corso dello stesso progetto da una data successiva
+- **Allora** le presenze del primo corso restano
 
 ## GESTY-PRE-009 Iscrizione e ritiro su giornate congelate
 Se il riallineamento di GESTY-PRE-008 dovrebbe creare o cancellare presenze in giornate congelate (GESTY-PRE-012), l'operazione si ferma prima di scrivere, con un solo messaggio che dice quante giornate, la prima e l'ultima, e il comando da usare. Il blocco non ha deroghe, nemmeno per chi può sbloccare: l'utente sblocca le giornate, ripete l'operazione e le blocca di nuovo (ticket 198).

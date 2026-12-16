@@ -1,8 +1,8 @@
 ---
 area: Importazione GRS
 progetto: Gesty
-aggiornato: 2026-12-08
-rilascio: OUT/20261203-attivita-rinviate-gesty-164-089/002
+aggiornato: 2026-12-16
+rilascio: Ticket_Gesty/403 - incarichi docenti apprendisti/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -102,12 +102,18 @@ Se alla fine l'allievo non risulta iscritto a nessuno, la riga resta senza allie
 - **Allora** l'ora va sul trasversale, e l'iscrizione al trasversale prende `194591` come piano formativo se non lo aveva
 
 ## GESTY-GRS-007 Corso della riga
-Nei progetti con più corsi (apprendistato) la riga va nel corso a cui l'allievo è iscritto alla data; fra più iscrizioni vince quella con il piano formativo uguale al riferimento della riga. Il corso decide su quale lezione cade la presenza (GESTY-GRS-011) e quali allievi ricevono le assenze d'ufficio (GESTY-GRS-014). Nei progetti senza corsi tutto resta senza corso. Sostegno e interventi integrativi non usano il corso (ticket 166).
+Nei progetti con più corsi (apprendistato) la riga va nel corso a cui l'allievo è iscritto alla data; fra più iscrizioni vince quella con il piano formativo uguale al riferimento della riga e, a parità di piano, quella del corso che ha lezione in quella data e ora (ticket 403). Il corso decide su quale lezione cade la presenza (GESTY-GRS-011) e quali allievi ricevono le assenze d'ufficio (GESTY-GRS-014). Nei progetti senza corsi tutto resta senza corso. Sostegno e interventi integrativi non usano il corso (ticket 166).
 
 ### Scenario: due corsi alla stessa ora
 - **Dato** il progetto APPRENDISTATO DUALE AMORETTI 2026/2027 con 3 MAP e 4 MAP a lezione alla stessa ora
 - **Quando** si elabora il file del 3 MAP
 - **Allora** le presenze vanno sulle lezioni del 3 MAP e nessun allievo del 4 MAP viene segnato assente
+
+### Scenario: due iscrizioni con lo stesso piano
+- **Dato** un allievo iscritto al corso per profilo e a un corso in più dello stesso progetto, con lo stesso piano formativo
+- **E** in quell'ora ha lezione solo il corso in più
+- **Quando** si elabora la sua riga
+- **Allora** la presenza va sulla lezione del corso in più
 
 ## GESTY-GRS-008 Dove va ogni riga, secondo la tipologia
 Solo le righe con allievo e progetto riconosciuti producono qualcosa. La tipologia decide il registro:
