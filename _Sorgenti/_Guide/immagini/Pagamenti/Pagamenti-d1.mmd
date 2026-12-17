@@ -1,0 +1,8 @@
+flowchart LR
+ A["Pagamento<br/>evidenziato:<br/>Rettifica"] --> B{"Che cosa<br/>fare?"}
+ B -->|Correggi| C["Nuovi valori"]
+ B -->|Annulla| D["Conferma<br/>eliminazione"]
+ C --> M["Motivo<br/>obbligatorio"]
+ D --> M
+ M --> E["Corretto: motivo<br/>nelle note"]
+ M --> F["Eliminato: motivo<br/>nel registro operazioni"]

@@ -1,0 +1,7 @@
+flowchart LR
+    A{"Lezioni già<br/>presenti<br/>cambierebbero?"}
+    A -->|"no"| B["Confermate<br/>l'elaborazione"]
+    A -->|"sì"| C{"Come<br/>procedere?"}
+    C -->|"Sì"| D["Sovrascrive tutte<br/>con i dati del file"]
+    C -->|"No"| E["Differenze con Gesty:<br/>decidete, poi<br/>di nuovo Elabora"]
+    C -->|"Annulla"| F["Non fa niente"]

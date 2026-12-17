@@ -1,0 +1,6 @@
+%%{init: {'flowchart': {'wrappingWidth': 500, 'nodeSpacing': 30, 'rankSpacing': 45}}}%%
+flowchart TD
+    A["Inserito"] --> B["Pacchetto generato"] --> C["Inviato"]
+    C -->|"Verifica Pendenti"| D["Accettato"]
+    C -->|"Verifica Pendenti"| E["Rifiutato<br>(motivo in Messaggio)"]
+    C -->|"Verifica Pendenti"| F["Conservato"]

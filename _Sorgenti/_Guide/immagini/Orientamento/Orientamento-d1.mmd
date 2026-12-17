@@ -1,0 +1,8 @@
+flowchart TD
+    N["Nuovo contatto<br/>o Informato"] -->|"colloquio,<br/>open day"| F["Appuntamento<br/>fissato"]
+    N -->|"prova di<br/>selezione"| C["Candidato alla<br/>selezione"]
+    F --> C
+    C -->|"Idoneo"| A["Ammesso"]
+    C -->|"Riserva"| R["In riserva"]
+    C -->|"Non idoneo"| X["Non ammesso"]
+    A -->|"Crea Scheda<br/>Studente"| M["Immatricolato,<br/>poi Iscritto<br/>al progetto"]

@@ -1,0 +1,6 @@
+flowchart TD
+A["Avviso di un ticket<br/>del Front Office"] --> B["Voce Ticket Front Office:<br/>Modifica"]
+B -->|"tocca a un collega"| R["Riassegna Ticket:<br/>nuovo ticket al collega"]
+B --> C["Spunta In Lavorazione"]
+C --> D["Data Risposta<br/>(e Note Risposta)"]
+D --> E["Chiusi i ticket ancora aperti<br/>dei colleghi, che vengono avvisati"]

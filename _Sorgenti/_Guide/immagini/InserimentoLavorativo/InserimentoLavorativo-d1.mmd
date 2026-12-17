@@ -1,0 +1,10 @@
+flowchart TD
+    subgraph ricerca["Ricerca e colloquio"]
+        direction LR
+        N["Nuova Richiesta<br/>(Aperta)"] --> R["Ricerca Profili:<br/>spuntare e Ok"] --> P["Pianifica Colloquio<br/>(solo utenti SAL)"]
+    end
+    subgraph esito["Proposta e chiusura"]
+        direction LR
+        K["Proponi Candidato:<br/>Data Colloquio<br/>e Stato Proposta"] --> Z["L'azienda<br/>risponde"] --> F["Stato Richiesta:<br/>Chiusa o Annullata"]
+    end
+    ricerca -->|"se la persona è adatta"| esito

@@ -1,0 +1,12 @@
+stateDiagram-v2
+direction TB
+state "Non richiesta" as N
+state "Attesa risposta" as A
+state "In Lavorazione" as L
+state "Risposta fornita" as R
+[*] --> N : Nuovo
+[*] --> A : Nuovo con<br/>Richiede Risposta
+N --> A : ticket assegnato
+A --> L : ticket In Lavorazione
+L --> R : Data Risposta
+A --> R : Data Risposta

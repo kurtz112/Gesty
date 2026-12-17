@@ -1,0 +1,7 @@
+%%{init: {'flowchart': {'wrappingWidth': 500, 'nodeSpacing': 30, 'rankSpacing': 45}}}%%
+flowchart LR
+    P["Preparato<br>(da protocollare)"]
+    P -->|"richiesta fallita"| E["Errore<br>(motivo in Messaggio)"]
+    P -->|"numero non<br>ancora arrivato"| W["In attesa (inviato)"]
+    P -->|"numero assegnato"| OK["Protocollato"]
+    W -->|"Verifica Pendenti<br>(amministratore)"| OK

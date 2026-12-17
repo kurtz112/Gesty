@@ -1,0 +1,11 @@
+stateDiagram-v2
+direction LR
+state "Inviata<br/>(in attesa ricevute)" as I
+state "Accettata<br/>dal gestore" as A
+state "Consegnata" as C
+state "Errore / mancata<br/>consegna" as E
+[*] --> I : Invia PEC
+I --> A : ricevuta di<br/>accettazione
+A --> C : consegna a tutti i<br/>destinatari principali
+I --> E : non accettazione
+A --> E : mancata consegna

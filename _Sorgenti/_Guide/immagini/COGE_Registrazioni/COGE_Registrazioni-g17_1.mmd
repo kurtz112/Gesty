@@ -1,0 +1,8 @@
+stateDiagram-v2
+direction TB
+[*] --> Provvisoria : inserita a mano
+[*] --> Definitiva : documento emesso
+Provvisoria --> Definitiva : dare uguale ad avere
+Definitiva --> Provvisoria : dalla scheda
+Definitiva --> Consolidata : dalla scheda<br/>(sconsigliato)
+Consolidata --> [*]

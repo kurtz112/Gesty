@@ -1,0 +1,10 @@
+flowchart LR
+  A[Devo prenotare un'aula] --> B{Conosco aula e orario?}
+  B -->|Sì| C{L'attività si ripete?}
+  B -->|No| D[Ricerca Aule Libere]
+  C -->|No| E[Doppio clic sull'orario libero]
+  C -->|Sì| F[Pulsante Prenota: periodo]
+  D --> G[Doppio clic sulla combinazione]
+  E --> H[Finestra Prenotazione Aula: oggetto e OK]
+  G --> H
+  F --> I[Giorni, orari e periodo, poi OK]

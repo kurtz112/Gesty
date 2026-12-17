@@ -1,0 +1,7 @@
+flowchart TD
+A["Esporta Prima Nota:<br/>periodo e conferma"] --> B["Lotto Prodotto:<br/>file nella cartella di uscita"]
+B --> C["Controllo di Files e Righe"]
+C -->|"va bene"| D["Importate i file<br/>nel gestionale"]
+D -->|"Consegna Lotto"| E["Lotto Consegnato<br/>(non si torna indietro)"]
+C -->|"ripensamento"| F["Annulla Lotto<br/>con il motivo"]
+F --> G["Lotto In errore:<br/>registrazioni di nuovo esportabili"]

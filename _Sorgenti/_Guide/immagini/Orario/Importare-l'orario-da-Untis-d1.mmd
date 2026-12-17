@@ -1,0 +1,6 @@
+flowchart LR
+    I["Importa File Untis<br/>e Apri"] --> E{"Righe importate<br/>tutte per intero?"}
+    E -->|"sì"| V["Controllare le lezioni<br/>in Calendario Corsi"]
+    E -->|"no"| T["Transcodificare:<br/>collegare i nomi Untis<br/>(Modifica, Ok)"]
+    T --> R["Elabora File"]
+    R --> E

@@ -1,0 +1,11 @@
+%%{init: {'flowchart': {'wrappingWidth': 500, 'nodeSpacing': 30, 'rankSpacing': 45}}}%%
+flowchart TD
+    X(("Firma")) --> I["Inserita (in approvazione)"]
+    I -->|"Approva Contratto"| A["Approvata"]
+    A -->|"Invia Per Firma Docente"| F["In firma (inviata)"]
+    F -->|"Aggiorna Stato"| OK["Firmata"]
+    I -->|"Respingi Contratto"| R["Respinta"]
+    A -->|"Annulla Contratto"| R
+    F -->|"rifiutata o annullata"| R
+    A -->|"incarico iniziato"| S["Scaduta"]
+    F -->|"non firmata in tempo"| S

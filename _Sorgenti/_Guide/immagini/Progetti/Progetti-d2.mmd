@@ -1,0 +1,14 @@
+stateDiagram-v2
+ direction TB
+ state "Da autorizzare (finanziaria)" as F
+ state "Da autorizzare (direzione)" as D
+ state "Da attivare" as A
+ state "Attivato" as T
+ state "Respinto" as R
+ [*] --> F: richiesta
+ F --> D: Procedi
+ D --> A: Procedi
+ A --> T: Procedi (Attiva)
+ F --> R: Respingi
+ D --> R: Respingi
+ R --> F: Procedi (Ripresenta)

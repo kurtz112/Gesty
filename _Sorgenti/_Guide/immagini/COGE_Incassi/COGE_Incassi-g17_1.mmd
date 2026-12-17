@@ -1,0 +1,6 @@
+flowchart LR
+A["Scadenza<br/>salvata"] -->|"era Annullata"| Z["Annullata"]
+A -->|"incassato tutto l'importo"| S["Saldata"]
+A -->|"incassato solo in parte"| P["Incassata in parte"]
+A -->|"nulla, data passata"| I["Insoluta"]
+A -->|"negli altri casi"| O["Aperta"]

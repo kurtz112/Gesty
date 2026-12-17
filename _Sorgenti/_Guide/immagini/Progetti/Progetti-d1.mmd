@@ -1,0 +1,12 @@
+flowchart TB
+ subgraph r1 [" "]
+ direction LR
+ A["1. Il progetto:<br/>Inserisci"] --> B["2. Corsi, Materie,<br/>Budget"] --> C["3. Iscrizione studenti,<br/>numero di registro"]
+ end
+ subgraph r2 [" "]
+ direction LR
+ D["4. Incarichi ai docenti<br/>(Genera Incarico)"] --> E["5. Autorizzazione<br/>e attivazione"] --> F["6. Lezioni e<br/>presenze"] --> G["7. Ore residue a<br/>incarico scaduto"]
+ end
+ r1 --> r2
+ style r1 fill:none,stroke:none
+ style r2 fill:none,stroke:none
