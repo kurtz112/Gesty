@@ -1,0 +1,5 @@
+flowchart LR
+ A["Presenze sul<br/>registro"] -->|Salva| B["Presenze<br/>registrate"]
+ B -->|Firma| C["Firmato: presenze<br/>bloccate, create le<br/>ore dei docenti"]
+ C -->|"Sblocca Presenze"| D["Presenze<br/>modificabili"]
+ D -->|"Blocca Presenze"| C

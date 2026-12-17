@@ -1,0 +1,9 @@
+flowchart TD
+A["Inserimento Studente<br/>(procedura guidata)"] -->|"Conferma"| B["Allievo registrato<br/>con la prima iscrizione"]
+B --> C["Voce Progetti/Corsi:<br/>iscrizione dell'allievo"]
+C -->|"inizio diverso"| D["Rettifica<br/>Data Iscrizione"]
+C -->|"lascia il corso"| E["Registra Ritiro<br/>Studente"]
+C -->|"altro progetto"| F["Inserisci:<br/>Progetto e Data Iscrizione"]
+D --> G["Il programma adegua<br/>le presenze del registro collettivo"]
+E --> G
+F --> G

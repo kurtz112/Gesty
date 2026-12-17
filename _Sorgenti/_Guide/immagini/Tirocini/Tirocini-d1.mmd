@@ -1,0 +1,10 @@
+flowchart TD
+    subgraph avvio["Avvio del tirocinio"]
+        direction LR
+        A["Nuova Azienda<br/>Ospitante, se<br/>l'azienda non c'è"] --> T["Tirocini:<br/>Inserisci"] --> C["Genera<br/>Calendario"]
+    end
+    subgraph gestione["Durante il tirocinio (proroghe e sospensioni: Periodi)"]
+        direction LR
+        W["Ogni settimana:<br/>Apri Rendicontazione"] --> P["Segnare le assenze,<br/>Genera Presenze"] --> M["Con indennità:<br/>a fine mese<br/>Indennità Mensili"]
+    end
+    avvio --> gestione

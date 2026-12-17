@@ -1,0 +1,7 @@
+flowchart TD
+ A{"Ci sono coperture,<br/>tutte di un macrogruppo?"} -->|sì| B["Quel macrogruppo"]
+ A -->|no| C{"C'è l'assistente<br/>sociale?"}
+ C -->|no| V["Resta vuoto"]
+ C -->|sì| D{"È assegnato a un<br/>macrogruppo?"}
+ D -->|sì| E["Il suo"]
+ D -->|no| P["Quello predefinito"]

@@ -1,0 +1,5 @@
+flowchart LR
+ A["Rilevamento<br/>salvato"] -->|con incarico| C["Da<br/>convalidare"]
+ A -->|senza| D["Ore Non Validate:<br/>non pagate"]
+ D -->|"corretto"| C
+ C -->|"convalida<br/>in Risorse"| E["Validate:<br/>non si correggono"]

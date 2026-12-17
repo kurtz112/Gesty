@@ -1,0 +1,12 @@
+flowchart TB
+subgraph R1[" "]
+direction LR
+A["Inserisci l'ora<br/>di sostegno"] --> B["Aggiungi Studenti<br/>e presenze"] --> C["Genera Incarico<br/>(se manca)"]
+end
+subgraph R2[" "]
+direction LR
+E["Genera<br/>Rilevamento"] --> F["Ora nel rilevamento<br/>ore del formatore"] -->|"validazione"| G["Spunta<br/>Validato"]
+end
+R1 --> R2
+style R1 fill:none,stroke:none
+style R2 fill:none,stroke:none

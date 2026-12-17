@@ -1,0 +1,6 @@
+flowchart LR
+    I(["INSERITA"]) -->|"Convalida"| V(["VALIDATA"])
+    I -->|"Non Valida"| N(["NON VALIDA"])
+    V -->|"Approva"| P(["APPROVATA"])
+    V -->|"Respingi"| R(["RESPINTA"])
+    P -->|"Genera<br/>Risorsa"| G["Persona o<br/>azienda creata"]

@@ -1,0 +1,12 @@
+flowchart TB
+subgraph R1[" "]
+direction LR
+A["Chi si attiva:<br/>Persona o Azienda"] --> B["Persona Fisica, oppure<br/>Azienda e Dettaglio"] --> C["Altro"] --> D["Fornitori"]
+end
+subgraph R2[" "]
+direction LR
+E["Settori"] --> F["Allegati"] --> G["Conferma"] --> H["Richiesta<br/>INSERITA"]
+end
+R1 --> R2
+style R1 fill:none,stroke:none
+style R2 fill:none,stroke:none

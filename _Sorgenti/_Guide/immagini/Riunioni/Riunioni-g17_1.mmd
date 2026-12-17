@@ -1,0 +1,11 @@
+stateDiagram-v2
+direction TB
+[*] --> Inserita : Nuova Riunione
+Inserita --> Programmata : Programma Riunione
+Programmata --> Verbalizzata : Verbalizza
+Verbalizzata --> Contabilizzata : Contabilizza
+Contabilizzata --> [*]
+Inserita --> Annullata : Annulla Riunione
+Programmata --> Annullata : Annulla Riunione
+Verbalizzata --> Annullata : Annulla Riunione
+Annullata --> Inserita : Ripristina Riunione
