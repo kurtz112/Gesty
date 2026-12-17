@@ -1,0 +1,9 @@
+stateDiagram-v2
+ direction LR
+ state "Calcolo automatico" as C
+ state "Forzato a mano" as F
+ state "Bloccato" as B
+ C --> B: Blocca Importi
+ B --> C: Sblocca Importi
+ C --> F: importo scritto a mano
+ F --> C: aggiorna l'importo: Sì

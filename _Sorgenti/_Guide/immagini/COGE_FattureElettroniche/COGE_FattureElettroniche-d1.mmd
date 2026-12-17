@@ -1,0 +1,5 @@
+%%{init: {'flowchart': {'wrappingWidth': 500, 'nodeSpacing': 30, 'rankSpacing': 22}}}%%
+flowchart TD
+    A["Da generare"] --> B["File generato"] --> C["File firmato"] --> D["Inviato al recapitatore"]
+    D -->|"SDI"| E["Consegnato al destinatario<br>Mancata consegna<br>Scartato dallo SDI"]
+    D -->|"destinatario"| F["Accettato o Rifiutato<br>dal destinatario<br>Decorrenza termini"]

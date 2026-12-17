@@ -1,0 +1,12 @@
+flowchart TB
+subgraph R1[" "]
+direction LR
+A["Nuovo intervento<br/>(AS, AES o AD)"] --> B["Ore e costi<br/>(sul gruppo, se<br/>l'alunno ne fa parte)"] --> C["Monitoraggio:<br/>educatori, PEI,<br/>verifiche"]
+end
+subgraph R2[" "]
+direction LR
+D["Ore importate da<br/>A.S. Rendicontazione"] --> E["Riepilogo Economico<br/>e Stato Avanzamento"] -->|"anno dopo"| F["Duplica<br/>Utente"]
+end
+R1 --> R2
+style R1 fill:none,stroke:none
+style R2 fill:none,stroke:none

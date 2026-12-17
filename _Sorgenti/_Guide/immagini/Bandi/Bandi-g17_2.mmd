@@ -1,0 +1,15 @@
+stateDiagram-v2
+direction TB
+state "In progettazione" as P
+state "Non presentata" as NP
+state "Presentata" as PR
+state "Approvata" as A
+state "Non approvata" as NA
+state "In esecuzione" as E
+[*] --> P : bando Approvato
+P --> NP : rinuncia
+P --> PR : Presentata il
+PR --> A : esito
+PR --> NA : esito
+A --> E : assegnata al settore
+E --> Chiusa : Chiusa il

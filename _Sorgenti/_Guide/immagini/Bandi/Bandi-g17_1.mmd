@@ -1,0 +1,11 @@
+stateDiagram-v2
+direction TB
+state "In valutazione" as V
+[*] --> Rilevato : Inserisci
+Rilevato --> V : parere favorevole
+V --> Approvato : ultimo livello<br/>favorevole
+Rilevato --> Scartato : parere contrario
+V --> Scartato : parere contrario
+Rilevato --> Scaduto : scadenza passata
+V --> Scaduto : scadenza passata
+Scaduto --> Approvato : tutti i pareri

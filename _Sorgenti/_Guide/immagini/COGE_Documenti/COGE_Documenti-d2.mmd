@@ -1,0 +1,4 @@
+flowchart LR
+    E["Emesso"] -->|"fattura<br/>inviata"| I["Inviato<br/>allo SDI"]
+    I -->|"consegnata o<br/>termini decorsi"| A["Accettato<br/>dallo SDI"]
+    I -->|"fattura<br/>scartata"| S["Scartato<br/>dallo SDI"]

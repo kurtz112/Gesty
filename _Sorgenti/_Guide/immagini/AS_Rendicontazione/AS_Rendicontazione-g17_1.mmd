@@ -1,0 +1,7 @@
+flowchart TD
+A["Importa File Rendicontazione"] --> B["Il programma carica<br/>ed elabora il file"]
+B --> C{"Righe non<br/>riconosciute?"}
+C -->|"sì"| D["Correzione in<br/>Transcodifica"]
+D --> E["Elabora Rendicontazioni"]
+E --> C
+C -->|"no"| F["Controllo in Riepilogo Rendicontazioni<br/>e Stato Avanzamento"]

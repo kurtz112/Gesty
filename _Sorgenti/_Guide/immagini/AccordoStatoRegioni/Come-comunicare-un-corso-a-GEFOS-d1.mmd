@@ -1,0 +1,13 @@
+flowchart TB
+    subgraph r1 [" "]
+    direction LR
+    A["Dati GEFOS<br/>e Giornate"] --> B["Controlla per GEFOS<br/>(non invia)"]
+    B -->|"problemi"| A
+    end
+    subgraph r2 [" "]
+    direction LR
+    C["Comunica avvio:<br/>accettate le<br/>dichiarazioni"] --> E["Comunica<br/>esiti"] --> F["Conferma conclusione<br/>(irreversibile)"]
+    end
+    r1 -->|"corso pronto"| r2
+    style r1 fill:none,stroke:none
+    style r2 fill:none,stroke:none

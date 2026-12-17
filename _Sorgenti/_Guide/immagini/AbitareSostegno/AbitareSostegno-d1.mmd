@@ -1,0 +1,12 @@
+flowchart TB
+ subgraph r1 [" "]
+ direction LR
+ A["1. Inserisci la richiesta:<br/>inquilino e proprietario"] --> B["2. Allegati e<br/>controlli"] --> C["3. Finanziamento e<br/>Importo contributo"]
+ end
+ subgraph r2 [" "]
+ direction LR
+ D["4. Liquidazione: un solo<br/>pagamento, pari al contributo"] --> E["5. Finanziamenti:<br/>impegnato e liquidato"]
+ end
+ r1 --> r2
+ style r1 fill:none,stroke:none
+ style r2 fill:none,stroke:none

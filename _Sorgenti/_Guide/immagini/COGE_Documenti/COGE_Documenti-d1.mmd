@@ -1,0 +1,6 @@
+flowchart LR
+    B["Bozza<br/>senza numero"] -->|"emissione"| E["Documento emesso<br/>con numero ufficiale"]
+    E -->|"genera"| S["Scadenze<br/>del documento"]
+    E -->|"genera"| R["Registrazione<br/>contabile"]
+    I["Schermata Incassi:<br/>si registra l'incasso"] -->|"aggiorna"| S
+    E -->|"per correggerlo"| N["Nota di credito<br/>(storno)"]
