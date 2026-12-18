@@ -360,6 +360,7 @@ uses
   Files.Lib,
   zz.Files,
   HelpGen.Form,
+  HelpGen.Config,
   HelpGen.descriptor,
   zMemoDialog,
   zToolActions,
@@ -411,6 +412,15 @@ begin
 
   HelpType := HtContext;
   HelpContext := Config.zSystem.GetHelpContext(Self);
+
+  // Senza guide nella cartella Documentazione il pulsante Guida sparisce, F1 non risponde
+  // (l'azione disattivata non riceve il tasto di scelta rapida) e il "?" della barra del titolo si toglie
+  if not zHelpConfig.Available then
+  begin
+    Help.Visible := False;
+    Help.Enabled := False;
+    BorderIcons := BorderIcons - [biHelp];
+  end;
 
   GlassFrame.Enabled := false;
 

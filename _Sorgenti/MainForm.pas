@@ -653,6 +653,7 @@ uses
   zRestrictions.Types,
   BaseFrm,
   HelpGen.Types,
+  HelpGen.Config,
   HelpGen.Form,
   frmProgetti,
   frmStudenti,
@@ -1191,6 +1192,10 @@ var
   Finestra: TCustomForm;
   Soggetto: IHelpSubject;
 begin
+  // senza guide nella cartella Documentazione non c'e' nulla da aprire: F1 e "?" non fanno niente
+  if not zHelpConfig.Available then
+    Exit;
+
   // la finestra che ha chiesto la guida: quella attiva (anche modale), o la figlia MDI in primo piano
   Finestra := Screen.ActiveCustomForm;
 

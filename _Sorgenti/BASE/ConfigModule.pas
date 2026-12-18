@@ -580,6 +580,8 @@ begin
     zHelpConfig.HelpGenWorkingFolder := Config.zSystem.rootFolder('HelpGenWorkingFolder', 'HelpGenWorkingFolder');
     zHelpConfig.TemplateFolder := zHelpConfig.HelpFolder + '__Template\';
     zHelpConfig.TemplateFileName := zHelpConfig.TemplateFolder + 'Template Documentazione.docx';
+    // senza guide nella cartella il pulsante Guida e il tasto F1 si disattivano
+    zHelpConfig.DetectAvailability;
 
     // le due domande che la form delle guide fa all'applicazione
     zHelpConfig.IsAdministratorProc := function: Boolean
