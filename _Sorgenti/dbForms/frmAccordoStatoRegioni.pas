@@ -56,6 +56,8 @@ type
     GefosComunicaEsiti: TAction;
     GefosConfermaConclusione: TAction;
     GefosAggiornaTipologie: TAction;
+    AttestatiZip: TAction;
+    procedure AttestatiZipExecute(Sender: TObject);
     procedure GefosAggiornaTipologieExecute(Sender: TObject);
     procedure GefosAzioneUpdate(Sender: TObject);
     procedure GefosComunicaAvvioExecute(Sender: TObject);
@@ -373,6 +375,14 @@ procedure TFormAccordoStatoRegioni.GefosAggiornaTipologieExecute(Sender: TObject
 begin
   inherited;
   AccordoStatoRegioni.GefosAggiornaTipologie;
+end;
+
+// Mantis #405 - 2026-12-18: l'azione compare sulla vista del corso (ToolActions del dizionario LZ)
+// e si abilita come i comandi GEFOS: corso selezionato e gia' salvato
+procedure TFormAccordoStatoRegioni.AttestatiZipExecute(Sender: TObject);
+begin
+  inherited;
+  AccordoStatoRegioni.EsportaAttestatiZip;
 end;
 
 procedure TFormAccordoStatoRegioni.SetupComponent(const DataSetName: String; Component: TComponent);

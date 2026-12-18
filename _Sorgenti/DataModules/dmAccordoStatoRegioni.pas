@@ -54,6 +54,7 @@ type
     // la generazione parte dopo, dal ciclo dei messaggi
     procedure ProgettiAsrSicurezzaAfterPost(DataSet: TDataSet);
     procedure GeneraGiornateInAttesa;
+    function NomeFileSicuro(const Nominativo: string): string;
   protected
     procedure AfterCreateDataSet(const DataSetName: string; DataSet: TzFbDataSet); override;
   public
@@ -77,6 +78,10 @@ type
     procedure GefosComunicaEsiti;
     procedure GefosConfermaConclusione;
     procedure GefosAggiornaTipologie;
+
+    // Mantis #405 - 2026-12-18: un attestato PDF per ogni partecipante idoneo del corso,
+    // raccolti in un unico file ZIP scelto dall'operatore
+    procedure EsportaAttestatiZip;
   end;
 
 var
@@ -94,7 +99,11 @@ uses
   Gesty_Filters,
   zMsg,
   zMemoDialog,
-  Gefos.Types;
+  Gefos.Types,
+  System.IOUtils,
+  System.Zip,
+  dxShellDialogs,
+  zOffice.Reports.BatchController;
 
 {$R *.dfm}
 
@@ -680,6 +689,157 @@ begin
     begin
       Gefos.AggiornaTipologie(IdEnte);
     end);
+end;
+
+// Mantis #405 - 2026-12-18: nome del file del partecipante: caratteri non ammessi e punti tolti
+// (il punto sarebbe preso per l'estensione), spazi ai margini tolti
+function TAccordoStatoRegioni.NomeFileSicuro(const Nominativo: string): string;
+var
+  Carattere: Char;
+begin
+  Result := '';
+  for Carattere in Nominativo do
+    if (Carattere >= ' ') and (Pos(Carattere, '<>:"/\|?*.') = 0) then
+      Result := Result + Carattere;
+  Result := Result.Trim;
+  if Result = '' then
+    Result := 'Partecipante';
+end;
+
+// Mantis #405 - 2026-12-18: attestati dei partecipanti idonei in uno ZIP
+procedure TAccordoStatoRegioni.EsportaAttestatiZip;
+const
+  NomeModello = 'Attestato';
+  // Cartella dei modelli Word dell'ASR (Reports_<cliente>\AccordoStatoRegioni)
+  CartellaModelli = 'AccordoStatoRegioni';
+var
+  Attestati: TzFbDataSet;
+  Controller: TzBatchController;
+  NominativiDoppi: TStringList;
+  CartellaTemporanea, FileZip, FilePdf: string;
+  Dialogo: TdxSaveFileDialog;
+  Archivio: TZipFile;
+  PdfGenerati, TotaleAttestati: Integer;
+begin
+  if getDataSet('Progetti_Asr_Sicurezza').IsEmpty then
+  begin
+    ConfirmOk('Selezionare un corso.');
+    Exit;
+  end;
+
+  // I partecipanti si leggono dal database: le modifiche ancora aperte non le vedrebbe
+  if Modified then
+  begin
+    ConfirmOk('Salvare le modifiche prima di generare gli attestati.');
+    Exit;
+  end;
+
+  ReopenDataSet('Attestati_Asr_Sicurezza');
+  Attestati := getDataSet('Attestati_Asr_Sicurezza');
+  if Attestati.IsEmpty then
+  begin
+    ConfirmOk('Il corso non ha partecipanti idonei: non ci sono attestati da generare.');
+    Exit;
+  end;
+
+  Dialogo := TdxSaveFileDialog.Create(nil);
+  try
+    Dialogo.Title := 'Salva gli attestati in un file ZIP';
+    Dialogo.DefaultExt := 'zip';
+    Dialogo.Filter := 'Archivio ZIP (*.zip)|*.zip';
+    Dialogo.Options := Dialogo.Options + [ofOverwritePrompt, ofPathMustExist, ofHideReadOnly];
+    Dialogo.FileName := 'Attestati corso ASR ' + Attestati.FieldByName('ID_PROGETTO_ASR').AsString + '.zip';
+    if not Dialogo.Execute then
+      Exit;
+    FileZip := Dialogo.FileName;
+  finally
+    FreeAndNil(Dialogo);
+  end;
+
+  CartellaTemporanea := TPath.Combine(TPath.GetTempPath, 'Attestati_' + TGUID.NewGuid.ToString.Replace('{', '').Replace('}', ''));
+  NominativiDoppi := TStringList.Create;
+  Controller := TzBatchController.Create(nil);
+  try
+    // Un solo ciclo sui record: conteggio e omonimi (a due partecipanti con lo stesso nome
+    // si aggiunge il numero di iscrizione, altrimenti il secondo file sovrascriverebbe il primo)
+    Controller.InitProc :=
+      procedure
+      var
+        Visti: TStringList;
+        NomeFile: string;
+      begin
+        Visti := TStringList.Create;
+        try
+          NominativiDoppi.Clear;
+          Attestati.First;
+          while not Attestati.Eof do
+          begin
+            NomeFile := NomeFileSicuro(Attestati.FieldByName('NOMINATIVO_STUDENTE').AsString);
+            if (Visti.IndexOf(NomeFile) >= 0) and (NominativiDoppi.IndexOf(NomeFile) < 0) then
+              NominativiDoppi.Add(NomeFile);
+            Visti.Add(NomeFile);
+            Attestati.Next;
+          end;
+          TotaleAttestati := Visti.Count;
+          Controller.RecordCount := TotaleAttestati;
+          Attestati.First;
+        finally
+          FreeAndNil(Visti);
+        end;
+      end;
+
+    Controller.NextProc :=
+      procedure
+      begin
+        Attestati.Next;
+      end;
+
+    // Chiamata piu' volte per lo stesso record: il nome dipende solo dal record corrente
+    Controller.FileNamePdfFunc :=
+      function: string
+      begin
+        Result := NomeFileSicuro(Attestati.FieldByName('NOMINATIVO_STUDENTE').AsString);
+        if NominativiDoppi.IndexOf(Result) >= 0 then
+          Result := Result + ' (' + Attestati.FieldByName('ID_PARTECIPANTE_PROGETTO_ASR').AsString + ')';
+        Result := 'Attestato - ' + Result;
+      end;
+
+    ReportsManager.Folder := CartellaModelli;
+    ReportsManager.LoadReports;
+    ReportsManager.WithMainDataSet(Attestati);
+
+    ForceDirectories(CartellaTemporanea);
+    try
+      PdfGenerati := ReportsManager.RunBatchExportPdf(NomeModello, Controller, CartellaTemporanea, 'Generazione attestati');
+
+      if (TotaleAttestati = 0) or (PdfGenerati <> TotaleAttestati) then
+      begin
+        ConfirmOk('Generazione interrotta: attestati prodotti ' + PdfGenerati.ToString + ' su ' + TotaleAttestati.ToString + '. Il file ZIP non e'' stato creato.', mtWarning);
+        Exit;
+      end;
+
+      if TFile.Exists(FileZip) then
+        TFile.Delete(FileZip);
+
+      Archivio := TZipFile.Create;
+      try
+        Archivio.Open(FileZip, zmWrite);
+        for FilePdf in TDirectory.GetFiles(CartellaTemporanea, '*.pdf') do
+          Archivio.Add(FilePdf, TPath.GetFileName(FilePdf));
+        Archivio.Close;
+      finally
+        FreeAndNil(Archivio);
+      end;
+
+      ConfirmOk('Attestati generati: ' + PdfGenerati.ToString + '.' + sLineBreak + FileZip);
+    finally
+      if TDirectory.Exists(CartellaTemporanea) then
+        TDirectory.Delete(CartellaTemporanea, True);
+    end;
+  finally
+    FreeAndNil(Controller);
+    FreeAndNil(NominativiDoppi);
+  end;
 end;
 
 end.

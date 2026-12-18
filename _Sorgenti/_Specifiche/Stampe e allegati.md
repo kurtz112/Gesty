@@ -189,6 +189,29 @@ Nella sezione Progetti Asr Sicurezza (modulo `AccordoStatoRegioni`, dataset `Pro
 - **Quando** si stampa il verbale
 - **Allora** "Luogo di svolgimento della verifica" riporta Aula 3 e la sottoscrizione riporta Milano
 
+### Attestato del partecipante idoneo e ZIP (Mantis #405)
+L'attestato non ha logica propria nella stampa: il modello `Attestato.docx` della cartella `AccordoStatoRegioni` legge il dataset `Attestati_Asr_Sicurezza` (vista `PROGETTI_ASR_SICUREZZA_ATTESTATI_ELENCO`), un record per partecipante idoneo (`IDONEO = TRUE`) del corso selezionato. I modelli Word li prepara il cliente. La vista fornisce questi campi, alcuni ricavati perché il progetto non li ha: `RUOLO_CERTIFICATO` dalla tipologia del corso (Preposto, Dirigente, Datore di lavoro, altrimenti Lavoratore); `ORE_FREQUENTATE` dalle ore di presenza del partecipante (se zero, le ore totali del corso); `DATA_FREQUENZA` dal periodo effettivo del corso; `NUMERO_PROGRESSIVO_REGISTRAZIONE` dal numero dell'attestato se assegnato, altrimenti prefisso, corso e posizione fra gli iscritti; `DATA_ATTESTATO` dalla data della verifica del partecipante, altrimenti dalla fine effettiva del corso; `TITOLO_MODULO` e `ORE_MODULO` dai moduli generale e specifico (una riga per modulo, rischio incluso), con ripiego sulla tipologia e sulle ore del partecipante; `PROGRAMMA_MODULO` e `METODOLOGIA` dalle note di articolazione didattica e di metodologia; `ENTE_SUPERVISORE` dal campo facoltativo del corso; `ACCREDITAMENTO` dalla sede del progetto, oggi. La carta intestata e i loghi sono quelli del campo `CARTA_INTESTATA` del corso ASR, o, se vuoto, quelli del progetto, validi alla data dell'attestato; la scelta è limitata alle carte dell'ente del progetto (scheda LZ e trigger `PROGETTI_ASR_SICUREZZA_BIU0`). Il comando "Attestati in ZIP" (azione `AttestatiZip`, `TAccordoStatoRegioni.EsportaAttestatiZip`) chiede dove salvare lo ZIP, genera con il modello `Attestato` un PDF per partecipante idoneo, chiamato `Attestato - Cognome Nome.pdf` (se due partecipanti hanno lo stesso nome si aggiunge il numero di iscrizione fra parentesi), e li raccoglie nello ZIP. Il comando richiede un corso già salvato e senza modifiche aperte; se si annulla la generazione, o un PDF non viene prodotto, lo ZIP non viene creato.
+
+### Scenario: corso con carta intestata forzata
+- **Dato** un corso ASR con `CARTA_INTESTATA` valorizzata con una carta dell'ente del progetto, diversa da quella del progetto
+- **Quando** si stampa l'attestato di un partecipante idoneo
+- **Allora** loghi, timbro e firme sono quelli della carta forzata; con il campo vuoto sono quelli del progetto
+
+### Scenario: carta di un altro ente
+- **Dato** un corso ASR a cui si assegna una carta che non è fra quelle dell'ente del progetto
+- **Quando** si salva
+- **Allora** il salvataggio è rifiutato con il messaggio "La carta intestata scelta non è fra quelle dell'ente del progetto"
+
+### Scenario: solo gli idonei
+- **Dato** un corso con nove partecipanti idonei e due non idonei
+- **Quando** si usa il comando "Attestati in ZIP"
+- **Allora** lo ZIP contiene nove PDF, uno per idoneo, ciascuno chiamato `Attestato - Cognome Nome.pdf`
+
+### Scenario: corso senza idonei
+- **Dato** un corso senza partecipanti idonei
+- **Quando** si usa il comando "Attestati in ZIP"
+- **Allora** compare l'avviso che non ci sono attestati da generare e nessun file viene creato
+
 ## GESTY-STA-012 Attestati e modelli degli studenti
 Gli attestati della formazione (sicurezza, HACCP, primo soccorso, apprendistato) e i moduli per lo studente (liberatorie, patto di corresponsabilità, schede di iscrizione) sono modelli Word delle cartelle `Studenti` e `Studenti Documentazione` del cliente, stampati con le regole di STA-003 e STA-010. Non esiste una funzione Delphi che li produca: il modulo `Attestati` non ha logica propria. Perciò i dati di uno studente compaiono se il modello li legge con un dataset esplicito o se, per i campi senza dataset, il nodo selezionato nel menu della scheda è quello dello studente; un attestato che mischia i due modi stampa il nome e lascia vuoti gli altri dati quando il nodo è diverso (ticket 246: correzione fatta sui modelli, quattro file).
 

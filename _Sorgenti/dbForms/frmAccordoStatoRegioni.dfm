@@ -126,5 +126,13 @@ inherited FormAccordoStatoRegioni: TFormAccordoStatoRegioni
       ImageIndex = 1346
       OnExecute = GefosAggiornaTipologieExecute
     end
+    object AttestatiZip: TAction
+      Category = 'Attestati'
+      Caption = 'Attestati in ZIP'
+      Hint = 'Genera in PDF l'#39'attestato di ogni partecipante idoneo e li raccoglie in un file ZIP'
+      ImageIndex = 1496
+      OnExecute = AttestatiZipExecute
+      OnUpdate = GefosAzioneUpdate
+    end
   end
 end
