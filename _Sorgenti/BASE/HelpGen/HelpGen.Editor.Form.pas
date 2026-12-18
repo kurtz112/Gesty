@@ -129,7 +129,6 @@ uses
   HelpGen.Types,
   HelpGen.config,
   HelpGen.AI,
-  HelpGen.Response.Classes,
   HelpGen.Notes,
   HelpGen.Index,
   Vcl.ExtCtrls,
@@ -144,7 +143,7 @@ uses
 
 type
   // Chiamata dalla form delle guide quando l'utente ha salvato un file: serve ad aggiornare indice ed elenco
-  TGuideSavedEvent = procedure(Sender: TObject; const FileName: string) of object;
+  TGuideSavedEvent = THelpGuideSavedEvent;
 
   THelpEditorForm = class(TdxRibbonForm)
     dxRichEditControl: TdxRichEditControl;
@@ -637,19 +636,13 @@ type
     dxBarLargeButton8: TdxBarLargeButton;
     dxBarLargeButton6: TdxBarLargeButton;
     dxBarLargeButton9: TdxBarLargeButton;
-    actNovita: TAction;
-    dxBarManagerBarNovita: TdxBar;
-    dxBarLargeButton11: TdxBarLargeButton;
     Pdf: TAction;
     dxBarLargeButton14: TdxBarLargeButton;
     dxBarLargeButton16: TdxBarLargeButton;
-    GeneraGuida: TAction;
     dxBarManagerBarGenera: TdxBar;
-    dxBarLargeButton17: TdxBarLargeButton;
     ProgressBox: TProgressBox;
     PubblicaDocumentazione: TAction;
     dxBarLargeButtonPubblicaDocumentazione: TdxBarLargeButton;
-    procedure actNovitaExecute(Sender: TObject);
     procedure ApriCartellaExecute(Sender: TObject);
     procedure ApriConWordExecute(Sender: TObject);
     procedure ApriConWordUpdate(Sender: TObject);
@@ -662,7 +655,6 @@ type
     procedure SaveAsAccept(Sender: TObject);
     procedure tbZoomPropertiesChange(Sender: TObject);
     procedure FormCloseQuery(Sender: TObject; var CanClose: Boolean);
-    procedure GeneraGuidaExecute(Sender: TObject);
     procedure PdfExecute(Sender: TObject);
     procedure PdfUpdate(Sender: TObject);
     procedure PubblicaDocumentazioneExecute(Sender: TObject);
@@ -676,7 +668,6 @@ type
     procedure InitHints;
   private
     FHelpFileName: String;
-    FHelpSubject: IHelpSubject;
     FEditingNotes: Boolean;
     FOnFileSaved: TGuideSavedEvent;
     RestrictionManager: TRestrictionManager;
@@ -690,7 +681,6 @@ type
 
     function HelpGenAI: TzHelpGenAI;
     procedure HelpGenAIProcessingStart(Sender: TObject);
-    procedure HelpGenAIDocumentazione(Sender: TObject; Documentazione: THelpGenResponseDocumentazione);
     procedure HelpGenAIError(Sender: TObject; const ErrorMessage: string);
     procedure HelpGenAITestoElaborato(Sender: TObject; const TestoElaborato: string);
     procedure InizializzaMenuAI;
@@ -701,26 +691,15 @@ type
     procedure ExportPDF(const silent: Boolean = false);
     procedure EsportaPdf(const FileNamePdf: string);
     function GuideUfficiali: TArray<string>;
-    function GeneraFileName(HelpFileName: string): string;
-    procedure GeneraHelpDefault;
-    procedure GeneraHelpClaude;
     procedure doSalvaHelpFile;
     procedure ResetDocumentState;
     procedure RestoreAfterPublish;
-  private
-    FSubjectGuideFileName: string;
   public
     constructor Create(aOwner: TComponent); override;
     // Apre la guida (o le sue note dell'ente) in modifica e attende la chiusura dell'editor
     procedure EditGuide(const Guide: string; Notes: Boolean);
-    // Apre l'editor sul file delle novita' (senza attendere)
-    procedure Novita();
 
     property HelpFileName: String read FHelpFileName;
-    // Finestra a cui si riferisce la guida (serve alla generazione automatica); la imposta chi apre l'editor
-    property HelpSubject: IHelpSubject read FHelpSubject write FHelpSubject;
-    // Guida ufficiale della finestra chiamante (percorso del .docx): la generazione vale solo per quella
-    property SubjectGuideFileName: string read FSubjectGuideFileName write FSubjectGuideFileName;
     property OnFileSaved: TGuideSavedEvent read FOnFileSaved write FOnFileSaved;
   end;
 
@@ -747,7 +726,6 @@ uses
   zBaseLib,
   zRestrictions.Types,
   zMsg,
-  HelpGen.Generator,
   System.Types;
 
 {$R *.dfm}
@@ -800,9 +778,6 @@ begin
 
   SaveAs.Dialog.InitialDir := ExtractFilePath(FHelpFileName);
   SaveAs.Dialog.FileName := FHelpFileName;
-
-  dxBarManagerBarNovita.Visible := false;
-  actNovita.Visible := false;
 
   ResetDocumentState;
   InitHints;
@@ -1143,104 +1118,6 @@ begin
     end);
 end;
 
-function THelpEditorForm.GeneraFileName(HelpFileName: string): string;
-var
-  c: char;
-begin
-  result := '';
-
-  for c in HelpFileName do
-    if (c in ['<', '>', ':', '"', '/', '\', '|', '?', '*']) then
-      result := result + ' '
-    else
-      result := result + c;
-
-  result := result.Trim();
-
-  { TODO : Cartelle per guide }
-  result := zHelpConfig.HelpFolder + result + '.docx';
-end;
-
-procedure THelpEditorForm.Novita;
-begin
-  dxBarManagerBarNovita.Visible := true;
-  actNovita.Visible := true;
-
-  FHelpSubject := nil;
-  FEditingNotes := false;
-  FHelpFileName := GeneraFileName('Gesty - Novità');
-
-  if FileExists(HelpFileName) then
-    dxRichEditControl.Document.LoadDocument(HelpFileName, TdxRichEditDocumentFormat.Undefined)
-  else
-    if FileExists(zHelpConfig.TemplateFileName) then
-      dxRichEditControl.Document.LoadDocument(zHelpConfig.TemplateFileName, TdxRichEditDocumentFormat.Undefined);
-
-  dxRichEditControl.Options.DocumentSaveOptions.CurrentFileName := HelpFileName;
-  dxRichEditControl.Options.DocumentSaveOptions.CurrentFormat := dxRichEditControl.DocumentModel.AutodetectDocumentFormat(HelpFileName);
-
-  ResetDocumentState;
-
-  /// /////////////////////////////
-
-  InitHints;
-  dxRibbon.ActiveTab := dxRibbonTabFile;
-
-  Caption := HelpFileName;
-
-  WindowState := wsMaximized;
-
-  if Visible then
-    bringToFront
-  else
-    Show;
-end;
-
-procedure THelpEditorForm.actNovitaExecute(Sender: TObject);
-  procedure NewLine;
-  begin
-    dxRichEditControl.Document.InsertText(dxRichEditControl.Document.CaretPosition, TdxCharacters.LineBreak);
-  end;
-
-  procedure AddParagraph(const styleName: string);
-  var
-    paragraph: IdxRichEditParagraph;
-    style: IdxRichEditParagraphStyle;
-  begin
-    paragraph := dxRichEditControl.Document.InsertParagraph(dxRichEditControl.Document.CaretPosition);
-
-    style := dxRichEditControl.Document.ParagraphStyles[styleName];
-    if assigned(style) then
-      paragraph.style := style
-    else
-      ConfirmOk('Stile ' + styleName + ' non trovato');
-
-    paragraph.PageBreakBefore := false;
-    paragraph.Alignment := TdxParagraphAlignment.left;
-  end;
-
-  procedure AddText(const text: string);
-  begin
-    dxRichEditControl.Document.InsertText(dxRichEditControl.Document.CaretPosition, text);
-  end;
-
-var
-  FormatSettings: TFormatSettings;
-begin
-  GetLocaleFormatSettings(GetThreadLocale, FormatSettings);
-  FormatSettings.ShortDateFormat := 'dd mmmm yyyy';
-
-  dxRichEditControl.Document.InsertText(dxRichEditControl.Document.ActiveSubDocument.Range.Start, TdxCharacters.LineBreak);
-
-  AddParagraph('Subtitle');
-  AddText(Date.ToString(FormatSettings));
-
-  AddParagraph('Normal');
-  AddText('Novità');
-
-  NewLine;
-end;
-
 procedure THelpEditorForm.PdfUpdate(Sender: TObject);
 begin
   Pdf.Enabled := (not HelpFileName.IsEmpty) and (not IsHelpNotesFile(HelpFileName));
@@ -1347,280 +1224,6 @@ begin
   end;
 end;
 
-procedure THelpEditorForm.GeneraHelpDefault;
-  procedure AddParagraph(const styleName: string);
-  var
-    paragraph: IdxRichEditParagraph;
-    style: IdxRichEditParagraphStyle;
-  begin
-    paragraph := dxRichEditControl.Document.AppendParagraph;
-
-    style := dxRichEditControl.Document.ParagraphStyles[styleName];
-    if assigned(style) then
-      paragraph.style := style
-    else
-      ConfirmOk('Stile ' + styleName + ' non trovato');
-
-    paragraph.PageBreakBefore := false;
-    paragraph.Alignment := TdxParagraphAlignment.left;
-  end;
-
-  procedure AddText(const text: string; const AddNewLine: Boolean = true);
-  begin
-    dxRichEditControl.Document.AppendSingleLineText(text);
-
-    if AddNewLine then
-      dxRichEditControl.Document.AppendSingleLineText(TdxCharacters.LineBreak);
-  end;
-
-  procedure NewLine;
-  begin
-    dxRichEditControl.Document.AppendSingleLineText(TdxCharacters.LineBreak);
-  end;
-
-  procedure AddImage(dxSmartImage: TdxSmartImage);
-  var
-    image: IdxRichEditDocumentImage;
-    MaxWidth: single;
-  begin
-    image := dxRichEditControl.Document.AppendImage(dxSmartImage);
-
-    MaxWidth := dxRichEditControl.Document.Sections[0].Page.Width - dxRichEditControl.Document.Sections[0].Margins.left - dxRichEditControl.Document.Sections[0].Margins.Right;
-    if image.Size.cx > MaxWidth then
-    begin
-      image.ScaleX := MaxWidth / image.Size.cx;
-      image.ScaleY := image.ScaleX;
-    end;
-  end;
-
-  procedure AddAction(table: IdxRichEditTable; const Row: Integer; Action: TContainedAction);
-  var
-    bmp: TBitmap;
-    ImageList: TCustomImageList;
-
-    procedure ResetMargins(paragraph: IdxRichEditParagraph);
-    var
-      section: IdxRichEditSection;
-    begin
-      section := dxRichEditControl.Document.GetSection(paragraph.Range.Start);
-      section.Margins.Top := 0;
-      section.Margins.left := 0;
-      section.Margins.Right := 0;
-      section.Margins.Bottom := 0;
-    end;
-
-    procedure AddCellText(const Row, col: Integer; const text: string; const WordWrap: Boolean);
-    var
-      Range: IdxRichEditDocumentRange;
-      paragraph: IdxRichEditParagraph;
-      // cell:TdxTableCell;
-    begin
-      Range := dxRichEditControl.Document.InsertText(table.Cell(Row, col).Range.Start, text);
-      table.Cell(Row, col).WordWrap := WordWrap;
-      table.Cell(Row, col).VerticalAlignment := TdxRichEditTableCellVerticalAlignment.Center;
-
-      table.Cell(Row, col).LeftPadding := 0.2;
-      table.Cell(Row, col).RightPadding := 0;
-      table.Cell(Row, col).TopPadding := 0.2;
-      table.Cell(Row, col).BottomPadding := 0;
-
-      paragraph := dxRichEditControl.Document.GetParagraph(Range.Start);
-      paragraph.SpacingBefore := 0;
-      paragraph.SpacingAfter := 0;
-      paragraph.LineSpacingRule := TdxRichEditParagraphLineSpacing.Single;
-    end;
-
-  var
-    Range: IdxRichEditDocumentRange;
-    paragraph: IdxRichEditParagraph;
-  begin
-    // immagine posizione 0
-    if Action.ImageIndex <> -1 then
-      if Action is TCustomAction then
-      begin
-        ImageList := TCustomAction(Action).Images;
-
-        if assigned(ImageList) then
-          if Action.ImageIndex <= ImageList.Count - 1 then
-          begin
-            bmp := TBitmap.Create;
-            try
-              bmp.PixelFormat := pf32bit;
-              bmp.AlphaFormat := afIgnored;
-              ImageList.GetBitmap(Action.ImageIndex, bmp);
-              Range := dxRichEditControl.Document.InsertImage(table.Cell(Row, 0).Range.Start, bmp).Range;
-
-              paragraph := dxRichEditControl.Document.GetParagraph(Range.Start);
-              paragraph.SpacingBefore := 0;
-              paragraph.SpacingAfter := 0;
-              table.Cell(Row, 0).LeftPadding := 0;
-              table.Cell(Row, 0).RightPadding := 0;
-              table.Cell(Row, 0).TopPadding := 0;
-              table.Cell(Row, 0).BottomPadding := 0;
-
-              paragraph.LineSpacingRule := TdxRichEditParagraphLineSpacing.Single;
-              table.Cell(Row, 0).VerticalAlignment := TdxRichEditTableCellVerticalAlignment.Center;
-            finally
-              FreeAndNil(bmp);
-            end;
-          end;
-      end;
-
-    AddCellText(Row, 1, Action.Caption, false);
-    AddCellText(Row, 2, ShortCutToText(Action.ShortCut), false);
-
-    if Action.Hint.IsEmpty then
-      AddCellText(Row, 3, Action.Caption, true)
-    else
-      AddCellText(Row, 3, Action.Hint, true);
-  end;
-
-  function CreateTable(const RowCount: Integer): IdxRichEditTable;
-  var
-    borderStyle: TdxRichEditTableBorderLineStyle;
-  begin
-    borderStyle := TdxRichEditTableBorderLineStyle.Dotted;
-
-    result := dxRichEditControl.Document.Tables.Add(dxRichEditControl.Document.CaretPosition, RowCount, 4);
-
-    result.Borders.InsideHorizontalBorder.LineStyle := borderStyle;
-    result.Borders.InsideVerticalBorder.LineStyle := borderStyle;
-
-    result.Borders.Top.LineStyle := borderStyle;
-    result.Borders.left.LineStyle := borderStyle;
-    result.Borders.Right.LineStyle := borderStyle;
-    result.Borders.Bottom.LineStyle := borderStyle;
-  end;
-
-  function AddActions(Actions: TList<TContainedAction>): IdxRichEditTable;
-  var
-    Action: TContainedAction;
-    Row: Integer;
-  begin
-    result := CreateTable(Actions.Count);
-
-    Row := 0;
-
-    for Action in Actions do
-    begin
-      AddAction(result, Row, Action);
-      inc(Row);
-    end;
-  end;
-
-var
-  dxSmartImage: TdxSmartImage;
-  table: IdxRichEditTable;
-  Actions: TList<TContainedAction>;
-begin
-
-  if FileExists(zHelpConfig.TemplateFileName) then
-    dxRichEditControl.Document.LoadDocument(zHelpConfig.TemplateFileName, TdxRichEditDocumentFormat.Undefined);
-
-  dxRichEditControl.Options.DocumentSaveOptions.CurrentFileName := HelpFileName;
-  dxRichEditControl.Options.DocumentSaveOptions.CurrentFormat := dxRichEditControl.DocumentModel.AutodetectDocumentFormat(HelpFileName);
-
-  /// //////////////////////////////////////////////////////////////////////////
-  // Titolo
-  AddParagraph('Title');
-  AddText(HelpSubject.HelpCaption, false);
-
-  /// //////////////////////////////////////////////////////////////////////////
-  // Breve descrizione
-  AddParagraph('Normal');
-  AddText('Breve descrizione'); { TODO : recuperare da AI }
-
-  // Esempio di request:
-  // Genera una breve descrizione in italiano (max 50 parole)
-  // destinata ad essere inclusa in un manuale di un gestionale
-  // destinato ai centri di formazione per il modulo gestione risorse.
-  //
-  // Le voci di menù realmente disponibili saranno:
-  //
-  // Risorse
-  // Designazioni d'incarico
-  // Incarichi Di Massima
-  // Contratti
-  // ....
-  //
-  /// //////////////////////////////////////////////////////////////////////////
-  // Immagine
-  AddParagraph('Normal');
-  dxSmartImage := TdxSmartImage.Create;
-  try
-    // dxSmartImage.LoadFromFile(ImageFileName);
-    dxSmartImage.assign(HelpSubject.HelpScreenShot);
-    AddImage(dxSmartImage);
-  finally
-    FreeAndNil(dxSmartImage);
-  end;
-
-  NewLine;
-  /// //////////////////////////////////////////////////////////////////////////
-  // Descrizione estesa
-  AddParagraph('Normal');
-  AddText('Descrizione estesa'); { TODO : recuperare da AI; provare a passare la descrizione breve }
-
-  // Esempio di request:
-  // Espandi questo testo:
-  // @ incollare la descrizione breve ricavata precedentemente
-  // "Il modulo Gestione Risorse centralizza l'amministrazione del personale, docenti, fornitori e aziende partner. Gestisce contratti, incarichi, rilevamento presenze, competenze e autorizzazioni. Include funzioni di monitoraggio costi, controllo ore, valutazioni prestazioni e reportistica completa. Permette l'importazione dati e la gestione di convenzioni, tirocini e disponibilità aziendali."
-  //
-  // Questo testo è destinata ad essere inclusa inun manuale di un gestionale destinato ai centri di formazione.
-  // Sono richieste da 200 a 250 parole. Non suddividere in sottosezioni.
-  //
-  // Le voci di menù realmente disponibili saranno:
-  // Risorse
-  // Designazioni d'incarico
-  // Incarichi Di Massima
-  // Contratti
-  // ....
-  //
-  /// //////////////////////////////////////////////////////////////////////////
-  /// PageControlController.Enum()
-  HelpSubject.HelpInitGen; // nasconde le azioni Admin
-  try
-    // aggiungere Azioni
-    Actions := TList<TContainedAction>.Create;
-    try
-      HelpSubject.HelpEnumActions(Actions);
-
-      if Actions.Count > 0 then
-      begin
-        AddParagraph('Subtitle');
-        AddText('Azioni', false);
-
-        AddParagraph('Normal');
-        table := AddActions(Actions);
-        NewLine;
-      end;
-    finally
-      FreeAndNil(Actions);
-    end;
-  finally
-    HelpSubject.HelpDoneGen;
-  end;
-
-  /// //////////////////////////////////////////////////////////////////////////
-  // Aggiungere "Come fare per"
-  AddParagraph('Subtitle');
-  AddText('Come fare per', false);
-  AddParagraph('Normal');
-
-  ImagesResize;
-  /// //////////////////////////////////////////////////////////////////////////
-end;
-
-procedure THelpEditorForm.GeneraHelpClaude;
-begin
-
-  if FileExists(zHelpConfig.TemplateFileName) then
-    dxRichEditControl.Document.LoadDocument(zHelpConfig.TemplateFileName, TdxRichEditDocumentFormat.Undefined);
-
-  dxRichEditControl.Options.DocumentSaveOptions.CurrentFileName := HelpFileName;
-  dxRichEditControl.Options.DocumentSaveOptions.CurrentFormat := dxRichEditControl.DocumentModel.AutodetectDocumentFormat(HelpFileName);
-end;
-
 // Servizio AI della guida, creato al primo uso. Legge la propria
 // configurazione (fornitore, modello, chiave) da HelpGen_AI.ini, nella stessa
 // cartella dei modelli di richiesta: se il file non c'e' viene creato con i
@@ -1632,7 +1235,6 @@ begin
   begin
     FHelpGenAI := TzHelpGenAI.Create(Self);
     FHelpGenAI.OnProcessingStart := HelpGenAIProcessingStart;
-    FHelpGenAI.OnDocumentazione := HelpGenAIDocumentazione;
     FHelpGenAI.OnTestoElaborato := HelpGenAITestoElaborato;
     FHelpGenAI.OnError := HelpGenAIError;
   end;
@@ -1640,58 +1242,10 @@ begin
   result := FHelpGenAI;
 end;
 
-procedure THelpEditorForm.GeneraGuidaExecute(Sender: TObject);
-begin
-
-  if not assigned(HelpSubject) then
-    exit;
-
-  if not SameText(HelpFileName, SubjectGuideFileName) then
-  begin
-    ConfirmOk('La generazione vale solo per la guida della finestra da cui e'' stata aperta la guida.');
-    exit;
-  end;
-
-  // Una generazione alla volta: la seconda sovrascriverebbe il documento
-  // mentre la prima e' ancora in volo
-  if HelpGenAI.ResponseInProgress then
-  begin
-    ConfirmOk('Generazione della guida gia'' in corso.');
-    exit;
-  end;
-
-  ProgressBox.Caption := 'Generazione Guida';
-  ProgressBox.FirstLabel := 'Creazione della richiesta';
-  ProgressBox.SecondLabel := 'Attendere...';
-  ProgressBox.CancelEnabled := false;
-  ProgressBox.Show;
-  ProgressBox.ProgressDlg.ProgressBar.Properties.Marquee := true;
-  Application.ProcessMessages;
-
-  // Asincrona: il seguito sta in HelpGenAIDocumentazione o in HelpGenAIError,
-  // che chiudono la finestra di attesa. Se la richiesta non parte nemmeno,
-  // l'errore e' gia' passato da HelpGenAIError
-  HelpGenAI.Richiedi(HelpSubject);
-end;
-
 procedure THelpEditorForm.HelpGenAIProcessingStart(Sender: TObject);
 begin
   ProgressBox.FirstLabel := 'Attesa della risposta di ' + HelpGenAI.Configuration.DriverName;
   Application.ProcessMessages;
-end;
-
-procedure THelpEditorForm.HelpGenAIDocumentazione(Sender: TObject; Documentazione: THelpGenResponseDocumentazione);
-var
-  HelpGenGenerator: THelpGenGenerator;
-begin
-  ProgressBox.ProgressDlg.ProgressBar.Properties.Marquee := false;
-  ProgressBox.Close;
-
-  HelpGenGenerator.GeneraDocumentazione(dxRichEditControl, HelpSubject, Documentazione);
-
-  doSalvaHelpFile;
-  ExportPDF(true);
-  dxRichEditControl.DocumentModelModified;
 end;
 
 procedure THelpEditorForm.HelpGenAIError(Sender: TObject; const ErrorMessage: string);
@@ -1849,5 +1403,15 @@ begin
 
   dxRichEditControl.DocumentModelModified := true;
 end;
+
+initialization
+  // Il lettore delle guide (HelpGen.Form, in zPack) apre l'editor solo attraverso questo aggancio:
+  // chi non lo imposta non mostra i pulsanti di modifica
+  zHelpConfig.EditGuideProc :=
+    procedure(const GuideFileName: string; NotesOnly: Boolean; OnFileSaved: THelpGuideSavedEvent)
+    begin
+      HelpEditor.OnFileSaved := OnFileSaved;
+      HelpEditor.EditGuide(GuideFileName, NotesOnly);
+    end;
 
 end.

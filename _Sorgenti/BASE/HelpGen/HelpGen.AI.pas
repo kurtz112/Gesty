@@ -2,54 +2,40 @@
 // Copyright (c) 2026 Luca Zebro - Tutti i diritti riservati.
 // Uso, copia e distribuzione non autorizzati sono vietati.
 //
-// Ultima modifica: 2026-09-13
+// Ultima modifica: 2026-12-18
 // ---------------------------------------------------------------------------
 
 unit HelpGen.AI;
 
-// Generazione della guida tramite un motore AI (oggi Gemini).
-//
-// E' il pezzo che mancava fra il descrittore della form e il generatore del
-// documento Word. Il giro completo e':
-//
-//   BaseForm.HelpDescribeForm
-//     -> TBaseFormDescriptor.GeneraRequest   (descrittore in TOON + modello di
-//                                             richiesta HelpGen_RichiestaCompleta.txt)
-//       -> TzHelpGenAI.Richiedi              (questa unit: invio e attesa)
-//         -> risposta del modello, chiesta in TOON per spendere meno token
-//           -> InterpretaRisposta            (TOON o JSON, indifferentemente)
-//             -> THelpGenResponseDocumentazione.FromJSON
-//               -> THelpGenGenerator.GeneraDocumentazione (Word)
+// Elaborazione dei testi dell'editor delle guide tramite un motore AI (oggi Gemini):
+// riscrivi, espandi, sintetizza, note di avvertenza, correggi, istruzione libera.
+// La generazione automatica di una guida intera e' stata tolta (2026-12-18): le guide
+// si scrivono dai .md di _Guide con la skill /guide.
 //
 // Questa unit non sa nulla del fornitore: parla solo con TzAIEngine. Cambiare
 // da Gemini a un altro fornitore e' una riga della configurazione.
 //
-// Configurazione: un esemplare DEDICATO, separato da quello della chat. La
-// generazione di un documento vuole impostazioni diverse da una conversazione
-// (modello piu' capace, molti piu' token in uscita, temperatura bassa, attesa
-// lunga) e non deve essere disturbata da chi cambia modello nella tendina
-// della chat. Si legge da HelpGen_AI.ini, nella cartella dei modelli di
-// richiesta, e alla prima esecuzione il file viene creato con i predefiniti.
+// Configurazione: un esemplare DEDICATO, separato da quello della chat. Un
+// documento vuole impostazioni diverse da una conversazione (modello piu'
+// capace, molti piu' token in uscita, temperatura bassa, attesa lunga) e non
+// deve essere disturbato da chi cambia modello nella tendina della chat. Si
+// legge da HelpGen_AI.ini, nella cartella dei modelli, e alla prima esecuzione
+// il file viene creato con i predefiniti.
 //
-// La richiesta e' asincrona: Richiedi ritorna subito, la risposta arriva su
-// OnDocumentazione (sul thread principale). L'oggetto THelpGenResponseDocumentazione
-// consegnato all'evento appartiene a questa unit e viene distrutto all'uscita
-// dall'evento: chi lo riceve lo usa e basta, non lo conserva.
+// La richiesta e' asincrona: ElaboraTesto ritorna subito, la risposta arriva su
+// OnTestoElaborato (sul thread principale).
 
 interface
 
 uses
   System.SysUtils,
   System.Classes,
-  HelpGen.Types,
-  HelpGen.Response.Classes,
   zAI.Configuration,
   zAI.Engine;
 
 const
-  // Etichette dei due formati riconosciuti in risposta
-  FormatoJSON = 'JSON';
-  FormatoTOON = 'TOON';
+  // Nome della traccia grezza dell'ultima risposta (Response_Raw_<nome>.txt)
+  HelpGenTraceName = 'TestoEditor';
 
   // Sezione e nome del file di configurazione del servizio AI della guida.
   // Ripiego: la configurazione vera sta nel database (AI_UTILIZZI, utilizzo
@@ -67,8 +53,6 @@ const
   HelpGenDefaultTemperature = 0.2;
 
 type
-  THelpGenAIMode = (hmDocumentazione, hmElaborazioneTesto);
-
   THelpGenAIAzioneTesto = (
     atRiscrivi,
     atEspandi,
@@ -78,21 +62,13 @@ type
     atPromptLibero
   );
 
-  TzHelpGenDocumentazioneEvent = procedure(Sender: TObject;
-    Documentazione: THelpGenResponseDocumentazione) of object;
-
   TzHelpGenTestoEvent = procedure(Sender: TObject; const TestoElaborato: string) of object;
 
   TzHelpGenAI = class(TComponent)
   private
     FEngine: TzAIEngine;
-    // Tiene viva la form da documentare per tutta la richiesta, che e' asincrona
-    FHelpSubject: IHelpSubject;
-    FModuleName: string;
-    FMode: THelpGenAIMode;
     FAzioneTestoCorrente: THelpGenAIAzioneTesto;
     FOnProcessingStart: TNotifyEvent;
-    FOnDocumentazione: TzHelpGenDocumentazioneEvent;
     FOnTestoElaborato: TzHelpGenTestoEvent;
     FOnError: TzAITextEvent;
     procedure EngineProcessingStart(Sender: TObject);
@@ -110,24 +86,6 @@ type
   public
     constructor Create(AOwner: TComponent); override;
 
-    // Estrae il JSON dal testo consegnato dal modello: toglie le recinzioni
-    // ```json, il BOM e qualunque frase di contorno prima o dopo l'oggetto.
-    // Ritorna stringa vuota se nel testo non c'e' un oggetto JSON.
-    class function EstraiJSON(const AText: string): string;
-
-    // Lettura tollerante: riconosce da sola se la risposta e' in JSON o in
-    // TOON e restituisce comunque JSON, l'unica cosa che
-    // THelpGenResponseDocumentazione.FromJSON sa interpretare.
-    // Si chiede il TOON per risparmiare token in uscita, ma il modello ogni
-    // tanto risponde in JSON lo stesso: senza questa doppia strada una
-    // generazione riuscita andrebbe buttata via per il solo formato.
-    // AFormato riporta quale strada ha funzionato, per la traccia e per il log.
-    class function InterpretaRisposta(const AText: string; out AJson, AFormato: string): Boolean;
-
-    // Avvia la generazione per la form indicata. Ritorna Falso se la richiesta
-    // non e' nemmeno partita (in quel caso OnError e' gia' scattato).
-    function Richiedi(const AHelpSubject: IHelpSubject): Boolean;
-
     // Elabora un brano di testo (o argomento) dell'editor secondo l'azione redazionale specificata
     function ElaboraTesto(const ATesto: string; const AAzione: THelpGenAIAzioneTesto;
       const AIstruzioneUtente: string = ''): Boolean;
@@ -141,11 +99,9 @@ type
     // la distrugge con se stesso: qui si legge e si modifica, non si libera.
     property Configuration: TzAIConfiguration read GetConfiguration;
     property ResponseInProgress: Boolean read GetResponseInProgress;
-    property Mode: THelpGenAIMode read FMode;
     property AzioneTestoCorrente: THelpGenAIAzioneTesto read FAzioneTestoCorrente;
 
     property OnProcessingStart: TNotifyEvent read FOnProcessingStart write FOnProcessingStart;
-    property OnDocumentazione: TzHelpGenDocumentazioneEvent read FOnDocumentazione write FOnDocumentazione;
     property OnTestoElaborato: TzHelpGenTestoEvent read FOnTestoElaborato write FOnTestoElaborato;
     property OnError: TzAITextEvent read FOnError write FOnError;
   end;
@@ -154,16 +110,9 @@ implementation
 
 uses
   System.IOUtils,
-  System.JSON,
-  zz.toon,
   SmartInspect.Vcl.SiAuto,
   AI.Bridge,
   HelpGen.Config;
-
-resourcestring
-  MsgRispostaIlleggibile = 'La risposta del servizio AI non e'' interpretabile ne'' come JSON ne'' come TOON. Il testo ricevuto e'' in Response_Raw_<modulo>.txt.';
-  MsgRispostaNonInterpretabile = 'La risposta del servizio AI non e'' interpretabile: %s';
-  MsgNessunaForm = 'Nessuna form da documentare.';
 
 { TzHelpGenAI }
 
@@ -173,7 +122,6 @@ var
 begin
   inherited Create(AOwner);
 
-  FMode := hmDocumentazione;
   FAzioneTestoCorrente := atRiscrivi;
 
   // Configurazione dedicata alla guida: predefiniti da documento, poi il file
@@ -185,8 +133,7 @@ begin
   Configurazione.MaxToken := HelpGenDefaultMaxToken;
   Configurazione.Timeout := HelpGenDefaultTimeout;
   Configurazione.Temperature := HelpGenDefaultTemperature;
-  // Le istruzioni permanenti stanno gia' nel modello di richiesta
-  // HelpGen_RichiestaCompleta.txt: qui resterebbero duplicate
+  // Le istruzioni stanno gia' nel testo di ogni richiesta (ElaboraTesto)
   Configurazione.SystemInstruction := '';
   // La guida non deve registrare il motore presso i componenti DevExpress:
   // quello lo fa il pannello di chat, una volta sola per applicazione
@@ -268,37 +215,6 @@ begin
   Result := FEngine.TestConnection(Response);
 end;
 
-function TzHelpGenAI.Richiedi(const AHelpSubject: IHelpSubject): Boolean;
-var
-  Richiesta: string;
-begin
-  Result := False;
-
-  if not Assigned(AHelpSubject) then
-  begin
-    ReportError(MsgNessunaForm);
-    Exit;
-  end;
-
-  FMode := hmDocumentazione;
-  FHelpSubject := AHelpSubject;
-  FModuleName := AHelpSubject.HelpModuleName;
-
-  try
-    // Descrittore della form + modello di richiesta: e' qui che entra tutto
-    // il contesto costruito da zAI.Descriptors
-    Richiesta := AHelpSubject.HelpDescribeForm;
-  except
-    on E: Exception do
-    begin
-      ReportError(E.Message);
-      Exit;
-    end;
-  end;
-
-  Result := FEngine.Ask(Richiesta);
-end;
-
 function TzHelpGenAI.ElaboraTesto(const ATesto: string; const AAzione: THelpGenAIAzioneTesto;
   const AIstruzioneUtente: string = ''): Boolean;
 var
@@ -307,13 +223,7 @@ var
 begin
   Result := False;
 
-  FMode := hmElaborazioneTesto;
   FAzioneTestoCorrente := AAzione;
-
-  if Assigned(FHelpSubject) then
-    FModuleName := FHelpSubject.HelpModuleName
-  else
-    FModuleName := 'TestoEditor';
 
   case AAzione of
     atRiscrivi:
@@ -390,196 +300,39 @@ begin
   ReportError(ErrorMessage);
 end;
 
-class function TzHelpGenAI.EstraiJSON(const AText: string): string;
-var
-  Testo: string;
-  Inizio: Integer;
-  Fine: Integer;
-begin
-  Result := '';
-  Testo := AText;
-
-  // Il modello incornicia quasi sempre il JSON con ```json ... ```, e a volte
-  // ci aggiunge una frase di cortesia prima o dopo. Si tiene il tratto che va
-  // dalla prima graffa aperta all'ultima chiusa: e' l'oggetto di risposta
-  Testo := Testo.Replace('```', '', [rfReplaceAll]);
-  Testo := Testo.Replace(#$FEFF, '', [rfReplaceAll]);
-
-  Inizio := Testo.IndexOf('{');
-  Fine := Testo.LastIndexOf('}');
-
-  if (Inizio < 0) or (Fine <= Inizio) then
-    Exit;
-
-  Result := Testo.Substring(Inizio, Fine - Inizio + 1);
-end;
-
-class function TzHelpGenAI.InterpretaRisposta(const AText: string; out AJson, AFormato: string): Boolean;
-
-  // Il JSON deve interpretarsi davvero, non solo somigliare a un JSON: la
-  // prova e' il parser, non l'aspetto della prima riga
-  function ProvaJSON: Boolean;
-  var
-    Testo: string;
-    Valore: TJSONValue;
-  begin
-    Result := False;
-    Testo := EstraiJSON(AText);
-
-    if Testo.IsEmpty then
-      exit;
-
-    Valore := TJSONObject.ParseJSONValue(Testo, False, False);
-
-    if not Assigned(Valore) then
-      exit;
-
-    try
-      Result := (Valore is TJSONObject) and (TJSONObject(Valore).Count > 0);
-
-      if Result then
-      begin
-        AJson := Testo;
-        AFormato := FormatoJSON;
-      end;
-    finally
-      Valore.Free;
-    end;
-  end;
-
-  function ProvaTOON: Boolean;
-  var
-    Valore: TJSONValue;
-  begin
-    Result := False;
-
-    try
-      Valore := TzToon.ToJsonValue(AText);
-    except
-      // il lettore TOON e' tollerante, ma se proprio non ce la fa non deve
-      // portarsi dietro la generazione
-      exit;
-    end;
-
-    try
-      Result := (Valore is TJSONObject) and (TJSONObject(Valore).Count > 0);
-
-      if Result then
-      begin
-        AJson := Valore.ToJSON;
-        AFormato := FormatoTOON;
-      end;
-    finally
-      Valore.Free;
-    end;
-  end;
-
-var
-  Ripulito: string;
-begin
-  AJson := '';
-  AFormato := '';
-
-  // Si prova per prima la strada che il testo suggerisce, l'altra come rete
-  Ripulito := AText.Replace(#$FEFF, '', [rfReplaceAll]).Replace('```', '', [rfReplaceAll]).TrimLeft;
-
-  if Ripulito.StartsWith('{') or Ripulito.StartsWith('[') then
-  begin
-    Result := ProvaJSON;
-
-    if not Result then
-      Result := ProvaTOON;
-  end
-  else
-  begin
-    Result := ProvaTOON;
-
-    if not Result then
-      Result := ProvaJSON;
-  end;
-end;
-
 procedure TzHelpGenAI.EngineResponse(Sender: TObject; const Text: string);
 var
-  JSON: string;
-  Formato: string;
-  Documentazione: THelpGenResponseDocumentazione;
   TestoPulito: string;
   Linee: TStringList;
 begin
   // Traccia grezza di quello che ha risposto il modello: quando la risposta
-  // non si lascia interpretare e' l'unico modo per capire cosa e' arrivato
+  // non e' quella attesa e' l'unico modo per capire cosa e' arrivato
   try
-    TFile.WriteAllText(zHelpConfig.TemplateFolder + 'Response_Raw_' + FModuleName + '.txt', Text);
+    TFile.WriteAllText(zHelpConfig.TemplateFolder + 'Response_Raw_' + HelpGenTraceName + '.txt', Text);
   except
-    // la traccia non deve far fallire la generazione
+    // la traccia non deve far fallire l'elaborazione
   end;
 
-  if FMode = hmElaborazioneTesto then
+  TestoPulito := Text.Trim;
+
+  // Rimuove eventuali recinzioni di codice markdown (```...) prodotte dal modello
+  if TestoPulito.StartsWith('```') then
   begin
-    TestoPulito := Text.Trim;
-
-    // Rimuove eventuali recinzioni di codice markdown (```...) prodotte dal modello
-    if TestoPulito.StartsWith('```') then
-    begin
-      Linee := TStringList.Create;
-      try
-        Linee.Text := TestoPulito;
-        if Linee.Count > 0 then
-          Linee.Delete(0);
-        if (Linee.Count > 0) and Linee[Linee.Count - 1].Trim.StartsWith('```') then
-          Linee.Delete(Linee.Count - 1);
-        TestoPulito := Linee.Text.Trim;
-      finally
-        Linee.Free;
-      end;
-    end;
-
-    if Assigned(FOnTestoElaborato) then
-      FOnTestoElaborato(Self, TestoPulito);
-    Exit;
-  end;
-
-  if not InterpretaRisposta(Text, JSON, Formato) then
-  begin
-    ReportError(MsgRispostaIlleggibile);
-    Exit;
-  end;
-
-  SiMain.LogString('HelpGen: formato della risposta', Formato);
-
-  // Prima scrittura non formattata: se FromJSON solleva, il file resta
-  // comunque a disposizione per l'esame
-  try
-    TFile.WriteAllText(zHelpConfig.TemplateFolder + 'Response_' + FModuleName + '.json', JSON);
-  except
-    // idem
-  end;
-
-  try
-    Documentazione := THelpGenResponseDocumentazione.FromJSON(JSON);
-  except
-    on E: Exception do
-    begin
-      ReportError(Format(MsgRispostaNonInterpretabile, [E.Message]));
-      Exit;
-    end;
-  end;
-
-  try
-    // Sovrascrive, adesso che si sa che e' valido, con il JSON formattato
+    Linee := TStringList.Create;
     try
-      TFile.WriteAllText(zHelpConfig.TemplateFolder + 'Response_' + FModuleName + '.json',
-        Documentazione.ToJSONString);
-    except
-      // idem
+      Linee.Text := TestoPulito;
+      if Linee.Count > 0 then
+        Linee.Delete(0);
+      if (Linee.Count > 0) and Linee[Linee.Count - 1].Trim.StartsWith('```') then
+        Linee.Delete(Linee.Count - 1);
+      TestoPulito := Linee.Text.Trim;
+    finally
+      Linee.Free;
     end;
-
-    if Assigned(FOnDocumentazione) then
-      FOnDocumentazione(Self, Documentazione);
-  finally
-    Documentazione.Free;
   end;
+
+  if Assigned(FOnTestoElaborato) then
+    FOnTestoElaborato(Self, TestoPulito);
 end;
 
 end.

@@ -75,9 +75,6 @@ object HelpEditorForm: THelpEditorForm
           ToolbarName = 'dxBarManagerBar1'
         end
         item
-          ToolbarName = 'dxBarManagerBarNovita'
-        end
-        item
           ToolbarName = 'dxBarManagerBar7'
         end>
       Index = 0
@@ -2502,26 +2499,6 @@ object HelpEditorForm: THelpEditorForm
       Visible = True
       WholeRow = False
     end
-    object dxBarManagerBarNovita: TdxBar
-      Caption = 'Notit'#224
-      CaptionButtons = <>
-      DockedLeft = 783
-      DockedTop = 0
-      FloatLeft = 1245
-      FloatTop = 2
-      FloatClientWidth = 0
-      FloatClientHeight = 0
-      ItemLinks = <
-        item
-          Visible = True
-          ItemName = 'dxBarLargeButton11'
-        end>
-      OneOnRow = False
-      Row = 0
-      UseOwnFont = False
-      Visible = True
-      WholeRow = False
-    end
     object dxBarManagerBarGenera: TdxBar
       Caption = 'Genera'
       CaptionButtons = <>
@@ -2532,10 +2509,6 @@ object HelpEditorForm: THelpEditorForm
       FloatClientWidth = 0
       FloatClientHeight = 0
       ItemLinks = <
-        item
-          Visible = True
-          ItemName = 'dxBarLargeButton17'
-        end
         item
           Visible = True
           ItemName = 'dxBarLargeButtonPubblicaDocumentazione'
@@ -2714,20 +2687,12 @@ object HelpEditorForm: THelpEditorForm
       Action = ApriConWord
       Category = 0
     end
-    object dxBarLargeButton11: TdxBarLargeButton
-      Action = actNovita
-      Category = 0
-    end
     object dxBarLargeButton14: TdxBarLargeButton
       Action = SaveAs
       Category = 0
     end
     object dxBarLargeButton16: TdxBarLargeButton
       Action = Pdf
-      Category = 0
-    end
-    object dxBarLargeButton17: TdxBarLargeButton
-      Action = GeneraGuida
       Category = 0
     end
     object dxBarLargeButtonPubblicaDocumentazione: TdxBarLargeButton
@@ -5211,21 +5176,11 @@ object HelpEditorForm: THelpEditorForm
       ImageIndex = 184
       OnExecute = ChiudiExecute
     end
-    object actNovita: TAction
-      Caption = 'Novit'#224
-      ImageIndex = 186
-      OnExecute = actNovitaExecute
-    end
     object Pdf: TAction
       Caption = 'Pubblica Guida Pdf'
       ImageIndex = 176
       OnExecute = PdfExecute
       OnUpdate = PdfUpdate
-    end
-    object GeneraGuida: TAction
-      Caption = 'Genera Guida'
-      ImageIndex = 188
-      OnExecute = GeneraGuidaExecute
     end
     object PubblicaDocumentazione: TAction
       Caption = 'Pubblica Tutta la Documentazione'

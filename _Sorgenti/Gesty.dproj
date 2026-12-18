@@ -256,20 +256,11 @@
         <DCCReference Include="dbForms\frmRisorse.pas">
             <Form>FormRisorse</Form>
         </DCCReference>
-        <DCCReference Include="BASE\HelpGen\HelpGen.Form.pas">
-            <Form>HelpForm</Form>
-        </DCCReference>
         <DCCReference Include="BASE\HelpGen\HelpGen.Editor.Form.pas">
             <Form>HelpEditorForm</Form>
         </DCCReference>
-        <DCCReference Include="BASE\HelpGen\HelpGen.Notes.pas"/>
-        <DCCReference Include="BASE\HelpGen\HelpGen.Index.pas"/>
-        <DCCReference Include="BASE\HelpGen\HelpGen.Response.classes.pas"/>
-        <DCCReference Include="BASE\HelpGen\HelpGen.Generator.pas"/>
         <DCCReference Include="BASE\HelpGen\HelpGen.descriptor.pas"/>
         <DCCReference Include="BASE\HelpGen\HelpGen.Request.classes.pas"/>
-        <DCCReference Include="BASE\HelpGen\HelpGen.types.pas"/>
-        <DCCReference Include="BASE\HelpGen\HelpGen.config.pas"/>
         <DCCReference Include="DataModules\WizInserimentoStudenteDM.pas">
             <Form>WizInserimentoStudente</Form>
             <DesignClass>TDataModule</DesignClass>

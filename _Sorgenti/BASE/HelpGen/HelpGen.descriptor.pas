@@ -68,8 +68,6 @@ type
     // contesto chat AI. Solleva se AComp non supporta IzBaseComponent.
     function GenerateDescriptor(const AComp: IInterface): TAIComponentDescriptor;
 
-    function GeneraRequest(BaseForm: TBaseForm): string;
-
     { Il solo descrittore della form, in TOON, senza il modello di prompt e
       senza scrivere tracce su file. Nasce per il contesto della chat: li'
       serve sapere com'e' fatta la scheda, non ordinare una guida. }
@@ -428,51 +426,6 @@ begin
     finally
       RequestValue.Free;
     end;
-  finally
-    Request.Free;
-  end;
-end;
-
-function TBaseFormDescriptor.GeneraRequest(BaseForm: TBaseForm): string;
-var
-  RequestTemplateFileName: string;
-  logFileName: string;
-  template, s: string;
-  Request: THelpGenRequestDocumentazione;
-  RequestValue: TJSONValue;
-begin
-  result := '';
-
-  RequestTemplateFileName := zHelpConfig.TemplateFolder + 'HelpGen_RichiestaCompleta.txt';
-  logFileName := zHelpConfig.TemplateFolder + 'Request_' + BaseForm.HelpModuleName + '.txt';
-
-  if not TFile.Exists(RequestTemplateFileName) then
-    raise exception.Create('Il template non esiste: ' + slineBreak + zHelpConfig.TemplateFolder + 'HelpGen_RichiestaCompleta.txt');
-
-  template := TFile.ReadAllText(RequestTemplateFileName);
-
-  Request := DescribeForm(BaseForm);
-  try
-    // Il descrittore viaggia in TOON, non in JSON: stessa informazione, circa
-    // un quarto di caratteri in meno del JSON compatto (gli elenchi di azioni
-    // diventano tabelle, con i nomi dei campi scritti una volta sola invece
-    // che su ogni riga). ATTENZIONE: il modello di richiesta
-    // HelpGen_RichiestaCompleta.txt deve dichiarare che il modulo e' in TOON e
-    // che la RISPOSTA va comunque data in JSON, perche' il TOON qui si sa solo
-    // scrivere, non rileggere
-    RequestValue := Request.ToJSONObject;
-    try
-      s := template.Replace('@@modulo@@', TzToon.FromJsonValue(RequestValue), [rfIgnoreCase, rfReplaceAll]);
-    finally
-      RequestValue.Free;
-    end;
-
-    // Traccia di quello che viene spedito davvero. Il TOON e' gia' leggibile:
-    // non serve piu' la doppia versione, formattata per l'occhio e compatta
-    // per il modello
-    TFile.WriteAllText(logFileName, s);
-
-    result := s;
   finally
     Request.Free;
   end;

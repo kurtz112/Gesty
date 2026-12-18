@@ -301,8 +301,6 @@ type
     function HelpGetAction(const ActionName: string): TCustomAction;
     function IHelpSubject.HelpGetAction = HelpGetAction;
 
-    function HelpDescribeForm: string;
-    function IHelpSubject.HelpDescribeForm = HelpDescribeForm;
     function HelpDescribeContext: string;
     function IHelpSubject.HelpDescribeContext = HelpDescribeContext;
     // Guide in piu' della principale ('Cartella\File' senza estensione): le finestre con piu' guide
@@ -1904,24 +1902,11 @@ begin
     Result := FormController.LayoutController.TreeMenu.GetMenuItems;
 end;
 
-function TBaseForm.HelpDescribeForm: string;
-var
-  BaseFormDescriptor: TBaseFormDescriptor;
-begin
-  HelpInitGen;
-  try
-    Result := BaseFormDescriptor.GeneraRequest(Self);
-  finally
-    HelpDoneGen;
-  end;
-end;
-
 function TBaseForm.HelpDescribeContext: string;
 var
   BaseFormDescriptor: TBaseFormDescriptor;
 begin
-  { Il solo descrittore: niente modello di prompt. Vedi HelpDescribeForm, che
-    invece la richiesta della guida la costruisce per intero. }
+  { Il solo descrittore della form, per il contesto della chat AI: niente modello di prompt. }
   HelpInitGen;
   try
     Result := BaseFormDescriptor.DescriviContesto(Self);
