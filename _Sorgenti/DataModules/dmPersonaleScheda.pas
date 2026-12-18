@@ -41,6 +41,8 @@ type
   private
     LastData: TDate;
     LastOraFine: TTime;
+    // Mantis #411 - 2026-12-18: vero dall'inserimento di un rilevamento nuovo fino al salvataggio
+    NuovoRilevamento: boolean;
     DisableRilevamentoFieldChanged: Boolean;
     // Timesheet: progetti scelti alla stampa da affiancare al principale ("id,id,id", massimo otto)
     ElencoProgettiColonne: string;
@@ -100,6 +102,7 @@ uses
   zOffice.Reports,
    
   dmCommon,
+  MonteOre.Avvisi,
   zFrmParams,
   zMsg,
   zBaseLib,
@@ -261,8 +264,9 @@ begin
     LastOraFine := EncodeTime(07, 00, 00, 00);
 
   // 2026-12-11: il rilevamento si salva anche senza incarico valido, ma l'operatore ne e' avvisato
-  if Assigned(DataSet.FindField('ID_INCARICO')) and DataSet.FieldByName('ID_INCARICO').IsNull then
-    ConfirmOk('Attenzione: il rilevamento e'' stato salvato senza un incarico valido, quindi le ore non sono imputate a nessun incarico.');
+  // Mantis #411 - 2026-12-18: l'avviso senza incarico e quello di esaurimento del monte ore stanno in MonteOre.Avvisi
+  AvvisaMonteOre(DataSet, NuovoRilevamento, 'e'' stato salvato');
+  NuovoRilevamento := False;
 end;
 
 procedure TPersonaleScheda.RilevamentoDataChanged(Sender: TField);
@@ -416,6 +420,7 @@ procedure TPersonaleScheda.RilevamentiNewRecord(DataSet: TDataSet);
 var
   Master: TDataSet;
 begin
+  NuovoRilevamento := True;
   Master := getDataSet('Personale');
 
   DataSet.FieldByName('ID_RISORSA').AsInteger := Master.FieldByName('ID_PERSONALE').AsInteger;

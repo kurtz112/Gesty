@@ -1,8 +1,8 @@
 ---
 area: Rilevamento ore
 progetto: Gesty
-aggiornato: 2026-12-16
-rilascio: Ticket_Gesty/407 - Validazione ore collaboratori esterni/001
+aggiornato: 2026-12-18
+rilascio: Ticket_Gesty/411 - Ore residue collaboratori colonna nel rilevamento ore e aler/001
 header: "Gesty | SOLUZIONI PER LA FORMAZIONE PROFESSIONALE E SERVIZI ALLA PERSONA."
 footer: "| www.zebro.it/gesty"
 colore_pagina: "#699E38"
@@ -52,7 +52,7 @@ Ogni tipo di incarico dichiara da dove si può rilevare (`ZZ_TIPI_INCARICO.TIPO_
 - **Allora** compare "Il valore selezionato è disabilitato." e il valore non viene accettato
 
 ## GESTY-RIL-003 Incarico facoltativo
-Un rilevamento può non avere incarico. Nella scheda personale e nel modulo Rilevamento Ore l'incarico non si sceglie a mano: viene ricavato da progetto, tipo, data e ore (`INCARICHI_GET_PRESENZE`); se nessun incarico li copre, o se quello che li copre non ha ore residue sufficienti, il campo resta vuoto e il rilevamento si salva lo stesso. Le ore senza incarico non entrano nei controlli legati all'incarico (GESTY-RIL-005, 013, 014, 015) e nella validazione (GESTY-RIL-008); la sovrapposizione con altre ore dello stesso docente viene invece controllata (GESTY-RIL-006).
+Un rilevamento può non avere incarico. Nella scheda personale e nel modulo Rilevamento Ore l'incarico non si sceglie a mano: viene ricavato da progetto, tipo, data e ore (`INCARICHI_GET_PRESENZE`); se nessun incarico li copre, o se quello che li copre non ha ore residue sufficienti, il campo resta vuoto e il rilevamento si salva lo stesso, salvo per i collaboratori esterni dove la voce `CONFIG.RILEVAMENTO_ORE_INCARICO_OBBLIGATORIO_ESTERNI` è accesa (ticket 411, vedi sotto). Le ore senza incarico non entrano nei controlli legati all'incarico (GESTY-RIL-005, 013, 014, 015) e nella validazione (GESTY-RIL-008); la sovrapposizione con altre ore dello stesso docente viene invece controllata (GESTY-RIL-006).
 
 ### Scenario: nessun incarico copre il rilevamento
 - **Dato** un docente senza incarichi sul progetto per quel tipo e quella data
@@ -355,6 +355,28 @@ In agenda i rilevamenti compaiono solo se lo strato "Rilevamenti" è attivo. È 
 - **Dato** un utente che ha spento lo strato dei rilevamenti
 - **Quando** riapre l'agenda
 - **Allora** i rilevamenti non compaiono finché non lo riaccende
+
+## GESTY-RIL-023 Monte ore dell'incarico: colonna, avviso e incarico obbligatorio (ticket 411)
+Tre interventi, i primi due informativi, il terzo un blocco. Gli ultimi due sono voci della tabella `CONFIG`, **spente di default** in ogni database; Codebri le accende con lo script `GESTY-411-attivazione-codebri.sql`.
+
+1. **Colonna "Ore Residue".** Nelle griglie del modulo Rilevamento Ore (Personale_Rilevamento_Ore e Incarichi_Ore_Rilevate) è visibile, in sola lettura, la colonna "Ore Residue" dell'incarico; nella scheda dell'agenda c'era già. Vale per tutti i clienti. Il residuo è quello dell'ultimo inserimento completato, non di quello in corso.
+2. **Avviso di esaurimento** (`CONFIG.ORE_RESIDUE_AVVISO_ATTIVO`, soglia `CONFIG.ORE_RESIDUE_AVVISO_PERCENTUALE`, predefinita 20). Dopo l'inserimento di un rilevamento nuovo con incarico, chi rileva riceve un avviso quando l'incarico attraversa la soglia (restano al più il 20% delle ore attribuite), quando arriva a zero e quando supera il monte ore; da zero in poi l'avviso si ripete a ogni inserimento. Vale in modulo Rilevamento Ore, scheda personale e agenda. Un rilevamento salvato senza incarico mostra, con la voce accesa, un avviso più esplicito: l'incarico può essere esaurito. L'avviso al Responsabile del settore non è ancora previsto.
+3. **Incarico obbligatorio per i collaboratori esterni** (`CONFIG.RILEVAMENTO_ORE_INCARICO_OBBLIGATORIO_ESTERNI`). Con la voce accesa il trigger `ORE_RILEVATE_BIU0` rifiuta un rilevamento senza incarico se la risorsa è esterna (tipo contratto dell'inquadramento alla data diverso da D, aziende escluse). Il controllo si fa all'inserimento e quando si toglie l'incarico o cambiano risorsa, data, ore o progetto; non si applica alle elaborazioni automatiche (OmniaTime, importazione GRS).
+
+### Scenario: avviso alla soglia
+- **Dato** un incarico di 500 ore con 102 ore residue e la voce di avviso accesa con soglia 20
+- **Quando** si inserisce un rilevamento nuovo di 2 ore
+- **Allora** compare l'avviso che l'incarico sta per esaurire il monte ore, con 100 ore residue
+
+### Scenario: collaboratore esterno senza incarico
+- **Dato** un collaboratore esterno con la voce di obbligo accesa e nessun incarico con ore residue
+- **Quando** inserisce un rilevamento
+- **Allora** il salvataggio si ferma con "Il rilevamento ore richiede un incarico"
+
+### Scenario: voci spente
+- **Dato** un database con le due voci spente
+- **Quando** si rileva un'ora senza incarico
+- **Allora** il rilevamento si salva e compare solo l'avviso generico di mancanza di incarico
 
 ## GESTY-RIL-022 Elenco delle ore non validate
 L'autorizzazione al pagamento prende solo le ore validate e non segnala quelle rimaste fuori. Per non perdere nessuno, in Risorse, gruppo Controlli, la voce "Ore Non Validate" (ticket 346) mostra una riga per ente, risorsa, progetto, corso, anno e mese quando in quel progetto e corso nel mese c'è almeno un'ora non validata, oppure almeno un'ora validata che nessuna autorizzazione non annullata contiene. Il corso è quello indicato sul rilevamento ed è vuoto quando il rilevamento non ne ha: in quel caso le ore del progetto stanno su una riga sola. Il totale di una risorsa nel mese è la somma delle sue righe. Per ogni riga: id e denominazione del progetto, id e descrizione completa del corso, ore e numero di rilevamenti non validati, prima e ultima data non validata, ore senza incarico (che non si possono validare, GESTY-RIL-008), ore validate non ancora autorizzate. Le ore validate su un incarico collegato a un master non contano fra le non autorizzate, perché l'autorizzazione le paga attraverso il master. Si filtra per ente, mese, anno e dipendente; "dipendente" è l'inquadramento congelato sull'ora e, in mancanza, quello dell'incarico. Il filtro "Da Validare" (ticket 375) separa i due motivi per cui una riga compare: "Sì" tiene le righe con almeno un'ora non validata, "No" quelle con sole ore validate non autorizzate, "Tutti", il valore iniziale, le mostra entrambe; la colonna "Da Validare" dice lo stesso riga per riga. L'elenco è di sola lettura: si valida da "Rilevamenti Per Settore Aziendale".

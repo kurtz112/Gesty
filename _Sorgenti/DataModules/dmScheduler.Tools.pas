@@ -192,7 +192,7 @@ uses
   System.DateUtils, System.Variants, System.IOUtils, cxExportSchedulerLink,
     zOffice, zOffice.types, Gesty_StoredProcs,
   WizInserimentoIncaricoFrm, dmCommon, ConfigModule, zMsg, Gesty.Authorizations,
-  zDX;
+  zDX, MonteOre.Avvisi;
 
 {%CLASSGROUP 'Vcl.Controls.TControl'}
 {$R *.dfm}
@@ -1367,8 +1367,8 @@ begin
   inherited;
 
   // 2026-12-11: il rilevamento si salva anche senza incarico valido, ma l'operatore ne e' avvisato
-  if Assigned(DataSet.FindField('ID_INCARICO')) and DataSet.FieldByName('ID_INCARICO').IsNull then
-    ConfirmOk('Attenzione: il rilevamento viene salvato senza un incarico valido, quindi le ore non sono imputate a nessun incarico.');
+  // Mantis #411 - 2026-12-18: l'avviso senza incarico e quello di esaurimento del monte ore stanno in MonteOre.Avvisi
+  AvvisaMonteOre(DataSet, DataSet.State = dsInsert, 'viene salvato');
 
   SiMain.LeaveMethod(Self, 'RilevamentoOreBeforePost');
 end;

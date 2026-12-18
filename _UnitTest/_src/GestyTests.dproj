@@ -108,6 +108,7 @@
         </DelphiCompile>
         <DCCReference Include="Test.Gesty.Types.pas"/>
         <DCCReference Include="Test.ValutazioniPrestazioni.Types.pas"/>
+        <DCCReference Include="Test.MonteOre.Controlli.pas"/>
         <DCCReference Include="Test.zAI.Tools.pas"/>
         <DCCReference Include="Test.zAI.Protocol.pas"/>
         <DCCReference Include="Test.zAI.Configuration.pas"/>

@@ -317,6 +317,8 @@
         </DCCReference>
         <DCCReference Include="Varie\ValutazioniPrestazioni.classi.pas"/>
         <DCCReference Include="Varie\ValutazioniPrestazioni.types.pas"/>
+        <DCCReference Include="Varie\MonteOre.Controlli.pas"/>
+        <DCCReference Include="Varie\MonteOre.Avvisi.pas"/>
         <DCCReference Include="DataModules\dmValutazioniRisorse.pas">
             <Form>ValutazioniRisorse</Form>
             <DesignClass>TDataModule</DesignClass>

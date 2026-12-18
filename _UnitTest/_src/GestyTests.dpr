@@ -27,6 +27,8 @@ uses
   // tipi applicativi
   Test.Gesty.Types in 'Test.Gesty.Types.pas',
   Test.ValutazioniPrestazioni.Types in 'Test.ValutazioniPrestazioni.Types.pas',
+  // monte ore degli incarichi: stato e avviso di esaurimento
+  Test.MonteOre.Controlli in 'Test.MonteOre.Controlli.pas',
   // BASE\AI: strumenti, protocolli dei fornitori, configurazione
   Test.zAI.Tools in 'Test.zAI.Tools.pas',
   Test.zAI.Protocol in 'Test.zAI.Protocol.pas',
@@ -43,6 +45,7 @@ uses
   // unit sotto test
   Gesty.Types in '..\..\_Sorgenti\Varie\Gesty.Types.pas',
   ValutazioniPrestazioni.types in '..\..\_Sorgenti\Varie\ValutazioniPrestazioni.types.pas',
+  MonteOre.Controlli in '..\..\_Sorgenti\Varie\MonteOre.Controlli.pas',
   Files.ImportErrors in '..\..\_Sorgenti\Varie\Files.ImportErrors.pas',
   zAI.Tools in '..\..\_Sorgenti\BASE\AI\zAI.Tools.pas',
   zAI.Protocol in '..\..\_Sorgenti\BASE\AI\zAI.Protocol.pas',

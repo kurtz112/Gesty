@@ -93,6 +93,8 @@ uses
   frame_RegistroCollettivo in 'frames\frame_RegistroCollettivo.pas' {FrameRegistroCollettivo: T},
   ValutazioniPrestazioni.classi in 'Varie\ValutazioniPrestazioni.classi.pas',
   ValutazioniPrestazioni.types in 'Varie\ValutazioniPrestazioni.types.pas',
+  MonteOre.Controlli in 'Varie\MonteOre.Controlli.pas',
+  MonteOre.Avvisi in 'Varie\MonteOre.Avvisi.pas',
   dmValutazioniRisorse in 'DataModules\dmValutazioniRisorse.pas' {ValutazioniRisorse: TDataModule},
   frmValutazioniRisorse in 'dbForms\frmValutazioniRisorse.pas' {FormValutazioniRisorse},
   WizNuovaAziendaOspitanteDM in 'DataModules\WizNuovaAziendaOspitanteDM.pas' {WizNuovaAziendaOspitante: TDataModule},
