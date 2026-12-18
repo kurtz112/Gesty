@@ -26,7 +26,8 @@ begin
     Exit;
 
   try
-    LogDir := TFolders.ModuleFolder + 'log';
+    // ZC 18.12.2026: logs\__exceptions come i client WT e Gesty, una sola cartella dei log (prima log\)
+    LogDir := TFolders.ModuleFolder + 'logs' + PathDelim + '__exceptions';
     ForceDirectories(LogDir);
     
     // Generate base filename
