@@ -598,6 +598,18 @@ type
     procedure ToolMDIClick(Sender: TObject);
     procedure UpdateToolMDI;
   private
+    // Pagina Novita' delle guide: pulsante nel gruppo Home finche' l'utente non ha visto l'ultima edizione,
+    // spento da solo dopo un'ora se non lo apre
+    FPulsanteNovita: TdxBarLargeButton;
+    FTimerNovita: TTimer;
+    FEdizioneNovita: string;
+    function ChiaveNovitaVista: string;
+    function NovitaDaMostrare: Boolean;
+    procedure AggiornaNovita;
+    procedure SpegniNovita;
+    procedure ApriNovita(Sender: TObject);
+    procedure TimerNovitaTimer(Sender: TObject);
+  private
     procedure AbilitaTrascinamentoPatchLz;
     procedure AggiornaAppAutenticazione;
     procedure AggiornaCambiaPassword;
@@ -1202,12 +1214,92 @@ begin
   if (Finestra = nil) or (Finestra = Self) then
     Finestra := ActiveMDIChild;
 
-  if Finestra = nil then
+  if (Finestra = nil) and NovitaDaMostrare then
+    // nessuna finestra aperta e novita' non ancora viste: F1 apre la pagina Novita'
+    ApriNovita(nil)
+  else if Finestra = nil then
     // nessuna finestra aperta: la form delle guide si apre sulla guida della finestra principale (cartella Main)
     ShowHelpForm(nil, False, 'Main', 'Main')
   else if Supports(Finestra, IHelpSubject, Soggetto) then
     ShowHelpForm(Soggetto, True);
   // una finestra che non ha una guida (la form delle guide stessa, un dialogo) non fa nulla
+end;
+
+function TMain.ChiaveNovitaVista: string;
+begin
+  // l'ultima edizione vista e' per utente: ogni operatore vede le novita' una volta
+  Result := 'NovitaVista_' + Config.CurrentUser;
+end;
+
+function TMain.NovitaDaMostrare: Boolean;
+begin
+  Result := Assigned(FPulsanteNovita) and (FPulsanteNovita.Visible = ivAlways);
+end;
+
+procedure TMain.AggiornaNovita;
+begin
+  if Assigned(FTimerNovita) then
+    FTimerNovita.Enabled := False;
+
+  FEdizioneNovita := '';
+
+  if zHelpConfig.Available then
+    FEdizioneNovita := zHelpConfig.NovitaEdition;
+
+  // niente pagina, oppure edizione gia' vista da questo utente: nessun pulsante
+  if (FEdizioneNovita = '') or (Config.ReadStringFromIni('Guide', ChiaveNovitaVista, '') = FEdizioneNovita) then
+  begin
+    SpegniNovita;
+    Exit;
+  end;
+
+  if not Assigned(FPulsanteNovita) then
+  begin
+    FPulsanteNovita := dxBarManager.AddItem(TdxBarLargeButton) as TdxBarLargeButton;
+    FPulsanteNovita.Caption := 'Novità';
+    FPulsanteNovita.Hint := 'Ci sono novità nelle guide: premete per leggerle';
+    // stessa icona del pulsante Guida delle finestre (BaseFrm, azione Help)
+    FPulsanteNovita.ImageIndex := 1048;
+    FPulsanteNovita.OnClick := ApriNovita;
+    dxBarManagerBarHome.ItemLinks.Add.Item := FPulsanteNovita;
+
+    FTimerNovita := TTimer.Create(Self);
+    FTimerNovita.Enabled := False;
+    FTimerNovita.Interval := 60 * 60 * 1000;
+    FTimerNovita.OnTimer := TimerNovitaTimer;
+  end;
+
+  FPulsanteNovita.Visible := ivAlways;
+  FTimerNovita.Enabled := True;
+end;
+
+procedure TMain.SpegniNovita;
+begin
+  if Assigned(FTimerNovita) then
+    FTimerNovita.Enabled := False;
+
+  if Assigned(FPulsanteNovita) then
+    FPulsanteNovita.Visible := ivNever;
+end;
+
+procedure TMain.ApriNovita(Sender: TObject);
+begin
+  if not zHelpConfig.Available then
+    Exit;
+
+  // l'edizione si segna come vista prima di aprire la pagina: il pulsante sparisce comunque
+  if FEdizioneNovita <> '' then
+    Config.WriteStringToIni('Guide', ChiaveNovitaVista, FEdizioneNovita);
+
+  SpegniNovita;
+  ShowHelpForm(nil, False, HelpNovitaFolder, HelpNovitaFile);
+end;
+
+procedure TMain.TimerNovitaTimer(Sender: TObject);
+begin
+  // un'ora senza che l'utente l'abbia aperto: il pulsante si spegne, l'edizione resta da vedere
+  // e ricompare al prossimo accesso
+  SpegniNovita;
 end;
 
 function TMain.ApplicazioneHelp(Command: Word; Data: THelpEventData; var CallHelp: Boolean): Boolean;
@@ -1245,6 +1337,7 @@ begin
   ApplyRestrictions;
   AggiornaAppAutenticazione;
   AggiornaStatusBar;
+  AggiornaNovita;
   // La riconnessione rilegge i parametri di Mantis (InitMantis): la
   // disponibilita' della registrazione puo' essere cambiata.
   StatoLogCambiato(Self);
