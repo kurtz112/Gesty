@@ -952,6 +952,10 @@ begin
   InitTips;
 
   LoadImage;
+
+  // la pagina Novita' si valuta anche all'avvio: AfterLogin gira solo alla riconnessione
+  // e quando si impersona un utente, quindi senza questa chiamata il pulsante non compare
+  AggiornaNovita;
 end;
 
 procedure TMain.CreaForm(MdiFormClass: TBaseFormClass);
