@@ -810,7 +810,13 @@ begin
 
     ForceDirectories(CartellaTemporanea);
     try
-      PdfGenerati := ReportsManager.RunBatchExportPdf(NomeModello, Controller, CartellaTemporanea, 'Generazione attestati');
+      // Mantis #405 - 2026-12-18: senza visualizzatore Word, altrimenti si aprirebbe uno per attestato
+      ReportsManager.BatchWordWithoutViewer := True;
+      try
+        PdfGenerati := ReportsManager.RunBatchExportPdf(NomeModello, Controller, CartellaTemporanea, 'Generazione attestati');
+      finally
+        ReportsManager.BatchWordWithoutViewer := False;
+      end;
 
       if (TotaleAttestati = 0) or (PdfGenerati <> TotaleAttestati) then
       begin
