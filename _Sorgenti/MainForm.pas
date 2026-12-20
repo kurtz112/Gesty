@@ -220,6 +220,9 @@ type
     dxBarManagerBarComunicazioniInail: TdxBar;
     dxBarManagerBarAccordoStatoRegioni: TdxBar;
     dxBarLargeButtonNotifiche: TdxBarLargeButton;
+    // Pulsante Novita' delle guide, dichiarato in fase di progetto nel gruppo Home (nascosto finche' non c'e' una edizione da vedere)
+    Novita: TAction;
+    dxBarLargeButtonNovita: TdxBarLargeButton;
     dxBarManagerBarAdempimenti: TdxBar;
     dxBarLargeButton19: TdxBarLargeButton;
     dxBarManagerBarPrenotazioniAule: TdxBar;
@@ -600,7 +603,6 @@ type
   private
     // Pagina Novita' delle guide: pulsante nel gruppo Home finche' l'utente non ha visto l'ultima edizione,
     // spento da solo dopo un'ora se non lo apre
-    FPulsanteNovita: TdxBarLargeButton;
     FTimerNovita: TTimer;
     FEdizioneNovita: string;
     function ChiaveNovitaVista: string;
@@ -1237,7 +1239,7 @@ end;
 
 function TMain.NovitaDaMostrare: Boolean;
 begin
-  Result := Assigned(FPulsanteNovita) and (FPulsanteNovita.Visible = ivAlways);
+  Result := Novita.Visible;
 end;
 
 procedure TMain.AggiornaNovita;
@@ -1257,15 +1259,11 @@ begin
     Exit;
   end;
 
-  if not Assigned(FPulsanteNovita) then
+  if not Assigned(FTimerNovita) then
   begin
-    FPulsanteNovita := dxBarManager.AddItem(TdxBarLargeButton) as TdxBarLargeButton;
-    FPulsanteNovita.Caption := 'Novità';
-    FPulsanteNovita.Hint := 'Ci sono novità nelle guide: premete per leggerle';
-    // stessa icona del pulsante Guida delle finestre (BaseFrm, azione Help)
-    FPulsanteNovita.ImageIndex := 1048;
-    FPulsanteNovita.OnClick := ApriNovita;
-    dxBarManagerBarHome.ItemLinks.Add.Item := FPulsanteNovita;
+    // il pulsante e l'azione stanno nel DFM (stessa icona del pulsante Guida delle finestre): un pulsante
+    // aggiunto in esecuzione al nastro non compariva
+    Novita.OnExecute := ApriNovita;
 
     FTimerNovita := TTimer.Create(Self);
     FTimerNovita.Enabled := False;
@@ -1273,7 +1271,9 @@ begin
     FTimerNovita.OnTimer := TimerNovitaTimer;
   end;
 
-  FPulsanteNovita.Visible := ivAlways;
+  // senza gestore l'azione si disattiva da sola: il gestore e' assegnato sopra, l'abilitazione si forza comunque
+  Novita.Enabled := True;
+  Novita.Visible := True;
   FTimerNovita.Enabled := True;
 end;
 
@@ -1282,8 +1282,7 @@ begin
   if Assigned(FTimerNovita) then
     FTimerNovita.Enabled := False;
 
-  if Assigned(FPulsanteNovita) then
-    FPulsanteNovita.Visible := ivNever;
+  Novita.Visible := False;
 end;
 
 procedure TMain.ApriNovita(Sender: TObject);

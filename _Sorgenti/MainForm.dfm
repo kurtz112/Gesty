@@ -310,6 +310,12 @@ object Main: TMain
     OnUpdate = ActionListUpdate
     Left = 58
     Top = 218
+    object Novita: TAction
+      Caption = 'Novità'
+      Hint = 'Ci sono novità nelle guide: premete per leggerle'
+      ImageIndex = 1048
+      Visible = False
+    end
     object AggiornaProgressivi: TAction
       Caption = 'Aggiorna Progressivi'
       ImageIndex = 345
@@ -587,6 +593,10 @@ object Main: TMain
         item
           Visible = True
           ItemName = 'dxBarLargeButtonNotifiche'
+        end
+        item
+          Visible = True
+          ItemName = 'dxBarLargeButtonNovita'
         end>
       OneOnRow = False
       Row = 0
@@ -1790,6 +1800,10 @@ object Main: TMain
     end
     object dxBarLargeButtonNotifiche: TdxBarLargeButton
       Action = Notifiche
+      Category = 0
+    end
+    object dxBarLargeButtonNovita: TdxBarLargeButton
+      Action = Novita
       Category = 0
     end
     object dxBarButtonAggiornaProgressivi: TdxBarButton
